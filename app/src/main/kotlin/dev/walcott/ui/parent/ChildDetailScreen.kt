@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -539,7 +540,8 @@ fun ChildDetailScreen(
             }
             // --- A second user or cloned apps: a phone inside the phone with no rules in it ---
             if (snapshot != null) {
-                items(snapshot.otherSpaces, key = { "space${it.serial}${it.kind}" }) { space ->
+                // The index too: a phone that could not name two spaces reports both as -1.
+                itemsIndexed(snapshot.otherSpaces, key = { index, it -> "space${it.serial}${it.kind}$index" }) { _, space ->
                     OtherSpaceCard(
                         name = entry.name,
                         space = space,
