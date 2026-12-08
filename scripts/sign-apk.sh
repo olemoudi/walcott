@@ -44,12 +44,14 @@ trap 'rm -f "$aligned"' EXIT
 # --rotation-min-sdk-version puts the rotated signer in the v3.0 block for every supported
 # device; without it apksigner keeps the rotation for API 33+ (v3.1) and wants the original
 # signer for the range below.
-"${build_tools}zipalign" -p -f 4 "$in_apk" "$aligned"
+# -P 16: native libraries on 16 KB page boundaries (Android 15+ devices with 16 KB pages);
+# -p only guarantees 4 KB, and the published APK was aligned by luck, inherited from AGP.
+"${build_tools}zipalign" -P 16 -f 4 "$in_apk" "$aligned"
 "${build_tools}apksigner" sign \
   --ks "$store" --ks-pass "pass:$store_pass" --ks-key-alias "$key_alias" --key-pass "pass:${key_pass:-$store_pass}" \
   --lineage "$lineage" \
   --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true \
   --min-sdk-version 29 --rotation-min-sdk-version 29 \
   --out "$out_apk" "$aligned"
-"${build_tools}apksigner" verify --print-certs "$out_apk" | grep -E "Signer .* certificate SHA-256|Verified using v3" || true
 echo "sign-apk: signed $out_apk"
+"$repo/scripts/verify-apk.sh" "$out_apk"

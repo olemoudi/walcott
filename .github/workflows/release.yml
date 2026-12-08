@@ -8,6 +8,12 @@ on:
 permissions:
   contents: write
 
+# Two tags pushed close together must not publish out of order: the last run to finish becomes
+# "latest", and /releases/latest/download/ is what every phone and every enrollment QR reads.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
@@ -21,6 +27,25 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      # Only versionCode drives updates. A tag that forgot to bump it would publish new bytes
+      # under a number every phone already has (none would update, new enrollments would get
+      # different code with the same number), and a re-run of an older tag would make it
+      # "latest" and walk every new enrollment backwards.
+      - name: Check the tag and the versionCode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VC=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts)
+          VN=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          test "$GITHUB_REF_NAME" = "v$VN" || { echo "tag $GITHUB_REF_NAME does not match versionName $VN"; exit 1; }
+          LATEST_TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$GITHUB_REF_NAME" ]; then
+            LATEST_VC=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/version.json" | grep -oP '"versionCode":\s*\K[0-9]+')
+            test -n "$LATEST_VC" || { echo "could not read the published versionCode"; exit 1; }
+            test "$VC" -gt "$LATEST_VC" || { echo "versionCode $VC is not above the published $LATEST_VC ($LATEST_TAG)"; exit 1; }
+          fi
+          echo "releasing $VN ($VC); latest published: ${LATEST_TAG:-none}"
 
       - name: Run tests
         run: ./gradlew test
@@ -51,13 +76,16 @@ jobs:
       - name: Copy APK to the stable asset name kept for old QRs
         run: cp walcott.apk walcott-alpha.apk
 
+      # The apk url names THIS release, not /latest/: a phone that read this version.json and is
+      # still downloading (or resuming) when the next release lands must get the bytes the
+      # sha256 describes. The stable /latest/ names stay for the QR and for version.json itself.
       - name: Build version.json (drives in-app auto-update)
         run: |
           VC=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts)
           VN=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           SHA=$(sha256sum walcott.apk | cut -d' ' -f1)
           printf '{"versionCode": %s, "versionName": "%s", "apk": "%s", "sha256": "%s"}\n' \
-            "$VC" "$VN" "https://github.com/olemoudi/walcott/releases/latest/download/walcott.apk" "$SHA" > version.json
+            "$VC" "$VN" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/walcott.apk" "$SHA" > version.json
           cat version.json
 
       - name: Publish GitHub Release
@@ -69,3 +97,4 @@ jobs:
             version.json
           fail_on_unmatched_files: true
           generate_release_notes: true
+          make_latest: true
