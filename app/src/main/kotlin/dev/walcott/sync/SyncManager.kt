@@ -4730,7 +4730,7 @@ class SyncManager(
     suspend fun publishHeartbeatIfStale(minIntervalMs: Long) {
         // Every routine caller passes the routine floor or more; that floor stretches with the
         // number of phones sharing the relay's daily allowance (see FamilyQuota).
-        val floor = if (minIntervalMs >= ROUTINE_PUBLISH_MIN_MS && FamilyQuota.sharesAllowance(primaryRelay)) {
+        val floor = if (minIntervalMs >= ROUTINE_PUBLISH_MIN_MS && FamilyQuota.sharesAllowance(identityStore.current().ntfyServer)) {
             maxOf(minIntervalMs, FamilyQuota.routineFloorMs(ROUTINE_PUBLISH_MIN_MS, syncStore.current().familyDevices))
         } else {
             minIntervalMs
