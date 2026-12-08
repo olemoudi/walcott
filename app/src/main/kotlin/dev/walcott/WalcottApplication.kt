@@ -97,6 +97,27 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
         dev.walcott.debug.CrashBreaker.onProcessStart(this)
         // Debug builds only: the harness's crash-loop drill (see CrashBreaker.crashDrill).
         if (BuildConfig.DEBUG) dev.walcott.debug.CrashBreaker.crashDrill(this)
+        if (!dev.walcott.debug.CrashBreaker.startsUnsafely) {
+            startUp()
+            return
+        }
+        // Starts keep dying (see CrashBreaker.startsUnsafely). What is dying may be anything
+        // below, and everything that reaches the updater normally goes through it — so a build
+        // that crashed here could never be replaced from the parent's phone. The rest is guarded,
+        // a throw from it still counts as an early crash (the breaker must still be able to trip),
+        // and an update check that needs none of it runs regardless.
+        runCatching { startUp() }.onFailure { error ->
+            runCatching { DebugLog.crash(TAG, "start-up failed again; carrying on far enough to update", error) }
+            dev.walcott.debug.CrashBreaker.recordCrash()
+        }
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { dev.walcott.update.Updater(this@WalcottApplication).checkAndUpdate(rescue = true) }
+                .onFailure { DebugLog.e(TAG, "the rescue update check failed", it) }
+        }
+    }
+
+    /** Everything start-up does once the crash breaker has had its say (see [onCreate]). */
+    private fun startUp() {
         themeStore = ThemeStore(this)
         dev.walcott.ui.format.DurationUnits.load(this)
         // The database is opened — and, if it cannot be, thrown away and rebuilt — off the main
