@@ -350,6 +350,13 @@ object DeviceRestrictions {
             @Suppress("DEPRECATION")
             runCatching { dpm.setGlobalSetting(admin, Settings.Global.AUTO_TIME_ZONE, "1") }
                 .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not turn on automatic time zone", it) }
+        } else {
+            // The protection turned off: the requirement goes with it, as the lock does. Automatic
+            // time zone is left on — it is the phone's own default, and nobody is stopped from
+            // changing it once the lock is gone.
+            @Suppress("DEPRECATION")
+            runCatching { if (dpm.autoTimeRequired) dpm.setAutoTimeRequired(admin, false) }
+                .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not stop requiring automatic time", it) }
         }
         if (KEY_BRIGHTNESS in enabledKeys) raiseDarkScreen(context, dpm, admin)
         if (KEY_SCREEN_TIMEOUT in enabledKeys) raiseShortTimeout(context, dpm, admin)
