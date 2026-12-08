@@ -146,9 +146,9 @@ fun DomainMonitorScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
             // What became of the last selection. Sending is not instant and has no delivery
             // guarantee, so "sent" is not a claim this screen gets to make on its own: it says
             // confirmed, still going, or never arrived.
-            if (delivery != null) {
-                item { DeliveryStatus(delivery!!) }
-            }
+            // Captured here: the item's content runs later, by which time the state may have
+            // gone back to null and `!!` would crash the list.
+            delivery?.let { status -> item { DeliveryStatus(status) } }
 
             if (active && groups.isEmpty() && tunnelUp) {
                 item {
