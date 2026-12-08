@@ -20,6 +20,13 @@ data class PairingPayload(
     val childId: String = "",
     val childName: String = "",
     val familyName: String = "",
+    /**
+     * The family's backup relays and credentials (see [RelayPlan]), so a phone paired while the
+     * family has backups starts with them rather than waiting for the parent's next snapshot —
+     * which would never come if the primary were the relay that had just died. Null when the
+     * family has none, and from older parents.
+     */
+    val relayPlan: RelayPlan? = null,
 ) {
     fun encode(): String = PREFIX + FamilyCrypto.toB64(json.encodeToString(serializer(), this).toByteArray())
 

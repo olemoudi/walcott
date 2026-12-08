@@ -50,8 +50,8 @@ object SnapshotFit {
     /** What had to be sacrificed, for the caller's log line. Null = nothing, sent in full. */
     data class Result(val encoded: String, val degraded: String?)
 
-    fun encodeChild(snapshot: ChildSnapshot, familyKey: SecretKey, maxBytes: Int = MAX_BYTES): Result {
-        val full = SyncProtocol.encodeChild(snapshot, familyKey)
+    fun encodeChild(snapshot: ChildSnapshot, familyKey: SecretKey, maxBytes: Int = MAX_BYTES, sealed: Boolean = false): Result {
+        val full = SyncProtocol.encodeChild(snapshot, familyKey, sealed)
         if (full.length <= maxBytes) return Result(full, null)
 
         // The trail, thinned rather than thrown away — and thinned with the clock-free
@@ -62,13 +62,13 @@ object SnapshotFit {
         for (step in TRAIL_STEPS) {
             if (thinned.locations.size <= step) continue
             thinned = thinned.copy(locations = LocationTrail.thin(thinned.locations, step))
-            SyncProtocol.encodeChild(thinned, familyKey).let {
+            SyncProtocol.encodeChild(thinned, familyKey, sealed).let {
                 if (it.length <= maxBytes) return Result(it, "trail:${thinned.locations.size}")
             }
         }
 
         val noHistory = thinned.copy(history = emptyList())
-        SyncProtocol.encodeChild(noHistory, familyKey).let {
+        SyncProtocol.encodeChild(noHistory, familyKey, sealed).let {
             if (it.length <= maxBytes) return Result(it, "trail,history")
         }
 
@@ -76,11 +76,11 @@ object SnapshotFit {
         // ledger accumulates, and a later report carries the days it missed — so what a squeezed
         // message costs here is the long tail of one day's domains, and never a number.
         val thinBlocks = noHistory.copy(blocks = noHistory.blocks?.totalsOnly())
-        SyncProtocol.encodeChild(thinBlocks, familyKey).let {
+        SyncProtocol.encodeChild(thinBlocks, familyKey, sealed).let {
             if (it.length <= maxBytes) return Result(it, "trail,history,blocks:totals")
         }
         val noBlocks = thinBlocks.copy(blocks = null)
-        SyncProtocol.encodeChild(noBlocks, familyKey).let {
+        SyncProtocol.encodeChild(noBlocks, familyKey, sealed).let {
             if (it.length <= maxBytes) return Result(it, "trail,history,blocks")
         }
 
@@ -89,7 +89,7 @@ object SnapshotFit {
         var trimmed = noBlocks
         while (trimmed.domainChunks.size > 1) {
             trimmed = trimmed.copy(domainChunks = trimmed.domainChunks.dropLast(1))
-            SyncProtocol.encodeChild(trimmed, familyKey).let {
+            SyncProtocol.encodeChild(trimmed, familyKey, sealed).let {
                 if (it.length <= maxBytes) {
                     return Result(it, "trail,history,blocks,chunks:${trimmed.domainChunks.size}")
                 }
@@ -99,13 +99,13 @@ object SnapshotFit {
         var apps = trimmed.apps
         while (apps.isNotEmpty()) {
             apps = apps.take(apps.size / 2)
-            SyncProtocol.encodeChild(trimmed.copy(apps = apps), familyKey).let {
+            SyncProtocol.encodeChild(trimmed.copy(apps = apps), familyKey, sealed).let {
                 if (it.length <= maxBytes) return Result(it, "trail,history,blocks,apps:${apps.size}")
             }
         }
 
         val bare = trimmed.copy(apps = emptyList())
-        SyncProtocol.encodeChild(bare, familyKey).let {
+        SyncProtocol.encodeChild(bare, familyKey, sealed).let {
             if (it.length <= maxBytes) return Result(it, "trail,history,blocks,apps:0")
         }
 
@@ -114,26 +114,26 @@ object SnapshotFit {
         // honest degradation here is a rejected publish, and a rejected publish is a child that
         // has simply gone quiet.
         val noChunks = bare.copy(domainChunks = emptyList())
-        SyncProtocol.encodeChild(noChunks, familyKey).let {
+        SyncProtocol.encodeChild(noChunks, familyKey, sealed).let {
             if (it.length <= maxBytes) return Result(it, "trail,history,blocks,apps:0,chunks:0")
         }
         // Only now does the map lose its history. The current position never goes: a child with
         // no trail is a child the parent can still find.
         val currentOnly = noChunks.copy(locations = noChunks.locations.takeLast(1))
-        SyncProtocol.encodeChild(currentOnly, familyKey).let {
+        SyncProtocol.encodeChild(currentOnly, familyKey, sealed).let {
             if (it.length <= maxBytes) return Result(it, "trail:current,history,blocks,apps:0,chunks:0")
         }
         var asks = currentOnly.asks
         while (asks.isNotEmpty()) {
             asks = asks.dropLast(1)
-            SyncProtocol.encodeChild(currentOnly.copy(asks = asks), familyKey).let {
+            SyncProtocol.encodeChild(currentOnly.copy(asks = asks), familyKey, sealed).let {
                 if (it.length <= maxBytes) {
                     return Result(it, "trail:current,history,blocks,apps:0,chunks:0,asks:${asks.size}")
                 }
             }
         }
         return Result(
-            SyncProtocol.encodeChild(currentOnly.copy(asks = emptyList(), requests = emptyList()), familyKey),
+            SyncProtocol.encodeChild(currentOnly.copy(asks = emptyList(), requests = emptyList()), familyKey, sealed),
             "everything but the fixed fields",
         )
     }
@@ -148,10 +148,10 @@ object SnapshotFit {
  */
 object IconFit {
 
-    fun encode(payload: IconPayload, familyKey: SecretKey, maxBytes: Int = SnapshotFit.MAX_BYTES): String? {
+    fun encode(payload: IconPayload, familyKey: SecretKey, maxBytes: Int = SnapshotFit.MAX_BYTES, sealed: Boolean = false): String? {
         var icons = payload.icons
         while (true) {
-            val encoded = SyncProtocol.encodeChildIcons(payload.copy(icons = icons), familyKey)
+            val encoded = SyncProtocol.encodeChildIcons(payload.copy(icons = icons), familyKey, sealed)
             if (encoded.length <= maxBytes) {
                 // Carrying no icons is a real message when it is carrying the list of the ones
                 // this child will never manage to render — that is what stops the parent asking
@@ -179,6 +179,7 @@ object NotificationFit {
         payload: NotificationPayload,
         familyKey: SecretKey,
         maxBytes: Int = SnapshotFit.MAX_BYTES,
+        sealed: Boolean = false,
     ): String {
         var entries = payload.entries
         while (true) {
@@ -186,7 +187,7 @@ object NotificationFit {
                 entries = entries,
                 oldestAtMs = entries.lastOrNull()?.atMs ?: 0,
             )
-            val encoded = SyncProtocol.encodeChildNotifications(page, familyKey)
+            val encoded = SyncProtocol.encodeChildNotifications(page, familyKey, sealed)
             if (encoded.length <= maxBytes || entries.isEmpty()) return encoded
             // A tenth at a time rather than one by one: a busy phone can hand this a few hundred
             // entries, and each attempt costs a gzip and an encrypt.
@@ -202,10 +203,10 @@ object NotificationFit {
  */
 object DiagFit {
 
-    fun encode(payload: DiagPayload, familyKey: SecretKey, maxBytes: Int = SnapshotFit.MAX_BYTES): String {
+    fun encode(payload: DiagPayload, familyKey: SecretKey, maxBytes: Int = SnapshotFit.MAX_BYTES, sealed: Boolean = false): String {
         var lines = payload.logLines
         while (true) {
-            val encoded = SyncProtocol.encodeChildDiag(payload.copy(logLines = lines), familyKey)
+            val encoded = SyncProtocol.encodeChildDiag(payload.copy(logLines = lines), familyKey, sealed)
             if (encoded.length <= maxBytes || lines.isEmpty()) return encoded
             lines = lines.takeLast(lines.size / 2)
         }

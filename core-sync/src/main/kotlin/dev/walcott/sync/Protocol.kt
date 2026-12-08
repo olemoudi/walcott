@@ -699,6 +699,20 @@ object RemoteAction {
     fun canMigrateRelay(childAppVersionCode: Int): Boolean =
         childAppVersionCode >= RELAY_MIN_CHILD_VERSION
 
+    /**
+     * The first build that reads the envelope with its metadata inside the ciphertext (see
+     * [SyncProtocol.encodeParent]'s `sealed`). A sender uses it only once every phone that has to
+     * read it is on this build or newer; until then it keeps the old one, which every build reads.
+     */
+    const val SEALED_MIN_VERSION = 170
+
+    /** Parent: whether every current phone of the family reads the sealed envelope. */
+    fun parentSeals(childAppVersionCodes: List<Int>): Boolean =
+        childAppVersionCodes.isNotEmpty() && childAppVersionCodes.all { it >= SEALED_MIN_VERSION }
+
+    /** Child: whether the parent's app reads the sealed envelope (0 = never heard, so no). */
+    fun childSeals(parentAppVersionCode: Int): Boolean = parentAppVersionCode >= SEALED_MIN_VERSION
+
     /** How long a [RELEASE_DEVICE] stays valid after the parent issued it. */
     const val RELEASE_TTL_MS = 7 * 24 * 60 * 60 * 1000L
 
@@ -1339,6 +1353,13 @@ data class ParentSnapshot(
      * relay's backlog can never have.
      */
     val parentInstanceId: String = "",
+    /**
+     * The family's relays besides the primary, and the credentials for any of them (see
+     * [RelayPlan]). Inside the signed, encrypted snapshot so no relay sees the list or the tokens;
+     * a child takes it only when its version is newer than the one it holds. Null from a parent
+     * that has never had a plan, and from builds older than this field.
+     */
+    val relayPlan: RelayPlan? = null,
 )
 
 /** One app icon, compressed small (WebP) and base64'd, sent child→parent on request. */
@@ -1510,6 +1531,24 @@ private data class Envelope(
     val rotation: RotationCert? = null,
 )
 
+/**
+ * The sealed envelope: nothing but the box. What [Envelope] says in the clear — what kind of
+ * message this is, which phone sent it, its version, a key rotation — is inside [e], so a relay
+ * sees a topic, a size and a time and nothing that tells one family's app from any other bytes.
+ */
+@Serializable
+private data class SealedEnvelope(val e: String)
+
+/** What a [SealedEnvelope] carries, gzipped, under the family key (see [Sealed]). */
+@Serializable
+private data class SealedInner(
+    val k: String,
+    val s: String,
+    val v: Long,
+    val r: RotationCert? = null,
+    val p: kotlinx.serialization.json.JsonElement,
+)
+
 sealed interface IncomingMessage {
     data class FromParent(val snapshot: ParentSnapshot) : IncomingMessage
     data class FromChild(val snapshot: ChildSnapshot) : IncomingMessage
@@ -1565,60 +1604,85 @@ object SyncProtocol {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /**
+     * What a sealed parent signature is made over, ahead of the body: a signature made for an
+     * envelope can never be passed off as anything else this family signs (see [RepointCode]).
+     */
+    private val SEALED_CONTEXT = "walcott-envelope2:".toByteArray()
+
+    /**
+     * Every encode below writes one of two envelopes.
+     *
+     * The original ([Envelope]) says in the clear what kind of message it is, which phone sent it
+     * and its version — enough for a relay to tell this app's traffic apart and refuse it, and to
+     * follow a family's phones by their ids. [sealed] puts all of that inside the ciphertext
+     * ([SealedEnvelope]). A sender chooses it only once every phone that must read the message is
+     * on [RemoteAction.SEALED_MIN_VERSION] (see [RemoteAction.parentSeals] and
+     * [RemoteAction.childSeals]); an older build cannot parse it and drops it, cleanly, as it drops
+     * anything else it cannot read.
+     */
+    private fun envelope(
+        kind: String,
+        senderId: String,
+        version: Long,
+        payloadJson: String,
+        familyKey: javax.crypto.SecretKey,
+        signingKey: PrivateKey?,
+        rotation: RotationCert?,
+        sealed: Boolean,
+    ): String {
+        if (sealed) {
+            val inner = SealedInner(kind, senderId, version, rotation, json.parseToJsonElement(payloadJson))
+            val body = gzip(json.encodeToString(SealedInner.serializer(), inner).toByteArray())
+            val box = Sealed.seal(familyKey, body, signingKey, SEALED_CONTEXT)
+            return json.encodeToString(SealedEnvelope.serializer(), SealedEnvelope(FamilyCrypto.toB64(box)))
+        }
+        val ciphertext = FamilyCrypto.encrypt(familyKey, gzip(payloadJson.toByteArray()))
+        val signature = signingKey?.let { FamilyCrypto.toB64(FamilyCrypto.sign(it, ciphertext)) }
+        return json.encodeToString(
+            Envelope.serializer(),
+            Envelope(kind, senderId, version, FamilyCrypto.toB64(ciphertext), signature, rotation = rotation),
+        )
+    }
+
     fun encodeParent(
         snapshot: ParentSnapshot,
         familyKey: javax.crypto.SecretKey,
         parentPrivateKey: PrivateKey,
         rotation: RotationCert? = null,
-    ): String {
-        val payload = gzip(json.encodeToString(ParentSnapshot.serializer(), snapshot).toByteArray())
-        val ciphertext = FamilyCrypto.encrypt(familyKey, payload)
-        val signature = FamilyCrypto.sign(parentPrivateKey, ciphertext)
-        return json.encodeToString(
-            Envelope.serializer(),
-            Envelope(
-                "parent", "parent", snapshot.version,
-                FamilyCrypto.toB64(ciphertext), FamilyCrypto.toB64(signature),
-                rotation = rotation,
-            ),
-        )
-    }
+        sealed: Boolean = false,
+    ): String = envelope(
+        "parent", "parent", snapshot.version,
+        json.encodeToString(ParentSnapshot.serializer(), snapshot),
+        familyKey, parentPrivateKey, rotation, sealed,
+    )
 
-    fun encodeChildIcons(payload: IconPayload, familyKey: javax.crypto.SecretKey): String {
-        val bytes = gzip(json.encodeToString(IconPayload.serializer(), payload).toByteArray())
-        val ciphertext = FamilyCrypto.encrypt(familyKey, bytes)
-        return json.encodeToString(
-            Envelope.serializer(),
-            Envelope("icons", payload.deviceId, 0, FamilyCrypto.toB64(ciphertext), null),
+    fun encodeChildIcons(payload: IconPayload, familyKey: javax.crypto.SecretKey, sealed: Boolean = false): String =
+        envelope(
+            "icons", payload.deviceId, 0, json.encodeToString(IconPayload.serializer(), payload),
+            familyKey, null, null, sealed,
         )
-    }
 
-    fun encodeChildDiag(payload: DiagPayload, familyKey: javax.crypto.SecretKey): String {
-        val bytes = gzip(json.encodeToString(DiagPayload.serializer(), payload).toByteArray())
-        val ciphertext = FamilyCrypto.encrypt(familyKey, bytes)
-        return json.encodeToString(
-            Envelope.serializer(),
-            Envelope("diag", payload.deviceId, 0, FamilyCrypto.toB64(ciphertext), null),
+    fun encodeChildDiag(payload: DiagPayload, familyKey: javax.crypto.SecretKey, sealed: Boolean = false): String =
+        envelope(
+            "diag", payload.deviceId, 0, json.encodeToString(DiagPayload.serializer(), payload),
+            familyKey, null, null, sealed,
         )
-    }
 
-    fun encodeChildNotifications(payload: NotificationPayload, familyKey: javax.crypto.SecretKey): String {
-        val bytes = gzip(json.encodeToString(NotificationPayload.serializer(), payload).toByteArray())
-        val ciphertext = FamilyCrypto.encrypt(familyKey, bytes)
-        return json.encodeToString(
-            Envelope.serializer(),
-            Envelope("notif", payload.deviceId, 0, FamilyCrypto.toB64(ciphertext), null),
-        )
-    }
+    fun encodeChildNotifications(
+        payload: NotificationPayload,
+        familyKey: javax.crypto.SecretKey,
+        sealed: Boolean = false,
+    ): String = envelope(
+        "notif", payload.deviceId, 0, json.encodeToString(NotificationPayload.serializer(), payload),
+        familyKey, null, null, sealed,
+    )
 
-    fun encodeChild(snapshot: ChildSnapshot, familyKey: javax.crypto.SecretKey): String {
-        val payload = gzip(json.encodeToString(ChildSnapshot.serializer(), snapshot).toByteArray())
-        val ciphertext = FamilyCrypto.encrypt(familyKey, payload)
-        return json.encodeToString(
-            Envelope.serializer(),
-            Envelope("child", snapshot.deviceId, snapshot.version, FamilyCrypto.toB64(ciphertext), null),
+    fun encodeChild(snapshot: ChildSnapshot, familyKey: javax.crypto.SecretKey, sealed: Boolean = false): String =
+        envelope(
+            "child", snapshot.deviceId, snapshot.version, json.encodeToString(ChildSnapshot.serializer(), snapshot),
+            familyKey, null, null, sealed,
         )
-    }
 
     /** [decodeVerbose]'s result: the message, plus the rotated parent key when one was adopted. */
     data class Decoded(val message: IncomingMessage, val rotatedParentPublicKeyB64: String? = null)
@@ -1633,8 +1697,47 @@ object SyncProtocol {
      * [RotationCert] signed by that trusted key AND its own signature verifies against the
      * cert's new key — the restored-parent case. The caller must then persist the returned
      * key as the new trust root, since the old key is gone with the old phone.
+     *
+     * Reads both envelopes: the sealed one from builds on [RemoteAction.SEALED_MIN_VERSION], and
+     * the original from everything older, which a family keeps sending for as long as any of its
+     * phones has not updated.
      */
     fun decodeVerbose(envelopeJson: String, familyKey: javax.crypto.SecretKey, parentPublicKey: PublicKey): Decoded? {
+        val fields = runCatching { json.parseToJsonElement(envelopeJson) as? kotlinx.serialization.json.JsonObject }
+            .getOrNull() ?: return null
+        return if ("e" in fields && "kind" !in fields) {
+            decodeSealed(envelopeJson, familyKey, parentPublicKey)
+        } else {
+            decodeOriginal(envelopeJson, familyKey, parentPublicKey)
+        }
+    }
+
+    /**
+     * Opens a [SealedEnvelope]. The order is the point: the family key first — AES-GCM
+     * authenticates, so what comes out was sealed by a holder of the key — and only then the kind
+     * inside, which says whether a signature is required, and the rotation certificate, which says
+     * which key may have made it. The signature covers everything inside, kind and sender included.
+     */
+    private fun decodeSealed(envelopeJson: String, familyKey: javax.crypto.SecretKey, parentPublicKey: PublicKey): Decoded? {
+        val wire = runCatching { json.decodeFromString(SealedEnvelope.serializer(), envelopeJson) }.getOrNull() ?: return null
+        val blob = runCatching { FamilyCrypto.fromB64(wire.e) }.getOrNull() ?: return null
+        val opened = Sealed.open(familyKey, blob) ?: return null
+        val text = runCatching { gunzipIfNeeded(opened.body) }.getOrNull()?.let { String(it) } ?: return null
+        val inner = runCatching { json.decodeFromString(SealedInner.serializer(), text) }.getOrNull() ?: return null
+
+        var rotatedKeyB64: String? = null
+        if (inner.k == "parent" && !opened.verifiedBy(parentPublicKey, SEALED_CONTEXT)) {
+            val cert = inner.r ?: return null
+            val rotatedKey = KeyRotation.verify(cert, parentPublicKey) ?: return null
+            if (!opened.verifiedBy(rotatedKey, SEALED_CONTEXT)) return null
+            rotatedKeyB64 = FamilyCrypto.toB64(rotatedKey.encoded)
+        }
+        val message = runCatching { messageOf(inner.k) { serializer -> json.decodeFromJsonElement(serializer, inner.p) } }
+            .getOrNull() ?: return null
+        return Decoded(message, rotatedKeyB64)
+    }
+
+    private fun decodeOriginal(envelopeJson: String, familyKey: javax.crypto.SecretKey, parentPublicKey: PublicKey): Decoded? {
         val envelope = runCatching { json.decodeFromString(Envelope.serializer(), envelopeJson) }.getOrNull() ?: return null
         val ciphertext = runCatching { FamilyCrypto.fromB64(envelope.ciphertext) }.getOrNull() ?: return null
 
@@ -1651,28 +1754,22 @@ object SyncProtocol {
         val decrypted = runCatching { FamilyCrypto.decrypt(familyKey, ciphertext) }.getOrNull() ?: return null
         val plaintext = runCatching { gunzipIfNeeded(decrypted) }.getOrNull() ?: return null
         val text = String(plaintext)
-
-        val message = when (envelope.kind) {
-            "parent" -> runCatching {
-                IncomingMessage.FromParent(json.decodeFromString(ParentSnapshot.serializer(), text))
-            }.getOrNull()
-            "child" -> runCatching {
-                IncomingMessage.FromChild(json.decodeFromString(ChildSnapshot.serializer(), text))
-            }.getOrNull()
-            "icons" -> runCatching {
-                IncomingMessage.FromChildIcons(json.decodeFromString(IconPayload.serializer(), text))
-            }.getOrNull()
-            "diag" -> runCatching {
-                IncomingMessage.FromChildDiag(json.decodeFromString(DiagPayload.serializer(), text))
-            }.getOrNull()
-            "notif" -> runCatching {
-                IncomingMessage.FromChildNotifications(
-                    json.decodeFromString(NotificationPayload.serializer(), text),
-                )
-            }.getOrNull()
-            else -> null
-        } ?: return null
+        val message = runCatching { messageOf(envelope.kind) { serializer -> json.decodeFromString(serializer, text) } }
+            .getOrNull() ?: return null
         return Decoded(message, rotatedKeyB64)
+    }
+
+    /** The message of [kind], its payload read by [read]; null for a kind this build does not know. */
+    private fun messageOf(
+        kind: String,
+        read: (kotlinx.serialization.KSerializer<*>) -> Any?,
+    ): IncomingMessage? = when (kind) {
+        "parent" -> IncomingMessage.FromParent(read(ParentSnapshot.serializer()) as ParentSnapshot)
+        "child" -> IncomingMessage.FromChild(read(ChildSnapshot.serializer()) as ChildSnapshot)
+        "icons" -> IncomingMessage.FromChildIcons(read(IconPayload.serializer()) as IconPayload)
+        "diag" -> IncomingMessage.FromChildDiag(read(DiagPayload.serializer()) as DiagPayload)
+        "notif" -> IncomingMessage.FromChildNotifications(read(NotificationPayload.serializer()) as NotificationPayload)
+        else -> null
     }
 
     private fun gzip(bytes: ByteArray): ByteArray {

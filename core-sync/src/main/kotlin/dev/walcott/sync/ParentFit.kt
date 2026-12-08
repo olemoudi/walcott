@@ -112,6 +112,13 @@ object ParentFit {
         }
 
     /**
+     * The ceiling when the message goes to several relays at once (the primary, a relay being
+     * left, the backups): the smallest of them, since one copy refused is one relay deaf to it.
+     */
+    fun messageCeiling(relaysKeepLarge: List<Boolean>, childVersionCodes: List<Int>): Int =
+        messageCeiling(relaysKeepLarge.isNotEmpty() && relaysKeepLarge.all { it }, childVersionCodes)
+
+    /**
      * What had to be sacrificed to make the message fit, for the caller's log line, and whether
      * even the bare snapshot was too big ([oversize] — nothing left to trade).
      */
@@ -136,9 +143,10 @@ object ParentFit {
         signingKey: PrivateKey,
         rotation: RotationCert? = null,
         maxBytes: Int = SnapshotFit.MAX_BYTES,
+        sealed: Boolean = false,
     ): Result {
         fun encode(candidate: ParentSnapshot) =
-            SyncProtocol.encodeParent(candidate, familyKey, signingKey, rotation)
+            SyncProtocol.encodeParent(candidate, familyKey, signingKey, rotation, sealed)
 
         encode(snapshot).let { if (it.length <= maxBytes) return Result(it) }
 
