@@ -217,8 +217,13 @@ fun ChildDetailScreen(
     // Its own calendar: a child can have special days the family doesn't (see childHolidays),
     // so the day type the family's rules answer to today is not always the same one.
     val familyDayType = familyConfig.calendar.dayTypeOf(childNow)
+    // With the phone's own count of the day folded in (see ChildStats.usageForRules), so "used
+    // today" and the day's total judged here agree with the phone when two apps shared its screen.
     val usageToday = if (reportedToday) {
-        snapshot!!.usage.associate { it.categoryId to Duration.ofSeconds(it.seconds) }
+        dev.walcott.data.ChildStats.usageForRules(
+            snapshot!!.usage.associate { it.categoryId to Duration.ofSeconds(it.seconds) },
+            snapshot.screenTimeTodaySeconds,
+        )
     } else {
         emptyMap()
     }
@@ -467,7 +472,7 @@ fun ChildDetailScreen(
                         snapshot = snapshot,
                         rulesSyncing = snapshot.appliedPolicyVersion in 1 until parentVersion,
                         rulesConfirmedAtMs = policyConfirmedAt[snapshot.deviceId] ?: 0L,
-                        usedToday = Duration.ofSeconds(usageToday.values.sumOf { it.seconds }),
+                        usedToday = dev.walcott.rules.ScreenTime.of(usageToday),
                         avg7 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),
                         avg30 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 30),
                         defaultBudget = dev.walcott.data.ChildStats.defaultBudgetToday(childConfig, childNow),

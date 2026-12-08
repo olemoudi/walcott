@@ -133,6 +133,7 @@ private fun SpentTodayLine(pending: SyncManager.PendingRequest, settings: dev.wa
         tzOffsetMinutes = pending.tzOffsetMinutes,
         nowMs = System.currentTimeMillis(),
         parentNow = parentNow,
+        screenTotalSeconds = pending.screenTotalSeconds,
     ) ?: return
     // The child's own clock, for the same reason the counters are theirs: a day type — and with
     // it the allowance — flips at their midnight, not the parent's.
@@ -162,6 +163,7 @@ private fun SpentTodayLine(pending: SyncManager.PendingRequest, settings: dev.wa
         tzOffsetMinutes = pending.tzOffsetMinutes,
         nowMs = System.currentTimeMillis(),
         parentNow = parentNow,
+        screenTotalSeconds = pending.screenTotalSeconds,
     ) ?: return
     Text(
         stringResource(R.string.request_phone_today_of, phoneUsed.humanize(), phoneLimit.humanize()),

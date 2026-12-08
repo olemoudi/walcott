@@ -248,6 +248,7 @@ class SyncManager(
                     usage = child.usage,
                     epochDay = child.epochDay,
                     tzOffsetMinutes = child.tzOffsetMinutes,
+                    screenTotalSeconds = child.screenTimeTodaySeconds,
                 )
             }
         }.filter {
@@ -269,6 +270,8 @@ class SyncManager(
         val usage: List<UsageEntry> = emptyList(),
         val epochDay: Long = 0,
         val tzOffsetMinutes: Int? = null,
+        /** The phone's own count of today (see ChildSnapshot.screenTimeTodaySeconds); -1 = not said. */
+        val screenTotalSeconds: Long = -1,
     )
 
     /** Generic asks (apps, anything) from all children that the parent hasn't resolved yet. */
@@ -4535,6 +4538,7 @@ class SyncManager(
                         UsageReport.MAX_TODAY,
                     ),
                     extra = repository.extraNow().map { UsageEntry(it.key, it.value.seconds) },
+                    screenTimeTodaySeconds = dev.walcott.rules.ScreenTime.of(repository.usageNow()).seconds,
                     requests = s.pendingRequests,
                     history = history,
                     asks = asksWithUnrecorded(s.pendingAsks, unrecordedAsks.value),
