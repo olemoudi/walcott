@@ -782,7 +782,7 @@ private fun ChildRow(
     // Every device of theirs, added up, like the averages beside it (see UsageLedger.combined).
     val usageToday = devices
         .filter { dev.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, LocalDateTime.now()) }
-        .sumOf { device -> device.usage.sumOf { it.seconds } }
+        .sumOf { device -> dev.walcott.data.ChildStats.screenTodaySeconds(device.usage.map { it.seconds }, device.screenTimeTodaySeconds) }
     // A quiet child is almost always just a phone at rest (Doze) — say so neutrally, and
     // save the red for silences longer than any benign gap (see Staleness).
     val tier = if (snapshot == null) Staleness.Tier.FRESH else Staleness.tierOf(lastSeenMs, nowMs)

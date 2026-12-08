@@ -516,8 +516,7 @@ fun ChildDetailScreen(
                             devices.filter {
                                 dev.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, parentNow)
                             }.sumOf { device ->
-                                if (device.screenTimeTodaySeconds >= 0) device.screenTimeTodaySeconds
-                                else device.usage.sumOf { it.seconds }
+                                dev.walcott.data.ChildStats.screenTodaySeconds(device.usage.map { it.seconds }, device.screenTimeTodaySeconds)
                             },
                         ),
                         allDevices = devices.size > 1,

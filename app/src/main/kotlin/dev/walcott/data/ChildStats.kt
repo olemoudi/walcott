@@ -108,6 +108,14 @@ object ChildStats {
         return usage + (dev.walcott.rules.ScreenTime.OVERLAP to Duration.ofSeconds(counted - screenTotalSeconds))
     }
 
+    /**
+     * A device's screen time today as the parent should show it: the phone's own count when it
+     * sends one (see ChildSnapshot.screenTimeTodaySeconds — two apps sharing the screen counted
+     * once), else the sum of its apps, as phones before 170 were always read.
+     */
+    fun screenTodaySeconds(usageSeconds: List<Long>, screenTotalSeconds: Long): Long =
+        if (screenTotalSeconds >= 0) screenTotalSeconds else usageSeconds.sum()
+
     /** Below this much use in a week, a preinstalled app is not worth a line (see [unmanagedPreinstalled]). */
     const val UNMANAGED_HINT_MIN_SECONDS = 10 * 60L
 
