@@ -272,6 +272,8 @@
     <string name="minutes_label">Minutos</string>
     <string name="minutes_range">%1$d–%2$d min (hasta 24h)</string>
     <string name="minutes_increase">Sumar 30 minutos</string>
+    <string name="time_picker_type">Escribir la hora</string>
+    <string name="time_picker_dial">Elegir la hora en el reloj</string>
     <string name="minutes_decrease">Restar 30 minutos</string>
     <plurals name="days_with_limit">
         <item quantity="one">%d día con límite</item>
