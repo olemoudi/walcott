@@ -140,8 +140,10 @@ fun ChildDetailScreen(
     viewModel: WalcottViewModel,
     childId: String,
     onBack: () -> Unit,
-    onOpenMap: (String) -> Unit,
-    onOpenHealthReports: () -> Unit,
+    /** The map, for the device this page is showing (see the device picker). */
+    onOpenMap: (deviceId: String?) -> Unit,
+    /** Health reports, for the device this page is showing. */
+    onOpenHealthReports: (deviceId: String?) -> Unit,
     onEditWebFilter: () -> Unit,
     onEditProtection: () -> Unit,
     onEditApps: () -> Unit,
@@ -194,7 +196,11 @@ fun ChildDetailScreen(
     // A child with more than one device in use: this page describes one of them at a time, the
     // one heard from last until the parent picks another (see DevicePicker below).
     val devices = dev.walcott.sync.SyncEngine.devicesOf(snapshots, childId)
-    var chosenDeviceId by rememberSaveable(childId) { mutableStateOf<String?>(null) }
+    // Pinned to the device shown first, and kept: the order follows the last check-in, and a page
+    // that swapped devices under the parent's finger sent the next tap to the other one.
+    var chosenDeviceId by rememberSaveable(childId) { mutableStateOf(devices.firstOrNull()?.deviceId) }
+    val firstDeviceId = devices.firstOrNull()?.deviceId
+    LaunchedEffect(firstDeviceId) { if (chosenDeviceId == null) chosenDeviceId = firstDeviceId }
     val snapshot = devices.firstOrNull { it.deviceId == chosenDeviceId } ?: devices.firstOrNull()
 
     // The child's day, as the child's own clock has it: its counters are keyed to its calendar
@@ -397,7 +403,7 @@ fun ChildDetailScreen(
             locating = snapshot != null &&
                 dev.walcott.sync.SyncEngine.locatePending(pendingOps, snapshot.deviceId),
             onLocateNow = { snapshot?.let { viewModel.requestLocation(it.deviceId) } },
-            onOpenMap = { onOpenMap(childId) },
+            onOpenMap = { onOpenMap(snapshot?.deviceId) },
         )
     }
 
@@ -497,7 +503,13 @@ fun ChildDetailScreen(
                         rulesElsewhere = handedOver ||
                             dev.walcott.sync.SyncEngine.childAhead(parentVersion, snapshot.appliedPolicyVersion),
                         rulesConfirmedAtMs = policyConfirmedAt[snapshot.deviceId] ?: 0L,
-                        usedToday = Duration.ofSeconds(usageToday.values.sumOf { it.seconds }),
+                        // All their devices, like the averages beside it (see UsageLedger.combined).
+                        usedToday = Duration.ofSeconds(
+                            devices.filter {
+                                dev.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, parentNow)
+                            }.sumOf { device -> device.usage.sumOf { it.seconds } },
+                        ),
+                        allDevices = devices.size > 1,
                         avg7 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),
                         avg30 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 30),
                         defaultBudget = dev.walcott.data.ChildStats.defaultBudgetToday(childConfig, childNow),
@@ -1042,7 +1054,7 @@ fun ChildDetailScreen(
                                 nowMs = nowMs,
                                 reportCount = diagHistory[snapshot.deviceId]?.size ?: 0,
                                 position = CardPosition.Last,
-                                onOpenReports = onOpenHealthReports,
+                                onOpenReports = { onOpenHealthReports(snapshot?.deviceId) },
                             )
                         }
                     }
@@ -1560,6 +1572,8 @@ private fun ChildDashboardCard(
     rulesElsewhere: Boolean,
     rulesConfirmedAtMs: Long,
     usedToday: Duration,
+    /** The figures add up more than one device: said in the label. */
+    allDevices: Boolean,
     avg7: dev.walcott.sync.UsageLedger.Average?,
     avg30: dev.walcott.sync.UsageLedger.Average?,
     /** Budget left today across categories; null = nothing has a budget today ("no limit"). */
@@ -1574,7 +1588,7 @@ private fun ChildDashboardCard(
             Row(Modifier.fillMaxWidth()) {
                 StatTile(
                     value = usedToday.humanize(),
-                    label = stringResource(R.string.dashboard_used_today),
+                    label = stringResource(if (allDevices) R.string.dashboard_used_today_all else R.string.dashboard_used_today),
                     modifier = Modifier.weight(1f),
                 )
                 StatTile(

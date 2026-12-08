@@ -492,6 +492,7 @@ fun FamiliesScreen(
                         lastSeenMs = snapshot?.let { lastSeen[it.deviceId] },
                         nowMs = nowMs,
                         rulesVersion = rulesVersion,
+                        devices = dev.walcott.sync.SyncEngine.devicesOf(snapshots, entry.childId),
                         avg7 = ledger?.let { UsageLedger.averageDaily(it, childToday!!, days = 7) },
                         avg30 = ledger?.let { UsageLedger.averageDaily(it, childToday!!, days = 30) },
                         showMap = snapshot != null && locationOn,
@@ -761,6 +762,8 @@ private fun ChildRow(
     lastSeenMs: Long?,
     nowMs: Long,
     rulesVersion: Long,
+    /** Every device of theirs in use; the status chips say the worst of them. */
+    devices: List<ChildSnapshot> = listOfNotNull(snapshot),
     avg7: UsageLedger.Average?,
     avg30: UsageLedger.Average?,
     /** Show the map shortcut (location on for this child, or a trail already reported). */
@@ -776,11 +779,10 @@ private fun ChildRow(
     val spacing = Tokens.spacing
     // Dated by the child's clock, not the parent's: a child in another timezone is on another
     // calendar day, and matched against the parent's its usage would read as zero all day.
-    val usageToday = snapshot
-        ?.takeIf {
-            dev.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, LocalDateTime.now())
-        }
-        ?.usage?.sumOf { it.seconds } ?: 0L
+    // Every device of theirs, added up, like the averages beside it (see UsageLedger.combined).
+    val usageToday = devices
+        .filter { dev.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, LocalDateTime.now()) }
+        .sumOf { device -> device.usage.sumOf { it.seconds } }
     // A quiet child is almost always just a phone at rest (Doze) — say so neutrally, and
     // save the red for silences longer than any benign gap (see Staleness).
     val tier = if (snapshot == null) Staleness.Tier.FRESH else Staleness.tierOf(lastSeenMs, nowMs)
@@ -855,7 +857,7 @@ private fun ChildRow(
             // warnings at once are lines instead of a tower.
             Column(Modifier.padding(start = AVATAR_SIZE + spacing.md)) {
                 if (pending) PendingChip(Modifier.padding(top = spacing.sm))
-                if (snapshot != null) StatusChips(snapshot, rulesVersion)
+                if (snapshot != null) StatusChips(devices.ifEmpty { listOf(snapshot) }, rulesVersion)
             }
 
             // --- How their day is going ---
@@ -1145,17 +1147,22 @@ private fun SetupChecklistCard(steps: List<SetupStep>) {
 /** At-a-glance health of a linked child: a green shield when all good, warning chips otherwise. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusChips(snapshot: ChildSnapshot, rulesVersion: Long) {
+private fun StatusChips(devices: List<ChildSnapshot>, rulesVersion: Long) {
     val spacing = Tokens.spacing
     val warn = dev.walcott.ui.theme.Tokens.warning
     val error = MaterialTheme.colorScheme.error
+    // A member with a phone and a tablet is as well as the worse of the two: each chip below asks
+    // its question of every device of theirs.
+    val enforcement = listOf(EnforcementStatus.NONE, EnforcementStatus.ACCESSIBILITY, EnforcementStatus.DEVICE_OWNER)
+        .firstOrNull { status -> devices.any { it.enforcement == status } }
+    val setupUnmet = devices.flatMap { it.setupUnmet }.distinct()
     val chips = buildList {
         // Rule edits in flight: the child hasn't confirmed the latest policy version yet
         // (legacy children that don't report it never show this, rather than always).
-        if (snapshot.appliedPolicyVersion in 1 until rulesVersion) {
+        if (devices.any { it.appliedPolicyVersion in 1 until rulesVersion }) {
             add(Triple(Icons.Outlined.Sync, stringResource(R.string.chip_rules_syncing), warn))
         }
-        when (snapshot.enforcement) {
+        when (enforcement) {
             EnforcementStatus.DEVICE_OWNER ->
                 add(Triple(Icons.Filled.Shield, stringResource(R.string.chip_protected), MaterialTheme.colorScheme.secondary))
             EnforcementStatus.ACCESSIBILITY ->
@@ -1165,19 +1172,19 @@ private fun StatusChips(snapshot: ChildSnapshot, rulesVersion: Long) {
         }
         // Settings nobody granted at enrollment. Shown instead of the usage-access chip when it
         // is one of them: the fuller answer, and two chips for one cause is just noise.
-        if (snapshot.setupUnmet.isNotEmpty()) {
+        if (setupUnmet.isNotEmpty()) {
             add(
                 Triple(
                     Icons.Filled.Warning,
-                    pluralStringResource(R.plurals.chip_setup_pending, snapshot.setupUnmet.size, snapshot.setupUnmet.size),
+                    pluralStringResource(R.plurals.chip_setup_pending, setupUnmet.size, setupUnmet.size),
                     error,
                 ),
             )
-        } else if (!snapshot.usageAccessOn) {
+        } else if (devices.any { !it.usageAccessOn }) {
             add(Triple(Icons.Filled.Warning, stringResource(R.string.chip_usage_off), error))
         }
-        if (!snapshot.networkLocationOn) add(Triple(Icons.Filled.Warning, stringResource(R.string.chip_indoor_off), warn))
-        if (snapshot.appVersionCode in 1 until dev.walcott.BuildConfig.VERSION_CODE) {
+        if (devices.any { !it.networkLocationOn }) add(Triple(Icons.Filled.Warning, stringResource(R.string.chip_indoor_off), warn))
+        if (devices.any { it.appVersionCode in 1 until dev.walcott.BuildConfig.VERSION_CODE }) {
             add(Triple(Icons.Filled.Warning, stringResource(R.string.chip_outdated), warn))
         }
     }

@@ -52,11 +52,18 @@ import java.util.Locale
  * (that comes from the check-in, see [LiveHealthCard]). Here the date is the point.
  */
 @Composable
-fun HealthReportsScreen(viewModel: WalcottViewModel, childId: String, onBack: () -> Unit) {
+fun HealthReportsScreen(
+    viewModel: WalcottViewModel,
+    childId: String,
+    /** The device the member's page was showing; null (or gone) is the one heard from last. */
+    deviceId: String? = null,
+    onBack: () -> Unit,
+) {
     val spacing = Tokens.spacing
     val children by viewModel.children.collectAsStateWithLifecycle()
     val history by viewModel.diagHistory.collectAsStateWithLifecycle()
-    val snapshot = children.firstOrNull { it.childId == childId }
+    val snapshot = dev.walcott.sync.SyncEngine.devicesOf(children, childId)
+        .let { devices -> devices.firstOrNull { it.deviceId == deviceId } ?: devices.firstOrNull() }
     val reports = snapshot?.let { history[it.deviceId] }.orEmpty()
     val appLabels = remember(snapshot?.apps) {
         snapshot?.apps?.associate { it.packageName to it.label }.orEmpty()

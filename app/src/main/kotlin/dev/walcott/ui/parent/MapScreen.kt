@@ -93,11 +93,18 @@ import kotlin.math.roundToInt
  * coordinates. Play walks it forward at a speed the parent picks.
  */
 @Composable
-fun MapScreen(viewModel: WalcottViewModel, childId: String, onBack: () -> Unit) {
+fun MapScreen(
+    viewModel: WalcottViewModel,
+    childId: String,
+    /** The device the member's page was showing; null (or gone) is the one heard from last. */
+    deviceId: String? = null,
+    onBack: () -> Unit,
+) {
     val spacing = Tokens.spacing
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val snapshots by viewModel.children.collectAsStateWithLifecycle()
-    val snapshot = snapshots.firstOrNull { it.childId == childId }
+    val snapshot = dev.walcott.sync.SyncEngine.devicesOf(snapshots, childId)
+        .let { devices -> devices.firstOrNull { it.deviceId == deviceId } ?: devices.firstOrNull() }
     // Sorted defensively: the trail is published oldest-first, but the scrubber's whole
     // model assumes monotonic time and a stale child could predate that guarantee.
     val points = remember(snapshot?.locations) { snapshot?.locations.orEmpty().sortedBy { it.epochMs } }

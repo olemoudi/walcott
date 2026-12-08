@@ -113,6 +113,9 @@ fun WalcottApp(
     // Whose notification log is open. The device, not the member: the log belongs to one phone,
     // and a member who is re-paired to another one has not inherited what the old phone received.
     var notificationDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Which of the member's devices the map and the health reports are about: the one their page
+    // was showing. Null opens on the device heard from last.
+    var childDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     // Which domain request the parent is reviewing (DOMAIN_REVIEW screen).
     var domainBatchId by rememberSaveable { mutableStateOf<String?>(null) }
     // Where "Special days" was opened from, so Back lands on the screen that sent the parent
@@ -422,6 +425,7 @@ fun WalcottApp(
                         onOpenCalendar = { calendarReturnTo = Screen.FAMILIES; screen = Screen.CALENDAR },
                         onOpenMap = { childId ->
                             childDetailId = childId
+                            childDeviceId = null
                             mapReturnTo = Screen.FAMILIES
                             screen = Screen.CHILD_MAP
                         },
@@ -469,11 +473,14 @@ fun WalcottApp(
                             // Arrived from a family rule that named this member: open on the rule
                             // that is overriding it rather than on the top of their page.
                             openOnRules = childDetailOnRules,
-                            onOpenMap = {
-                                childDetailId = it
+                            onOpenMap = { deviceId ->
+                                childDeviceId = deviceId
                                 screen = Screen.CHILD_MAP
                             },
-                            onOpenHealthReports = { screen = Screen.CHILD_HEALTH },
+                            onOpenHealthReports = { deviceId ->
+                                childDeviceId = deviceId
+                                screen = Screen.CHILD_HEALTH
+                            },
                             onEditWebFilter = { overrideChildId = childId; screen = Screen.WEBFILTER },
                             onEditProtection = { overrideChildId = childId; screen = Screen.PROTECTION },
                             onEditApps = { overrideChildId = childId; screen = Screen.APPS },
@@ -497,10 +504,10 @@ fun WalcottApp(
                         )
                     }
                     Screen.CHILD_MAP -> childDetailId?.let { childId ->
-                        MapScreen(viewModel, childId, onBack = ::back)
+                        MapScreen(viewModel, childId, childDeviceId, onBack = ::back)
                     }
                     Screen.CHILD_HEALTH -> childDetailId?.let { childId ->
-                        HealthReportsScreen(viewModel, childId, onBack = ::back)
+                        HealthReportsScreen(viewModel, childId, childDeviceId, onBack = ::back)
                     }
                     Screen.CHILD_NOTIFICATIONS -> notificationDeviceId?.let { deviceId ->
                         dev.walcott.ui.parent.NotificationLogScreen(

@@ -2437,4 +2437,5 @@
         <item quantity="other">%1$s uses %2$d devices. Limits apply on each device separately: an hour a day is an hour on each. This page shows the one chosen.</item>
     </plurals>
     <string name="device_of">%1$s\'s %2$s</string>
+    <string name="dashboard_used_today_all">Used today, all devices</string>
 </resources>

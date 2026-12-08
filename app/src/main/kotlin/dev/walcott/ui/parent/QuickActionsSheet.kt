@@ -121,7 +121,13 @@ fun QuickActionsSheet(
     // tracking, finding) acts on the one chosen here — the one heard from last, until the parent
     // picks. The rules (a pause, tonight's bedtime) travel to every device.
     val devices = SyncEngine.devicesOf(snapshots, childId)
-    var chosenDeviceId by remember(childId) { mutableStateOf<String?>(null) }
+    // Pinned to the device shown first, and kept: the order follows the last check-in, and a sheet
+    // that swapped devices under the parent's finger sent the next tap to the other one.
+    var chosenDeviceId by androidx.compose.runtime.saveable.rememberSaveable(childId) {
+        mutableStateOf(devices.firstOrNull()?.deviceId)
+    }
+    val firstDeviceId = devices.firstOrNull()?.deviceId
+    androidx.compose.runtime.LaunchedEffect(firstDeviceId) { if (chosenDeviceId == null) chosenDeviceId = firstDeviceId }
     val snapshot = devices.firstOrNull { it.deviceId == chosenDeviceId } ?: devices.firstOrNull()
     val exception = entry.overrides.todayException
 

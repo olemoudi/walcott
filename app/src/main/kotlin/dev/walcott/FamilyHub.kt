@@ -306,9 +306,12 @@ class FamilyHub(
     /** Every enrolled child across every family, so a share can reach any of them. */
     suspend fun allChildTargets(): List<ChildTarget> = allNow().flatMap { family ->
         val settings = family.settingsStore.current()
-        val byChildId = family.syncStore.current().children.associateBy { it.childId }
+        // The device each member was heard from last, among the ones in use — not whichever row
+        // came last, which could be a phone retired weeks ago (see SyncEngine.currentDevices).
+        val sync = family.syncStore.current()
+        val current = dev.walcott.sync.SyncEngine.currentDevices(sync.children, sync.lastSeen)
         settings.children.mapNotNull { entry ->
-            byChildId[entry.childId]?.let {
+            dev.walcott.sync.SyncEngine.devicesOf(current, entry.childId).firstOrNull()?.let {
                 ChildTarget(entry.name, it.deviceId, family.id, settings.familyName)
             }
         }
