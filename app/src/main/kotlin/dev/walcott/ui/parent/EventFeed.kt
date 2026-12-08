@@ -296,5 +296,6 @@ private fun remoteActionLabel(action: String): String = when (action) {
     RemoteAction.DIAGNOSE -> stringResource(R.string.diag_section)
     RemoteAction.RELEASE_DEVICE -> stringResource(R.string.release_remote_action)
     RemoteAction.ALLOW_INSTALLS -> stringResource(R.string.remote_allow_installs)
+    RemoteAction.REMOVE_SPACE -> stringResource(R.string.other_space_remove)
     else -> action
 }

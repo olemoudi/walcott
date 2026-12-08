@@ -277,9 +277,13 @@ reaches slots already spent, and a sibling who hears it has nothing.
 - Per-app attribution of a domain lookup is best-effort; when a lookup can't be attributed,
   "only from this app" rules block rather than allow.
 - **App clones and second profiles.** Guest users, work profiles and private spaces cannot be
-  created on a child's phone. Some phones also offer "dual" copies of an app (Samsung's Dual
-  Messenger, Xiaomi's Dual Apps) that Android runs as a separate user, which Walcott's rules do
-  not reach; whether a given phone lets a managed child create one has to be checked on it.
+  created on a child's phone, and on Android 14 and later neither can Android's own clone profile.
+  Some phones also offer "dual" copies of an app (Samsung's Dual Messenger, Xiaomi's Dual Apps,
+  OPPO's App Cloner) or a Secure Folder that Android runs as a separate user, which Walcott's rules
+  do not reach; whether a given phone lets a managed child create one has to be checked on it.
+  What Walcott can do is see them: any other user or profile on the phone is shown to the parent,
+  with the apps in it where the phone lets them be listed, and the parent can remove it from their
+  own phone.
 - **The tunnel carries DNS and nothing else, in both address families.** The phone's resolver it
   advertises is an IPv4 address, which the tunnel serves on an IPv6-only network as well; it
   forwards to whichever resolvers the network offers, IPv6 ones included; and apart from the

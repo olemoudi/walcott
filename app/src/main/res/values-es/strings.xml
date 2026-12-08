@@ -1702,6 +1702,17 @@
     <string name="unmanaged_hint_body">%1$s ha usado estas apps esta semana y vienen de fábrica, así que ni la hora de dormir ni el límite diario pueden cerrarlas: solo se quedan sin internet. Si las gestionas, se cierran como cualquier otra.</string>
     <string name="unmanaged_hint_used">%1$s esta semana</string>
     <string name="unmanaged_hint_manage">Gestionar</string>
+    <string name="other_space_title">El móvil de %1$s tiene un segundo espacio que Walcott no puede controlar</string>
+    <string name="other_space_apps">Apps dentro: %1$s</string>
+    <string name="other_space_no_apps">Desde aquí no se pueden ver sus apps.</string>
+    <string name="other_space_how_profile">Las apps clonadas o duplicadas funcionan al margen de todo lo que limita Walcott: sin hora de dormir, sin límites y sin filtro. Para quitarlas en el móvil, busca en Ajustes «Apps duplicadas», «Clonador de apps» o «Dual Messenger» y borra las copias.</string>
+    <string name="other_space_how_user">Un segundo usuario es otro móvil dentro del móvil, sin ninguna de las reglas de Walcott. Para quitarlo en el móvil, ve a Ajustes › Sistema › Usuarios y elimínalo.</string>
+    <string name="other_space_remove">Quitar el segundo espacio</string>
+    <string name="other_space_removing">Quitándolo… esperando al móvil.</string>
+    <string name="other_space_old_child">%1$s tiene que actualizar Walcott para que puedas quitarlo desde aquí.</string>
+    <string name="other_space_remove_confirm_title">¿Quitar el segundo espacio?</string>
+    <string name="other_space_remove_confirm">Se borra todo lo que hay dentro del móvil de %1$s: las apps copiadas, sus cuentas y sus datos. No se puede deshacer.</string>
+    <string name="other_space_remove_confirm_button">Quitar</string>
     <string name="app_limit_not_applied">Este límite no hace nada todavía: la app viene con el móvil. Activa el interruptor de arriba para que sea de verdad.</string>
     <string name="app_keep_available">Siempre disponible</string>
     <string name="app_keep_available_hint">Ninguna regla la limita nunca — ni la hora de dormir, ni una pausa, ni un móvil bloqueado —, igual que las llamadas y los contactos. Para apps que no pueden quedarse en silencio: médicas, de seguridad, de un cuidador.</string>

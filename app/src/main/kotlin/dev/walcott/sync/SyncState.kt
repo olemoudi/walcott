@@ -450,6 +450,8 @@ data class SyncState(
     val enforcementGaps: List<String> = emptyList(),
     /** Device-protection keys the phone refused (see ChildSnapshot.restrictionGaps). */
     val restrictionGaps: List<String> = emptyList(),
+    /** The phone's other users and profiles, as last looked at (see ChildSnapshot.otherSpaces). */
+    val otherSpaces: List<OtherSpace> = emptyList(),
     /** Local minus server clock in ms, as last measured by [ClockGuard]; 0 until measured. */
     val clockSkewMs: Long = 0,
     /**

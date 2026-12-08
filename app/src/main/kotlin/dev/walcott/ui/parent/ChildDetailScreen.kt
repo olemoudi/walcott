@@ -532,6 +532,26 @@ fun ChildDetailScreen(
             if (snapshot != null && snapshot.restrictionGaps.isNotEmpty()) {
                 item { RestrictionGapCard(snapshot.restrictionGaps) }
             }
+            // --- A second user or cloned apps: a phone inside the phone with no rules in it ---
+            if (snapshot != null) {
+                items(snapshot.otherSpaces, key = { "space${it.serial}${it.kind}" }) { space ->
+                    OtherSpaceCard(
+                        name = entry.name,
+                        space = space,
+                        canRemove = dev.walcott.sync.RemoteAction.canRemoveSpaces(snapshot.appVersionCode),
+                        removing = pendingOps.any {
+                            it.deviceId == snapshot.deviceId &&
+                                it.action == dev.walcott.sync.RemoteAction.REMOVE_SPACE &&
+                                it.arg == space.serial.toString()
+                        },
+                        onRemove = {
+                            viewModel.sendRemoteCommand(
+                                snapshot.deviceId, dev.walcott.sync.RemoteAction.REMOVE_SPACE, space.serial.toString(),
+                            )
+                        },
+                    )
+                }
+            }
 
             // --- Apps that appeared unapproved: suspended there, waiting for the parent's call ---
             if (snapshot != null) {

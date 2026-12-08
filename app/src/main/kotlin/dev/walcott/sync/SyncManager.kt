@@ -2812,6 +2812,13 @@ class SyncManager(
         runCatching { publishSelf() }
     }
 
+    /** Records the phone's other users and profiles (see OtherSpaces); publishes on change. */
+    suspend fun recordOtherSpaces(spaces: List<OtherSpace>) {
+        if (syncStore.current().otherSpaces == spaces) return
+        syncStore.update { it.copy(otherSpaces = spaces, childVersion = it.childVersion + 1) }
+        runCatching { publishSelf() }
+    }
+
     /** The parent app's build as last published in its snapshot (0 = unknown/legacy parent). */
     suspend fun parentAppVersionCode(): Int = syncStore.current().parentAppVersionCode
 
@@ -4566,6 +4573,7 @@ class SyncManager(
                     updateError = s.updateError,
                     enforcementGaps = s.enforcementGaps,
                     restrictionGaps = s.restrictionGaps,
+                    otherSpaces = s.otherSpaces,
                     clockSkewMs = s.reportedClockSkewMs,
                     panic = s.panic,
                     // The maintenance window is reported as itself and not as an exemption: the
@@ -5593,6 +5601,13 @@ class SyncManager(
                 },
                 setLostMode = { on, message -> if (on) enableLostMode(message) else disableLostMode() },
                 allowInstalls = { durationMs -> allowInstallsFor(durationMs) },
+                removeOtherSpace = { serial ->
+                    dev.walcott.enforcement.OtherSpaces.remove(context, serial).also {
+                        // Said at once rather than at the next watchdog pass: the card on the
+                        // parent's phone is waiting on exactly this.
+                        runCatching { recordOtherSpaces(dev.walcott.enforcement.OtherSpaces.read(context)) }
+                    }
+                },
                 probeRelay = { server -> relayCarriesFamily(server) },
                 // Not inside this lock: the download can take minutes, and the lock is held by the
                 // only reader of everything the parent sends (see finishForcedUpdate). Started

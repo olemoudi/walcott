@@ -106,6 +106,11 @@ object HeartbeatAlarm {
         // it rather than on a timer of its own.
         runCatching { app.syncManager.noteBatteryUse() }
             .onFailure { DebugLog.e(TAG, "battery accounting failed", it) }
+        // What the restrictions could not stop, or what was there before them: a second user or a
+        // cloned-apps profile, where none of the rules reach (see OtherSpaces). Before the publish,
+        // so a new one reaches the parent in this wakeup.
+        runCatching { app.syncManager.recordOtherSpaces(dev.walcott.enforcement.OtherSpaces.read(context)) }
+            .onFailure { DebugLog.e(TAG, "looking for other users failed", it) }
         runCatching { app.syncManager.publishHeartbeatIfStale(PUBLISH_MIN_INTERVAL_MS) }
             .onFailure { DebugLog.e(TAG, "heartbeat publish failed", it) }
         // A live emergency release keeps its own alarm, and alarms do not survive a reboot or a

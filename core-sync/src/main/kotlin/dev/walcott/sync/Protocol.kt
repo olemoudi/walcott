@@ -503,6 +503,31 @@ data class RemoteCommand(
     val label: String = "",
 )
 
+/**
+ * One user or profile on a child's phone besides the one Walcott runs in (see
+ * [ChildSnapshot.otherSpaces]).
+ */
+@Serializable
+data class OtherSpace(
+    /**
+     * The platform's serial number for it, which is what [RemoteAction.REMOVE_SPACE] names; -1
+     * when the phone would not give one, and then it cannot be removed from a distance.
+     */
+    val serial: Long = -1,
+    /** [KIND_PROFILE] for one that shares this phone's apps screen (clones, work), [KIND_USER] otherwise. */
+    val kind: String = "",
+    /** The labels of the apps it can open, as far as the phone lets them be listed; capped. */
+    val apps: List<String> = emptyList(),
+) {
+    companion object {
+        const val KIND_PROFILE = "profile"
+        const val KIND_USER = "user"
+
+        /** Most app labels one space reports: enough to recognise it, small enough for every snapshot. */
+        const val MAX_APPS = 12
+    }
+}
+
 /** Actions a parent can trigger remotely on a child device. */
 object RemoteAction {
     /** Run the self-update now (silent install on a Device Owner child). */
@@ -918,6 +943,27 @@ object RemoteAction {
 
     const val DETAIL_INSTALLS_OPEN = "installs_open"
     const val DETAIL_INVALID = "invalid"
+
+    /**
+     * Delete one of the phone's other users or profiles ([RemoteCommand.arg] = its
+     * [OtherSpace.serial]) and everything in it — the dual or cloned apps a child set up where
+     * none of the rules reach. A device owner may remove any user but the phone's own.
+     *
+     * Irreversible, so the parent's app asks first. Only the general life every command has: a
+     * phone that comes back after a week still has the space, and the parent still wants it gone.
+     */
+    const val REMOVE_SPACE = "remove_space"
+
+    /** [REMOVE_SPACE] outcomes. */
+    const val DETAIL_SPACE_REMOVED = "space_removed"
+    const val DETAIL_SPACE_NOT_FOUND = "space_not_found"
+    const val DETAIL_SPACE_REFUSED = "space_refused"
+
+    /** The first child build that reports [ChildSnapshot.otherSpaces] and understands [REMOVE_SPACE]. */
+    const val SPACES_MIN_CHILD_VERSION = 170
+
+    /** Whether a child reporting [childAppVersionCode] can remove one of its other spaces on request. */
+    fun canRemoveSpaces(childAppVersionCode: Int): Boolean = childAppVersionCode >= SPACES_MIN_CHILD_VERSION
 }
 
 /**
@@ -1098,6 +1144,14 @@ data class ChildSnapshot(
      * on a child too old to measure it.
      */
     val restrictionGaps: List<String> = emptyList(),
+    /**
+     * The other users and profiles on this phone — a manufacturer's dual or cloned apps (Xiaomi's
+     * Dual Apps, Samsung's Dual Messenger, OPPO's App Cloner), Android's clone profile, a second
+     * user, a work profile — none of which Walcott's rules reach: an app in one runs as another
+     * user, so it is neither suspended nor counted. Empty when there are none, or on a child too
+     * old to look (before [RemoteAction.SPACES_MIN_CHILD_VERSION]).
+     */
+    val otherSpaces: List<OtherSpace> = emptyList(),
     /**
      * Local clock minus the sync server's clock, in ms, as last measured by [ClockGuard].
      * 0 = in sync / legacy child. A large skew means the child moved the device clock

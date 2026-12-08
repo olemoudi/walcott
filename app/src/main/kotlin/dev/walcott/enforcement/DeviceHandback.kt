@@ -153,6 +153,7 @@ object DeviceHandback {
             }
         }.onFailure { failures.note("read active restrictions") }
         keys += DeviceRestrictions.FEATURES.flatMap { it.restrictions }
+        keys += DeviceRestrictions.DISALLOW_ADD_CLONE_PROFILE
         DebugLog.i(TAG, "handback: clearing ${keys.size} restriction(s)")
         for (key in keys) {
             runCatching { dpm.clearUserRestriction(admin, key) }

@@ -56,6 +56,8 @@ class RemoteCommandRunner(
     private val setLostMode: suspend (on: Boolean, message: String) -> Unit = { _, _ -> },
     /** Opens the blanket install window for this long (see [RemoteAction.ALLOW_INSTALLS]). */
     private val allowInstalls: suspend (durationMs: Long) -> Unit = { },
+    /** Removes one of the phone's other users or profiles (see [RemoteAction.REMOVE_SPACE]); the ack detail. */
+    private val removeOtherSpace: suspend (serial: Long) -> String = { RemoteAction.DETAIL_SPACE_REFUSED },
     /** Whether this family can be heard on the relay at [server] (see [RemoteAction.SET_RELAY]). */
     private val probeRelay: suspend (server: String) -> Boolean = { true },
     /**
@@ -108,6 +110,7 @@ class RemoteCommandRunner(
                 RemoteAction.RING_STOP -> ringStop(command)
                 RemoteAction.LOST_MODE -> lostMode(command)
                 RemoteAction.ALLOW_INSTALLS -> allowInstallsFor(command, nowMs)
+                RemoteAction.REMOVE_SPACE -> removeSpace(command.arg)
                 // Forward compatibility: a newer parent may know actions this build doesn't.
                 else -> false to "unsupported"
             }
@@ -139,6 +142,13 @@ class RemoteCommandRunner(
             ?: return false to RemoteAction.DETAIL_EXPIRED
         allowInstalls(remaining)
         return true to RemoteAction.DETAIL_INSTALLS_OPEN
+    }
+
+    /** Deletes the user or profile the parent named by its serial (see [RemoteAction.REMOVE_SPACE]). */
+    private suspend fun removeSpace(arg: String): Pair<Boolean, String> {
+        val serial = arg.trim().toLongOrNull()?.takeIf { it >= 0 } ?: return false to RemoteAction.DETAIL_INVALID
+        val detail = removeOtherSpace(serial)
+        return (detail == RemoteAction.DETAIL_SPACE_REMOVED) to detail
     }
 
     /**
