@@ -1887,8 +1887,10 @@ private fun UnauthorizedAppCard(
                         when {
                             entry.installer == dev.walcott.sync.SyncNotifications.PLAY_STORE ->
                                 stringResource(R.string.unauthorized_app_installer_play)
-                            entry.installer.isNotBlank() ->
-                                stringResource(R.string.unauthorized_app_installer_other, entry.installer)
+                            entry.installer.isNotBlank() -> stringResource(
+                                R.string.unauthorized_app_installer_other,
+                                dev.walcott.sync.InstallGuard.storeName(entry.installer) ?: entry.installer,
+                            )
                             else -> stringResource(R.string.unauthorized_app_installer_unknown)
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -1912,6 +1914,9 @@ private fun UnauthorizedAppCard(
             Text(
                 when {
                     stuck -> stringResource(R.string.unauthorized_app_card_stuck, entry.removalAttempts)
+                    // A store's own component: never removed on a timer (see InstallGuard.dueForRemoval).
+                    entry.systemComponent && entry.removalAttempts == 0 && entry.suspended ->
+                        stringResource(R.string.unauthorized_app_card_state_component)
                     heldUntil != null && entry.suspended -> stringResource(R.string.unauthorized_app_card_state_held, heldUntil)
                     // Suspension is the promise being made on this screen, so a device that
                     // could not deliver it says so instead of implying the app is harmless now.

@@ -762,6 +762,8 @@ object SyncNotifications {
         quickAnswer: Boolean = true,
         /** When the child's phone removes it if nobody answers; 0 when it is being removed now. */
         holdUntilMs: Long = 0,
+        /** A store's own component (see InstallGuard.isSystemComponent): paused, never removed by itself. */
+        systemComponent: Boolean = false,
     ) {
         fun action(intentAction: String, labelRes: Int): NotificationCompat.Action {
             val intent = Intent(context, UnauthorizedAppReceiver::class.java)
@@ -784,7 +786,9 @@ object SyncNotifications {
             // without this that arrives worded exactly like a child downloading a game — the
             // parent is asked the same question with none of what decides it.
             text = (
-                if (holdUntilMs > System.currentTimeMillis()) {
+                if (systemComponent) {
+                    context.getString(R.string.unauthorized_app_text_component, appLabel)
+                } else if (holdUntilMs > System.currentTimeMillis()) {
                     context.getString(
                         R.string.unauthorized_app_text_held, appLabel,
                         android.text.format.DateUtils.formatDateTime(
@@ -836,7 +840,12 @@ object SyncNotifications {
      */
     fun installerLine(context: Context, installer: String): String? = when {
         installer == PLAY_STORE -> context.getString(R.string.unauthorized_app_installer_play)
-        installer.isNotBlank() -> context.getString(R.string.unauthorized_app_installer_other, installer)
+        // A maker's store by its name: "Installed by com.sec.android.app.samsungapps" told a parent
+        // nothing about whether the child or the phone itself had done it.
+        installer.isNotBlank() -> context.getString(
+            R.string.unauthorized_app_installer_other,
+            InstallGuard.storeName(installer) ?: installer,
+        )
         else -> context.getString(R.string.unauthorized_app_installer_unknown)
     }
 

@@ -415,6 +415,11 @@ class AppInventory(private val context: Context) {
         }
     }.getOrNull()
 
+    /** Whether [packageName] has an icon in the launcher at all; true when the platform will not say. */
+    fun hasLauncher(packageName: String): Boolean = runCatching {
+        pm.getLaunchIntentForPackage(packageName) != null
+    }.getOrDefault(true)
+
     private fun ApplicationInfo.isSystemApp(): Boolean =
         (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
 

@@ -1013,6 +1013,13 @@ data class UnauthorizedApp(
      * before this field reads and writes, and they remove — which is what they always did.
      */
     val holdUntilMs: Long = 0,
+    /**
+     * No launcher icon, and installed by Play or a maker's store: a component the store fetched
+     * on its own account (see [InstallGuard.isSystemComponent]). Still suspended and asked about,
+     * but never removed unless the parent says so — removing what the store will put back, or
+     * what another app needs, is not something to do on a timer.
+     */
+    val systemComponent: Boolean = false,
 )
 
 /** How a child device says a [RemoteCommand] went, echoed back in its snapshot. */

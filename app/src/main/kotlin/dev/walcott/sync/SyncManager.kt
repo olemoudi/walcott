@@ -2612,11 +2612,13 @@ class SyncManager(
         val fresh = InstallGuard
             .fresh(installed, s.knownPackages, approved, s.unauthorizedApps.map { it.pkg }.toSet())
             .map {
+                val installer = repository.inventory.installerOf(it).orEmpty()
                 UnauthorizedApp(
                     pkg = it,
                     label = repository.inventory.label(it) ?: it,
                     atMs = now,
-                    installer = repository.inventory.installerOf(it).orEmpty(),
+                    installer = installer,
+                    systemComponent = InstallGuard.isSystemComponent(installer, repository.inventory.hasLauncher(it)),
                 )
             }
         val dropped = InstallGuard.overflow(s.unauthorizedApps, fresh, installed).map { it.pkg }.toSet()
@@ -6447,6 +6449,7 @@ class SyncManager(
                     context, who, name, entry.pkg, snapshot.deviceId, snapshot.childId,
                     installer = entry.installer,
                     holdUntilMs = entry.holdUntilMs,
+                    systemComponent = entry.systemComponent,
                     // The same gate the extra-time answers use: a family that turned the app
                     // lock on asked for a gate in front of decisions, and "let it stay" is one.
                     quickAnswer = !identityStore.current().appLock,
