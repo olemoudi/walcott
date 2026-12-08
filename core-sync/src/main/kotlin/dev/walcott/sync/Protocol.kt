@@ -745,11 +745,37 @@ object RemoteAction {
      * that was replaced or wiped must not hold the family on the old envelope for ever. With none
      * heard that recently, every phone on file counts. Nothing on file at all means no.
      */
-    fun childSeals(parentPhones: Map<String, ParentPhone>, nowMs: Long): Boolean {
-        val recent = parentPhones.values.filter { nowMs - it.heardAtMs <= PARENT_PHONE_LIVE_MS }
-        val counted = recent.ifEmpty { parentPhones.values.toList() }
+    fun childSeals(parentPhones: Map<String, ParentPhone>, nowMs: Long, appliedVersion: Long = 0): Boolean {
+        // An old build whose newest snapshot is below the rules this child runs is not the phone
+        // managing the family: a phone handed over, or an old signed snapshot the relay replayed
+        // under a key this child had forgotten. Letting it count would let anyone who can replay
+        // one switch sealing off for a week. The cost, accepted: a handed-over phone still on an
+        // old build stops reading the children until it updates itself.
+        val managing = parentPhones.values.filterNot {
+            appliedVersion > 0 && it.versionCode < SEALED_MIN_VERSION && it.version < appliedVersion
+        }
+        val recent = managing.filter { nowMs - it.heardAtMs <= PARENT_PHONE_LIVE_MS }
+        val counted = recent.ifEmpty { managing }
         return counted.isNotEmpty() && counted.all { it.versionCode >= SEALED_MIN_VERSION }
     }
+
+    /**
+     * [parentPhones], or — on a child that has none on file yet, having been updated from a build
+     * that kept only the highest parent build — that build, as one phone last heard at
+     * [lastHeardMs] publishing the rules this child runs ([appliedVersion]). So a child that was
+     * already sealing does not stop until it hears its parents again.
+     */
+    fun parentPhonesOrSeed(
+        parentPhones: Map<String, ParentPhone>,
+        highestBuild: Int,
+        lastHeardMs: Long,
+        appliedVersion: Long,
+    ): Map<String, ParentPhone> =
+        if (parentPhones.isNotEmpty() || highestBuild <= 0) {
+            parentPhones
+        } else {
+            mapOf("" to ParentPhone(highestBuild, lastHeardMs, appliedVersion))
+        }
 
     /**
      * The OLDEST build among the parent phones that must still understand this child: the ones
@@ -766,9 +792,10 @@ object RemoteAction {
     const val PARENT_PHONE_LIVE_MS = 7 * 24 * 60 * 60 * 1000L
 
     /**
-     * [parentPhones] after hearing [instanceId] publish from build [versionCode] at [nowMs].
+     * [parentPhones] after hearing [instanceId] publish from build [versionCode] at [nowMs], a
+     * snapshot at [snapshotVersion].
      *
-     * The build only rises (a replayed older snapshot cannot take it back down), and the map is
+     * The build and the version only rise (a replayed older snapshot cannot take it back down), and the map is
      * bounded at [SyncEngine.MAX_SEEN_PARENTS] by forgetting the phone heard from longest ago —
      * never the one just heard. A blank [instanceId] is a parent build older than that field, and
      * is kept under "" like any other phone.
@@ -778,11 +805,13 @@ object RemoteAction {
         instanceId: String,
         versionCode: Int,
         nowMs: Long,
+        snapshotVersion: Long = 0,
     ): Map<String, ParentPhone> {
         val before = parentPhones[instanceId]
         val phone = ParentPhone(
             versionCode = maxOf(before?.versionCode ?: 0, versionCode),
             heardAtMs = maxOf(before?.heardAtMs ?: 0L, nowMs),
+            version = maxOf(before?.version ?: 0L, snapshotVersion),
         )
         val updated = parentPhones + (instanceId to phone)
         if (updated.size <= SyncEngine.MAX_SEEN_PARENTS) return updated
@@ -1081,9 +1110,12 @@ data class UnauthorizedApp(
     val systemComponent: Boolean = false,
 )
 
-/** A parent phone as a child last heard it: its app build, and when (see [RemoteAction.childSeals]). */
+/**
+ * A parent phone as a child last heard it: its app build, when, and the newest snapshot version it
+ * published (see [RemoteAction.childSeals]). [version] 0 = not recorded.
+ */
 @Serializable
-data class ParentPhone(val versionCode: Int, val heardAtMs: Long)
+data class ParentPhone(val versionCode: Int, val heardAtMs: Long, val version: Long = 0)
 
 /** How a child device says a [RemoteCommand] went, echoed back in its snapshot. */
 @Serializable

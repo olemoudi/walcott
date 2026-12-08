@@ -660,6 +660,8 @@ data class SyncState(
      * current rules. 0 = not stamped yet, and a takeover resets it so it is stamped afresh.
      */
     val policyVersion: Long = 0,
+    /** Which rules [policyVersion] was stamped for, as last put on the wire ([SyncEngine.policyFingerprint]). */
+    val policyStampPrint: String = "",
     /**
      * Parent: the end of the latest relay refusal a child reported and this phone said out loud,
      * and the relay day it last warned of the family's allowance running low (see
@@ -871,6 +873,31 @@ data class SyncState(
     /** Parent: the relay outage last told about, by [RelayOutage.Reason] name; "" while none stands. */
     val relayOutageNotified: String = "",
 ) {
+    /**
+     * Child: whether this phone seals what it sends (see [RemoteAction.childSeals]), judged against
+     * the rules it runs, and seeded from [parentAppVersionCode] on a child updated from a build that
+     * kept no per-phone record ([RemoteAction.parentPhonesOrSeed]).
+     */
+    fun sealsMessages(nowMs: Long): Boolean = RemoteAction.childSeals(
+        RemoteAction.parentPhonesOrSeed(parentPhones, parentAppVersionCode, lastParentSnapshotAtMs, appliedParentVersion),
+        nowMs,
+        appliedParentVersion,
+    )
+
+    /**
+     * This state with a "Leave it with them" chosen on a build before [handedOverAtMs] read as what
+     * it was. Those builds answered it by clearing [supersededAtMs] and kept [supersededVersion],
+     * which nothing else leaves behind (taking the family back clears both); read as a fresh
+     * phone, the next snapshot from the phone that took over raised the urgent alert once more.
+     * The instants are unknown, and only ever compared with 0.
+     */
+    fun withLegacyHandover(): SyncState =
+        if (supersededAtMs == 0L && supersededVersion > 0 && handedOverAtMs == 0L) {
+            copy(supersededAtMs = 1L, handedOverAtMs = 1L)
+        } else {
+            this
+        }
+
     /** The clock skew the rules act on (see [dev.walcott.sync.ClockGuard.effectiveSkew]). */
     val effectiveClockSkewMs: Long
         get() = dev.walcott.sync.ClockGuard.effectiveSkew(clockSkewMs, localClockDriftMs)
@@ -958,7 +985,7 @@ class SyncStore(context: Context, familyId: String = dev.walcott.data.FamilyIds.
     @Volatile private var lastGood: SyncState? = null
 
     private fun strict(raw: String): SyncState? =
-        runCatching { json.decodeFromString(serializer, raw) }.getOrNull()?.also { lastGood = it }
+        runCatching { json.decodeFromString(serializer, raw) }.getOrNull()?.withLegacyHandover()?.also { lastGood = it }
 
     private fun decode(raw: String?): SyncState {
         if (raw == null) return SyncState()

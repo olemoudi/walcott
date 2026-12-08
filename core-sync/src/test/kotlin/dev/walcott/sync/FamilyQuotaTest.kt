@@ -27,7 +27,9 @@ class FamilyQuotaTest {
     fun `a bigger family slows in step, up to the ceiling`() {
         assertEquals(60 * minute, FamilyQuota.routineFloorMs(base, 4))
         assertEquals(75 * minute, FamilyQuota.routineFloorMs(base, 5))
-        assertEquals(FamilyQuota.MAX_ROUTINE_FLOOR_MS, FamilyQuota.routineFloorMs(base, 6))
+        assertEquals(75 * minute, FamilyQuota.routineFloorMs(base, 6))
+        // Plus a half-hourly alarm, still clearly under the two hours a row calls "resting".
+        assertTrue(FamilyQuota.MAX_ROUTINE_FLOOR_MS + 30 * minute < 2 * 60 * minute)
         // Four children with two devices each and two parents.
         assertEquals(FamilyQuota.MAX_ROUTINE_FLOOR_MS, FamilyQuota.routineFloorMs(base, 10))
     }
@@ -58,5 +60,11 @@ class FamilyQuotaTest {
         val children = listOf(child("a"), child("b"), child("never"))
         val seen = mapOf("a" to now - minute, "b" to now - FamilyQuota.DEVICE_COUNTED_MS - 1)
         assertEquals(2, FamilyQuota.familyDevices(children, seen, now))
+    }
+
+    @Test
+    fun `only the hosted relay's allowance is shared`() {
+        assertTrue(FamilyQuota.sharesAllowance("https://ntfy.sh"))
+        assertFalse(FamilyQuota.sharesAllowance("https://ntfy.example.org"))
     }
 }

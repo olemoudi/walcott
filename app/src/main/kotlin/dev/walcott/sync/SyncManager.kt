@@ -585,7 +585,7 @@ class SyncManager(
      */
     private suspend fun noteFamilyRelayQuota() {
         val id = identityStore.current()
-        if (!RelayServer.keepsLargeMessages(id.ntfyServer)) return
+        if (!FamilyQuota.sharesAllowance(id.ntfyServer)) return
         val state = syncStore.current()
         val now = System.currentTimeMillis()
         val current = SyncEngine.currentDevices(state.children, state.lastSeen, now)
@@ -4380,7 +4380,7 @@ class SyncManager(
     suspend fun publishHeartbeatIfStale(minIntervalMs: Long) {
         // Every routine caller passes the routine floor or more; that floor stretches with the
         // number of phones sharing the relay's daily allowance (see FamilyQuota).
-        val floor = if (minIntervalMs >= ROUTINE_PUBLISH_MIN_MS) {
+        val floor = if (minIntervalMs >= ROUTINE_PUBLISH_MIN_MS && FamilyQuota.sharesAllowance(primaryRelay)) {
             maxOf(minIntervalMs, FamilyQuota.routineFloorMs(ROUTINE_PUBLISH_MIN_MS, syncStore.current().familyDevices))
         } else {
             minIntervalMs
@@ -4833,17 +4833,25 @@ class SyncManager(
                     rotation = (nowMs / ICON_REQUEST_ROTATE_MS).toInt(),
                 )
                 // The rules' own version, which moves only when they do (see
-                // SyncEngine.rulesVersion). Not while an edit is held: what goes out then is
-                // refused by every child, as below for deployedPolicyJson.
+                // SyncEngine.rulesVersion): against the rules last put on the WIRE, held edit or
+                // not. A held edit goes out on any bumped publish (a ring) and a child adopts it
+                // there; comparing against the deployed copy kept the old stamp, and an edit
+                // reverted before the hold ended read as confirmed on a child running the other.
+                val policyPrint = SyncEngine.policyFingerprint(policyJson)
                 val policyVersion = SyncEngine.policyVersionAt(
                     state.policyVersion,
                     state.parentVersion,
-                    contentChanged = !state.pendingPolicyPush && state.deployedPolicyJson != policyJson,
+                    contentChanged = state.policyStampPrint != policyPrint,
                 )
                 val snapshot = ParentSnapshot(
                     version = state.parentVersion,
                     policyVersion = policyVersion,
-                    familyDevices = FamilyQuota.familyDevices(state.children, state.lastSeen, nowMs),
+                    // Only where the phones share one allowance (see FamilyQuota.sharesAllowance).
+                    familyDevices = if (FamilyQuota.sharesAllowance(id.ntfyServer)) {
+                        FamilyQuota.familyDevices(state.children, state.lastSeen, nowMs)
+                    } else {
+                        0
+                    },
                     policyJson = policyJson,
                     // What travels is only what a child could still apply; the parent goes on
                     // REMEMBERING answers for much longer, so its own screens can still say who
@@ -4919,9 +4927,11 @@ class SyncManager(
                 // that every child will reject — counting that as deployed would clear the
                 // pending chips for a change that has not actually taken anywhere.
                 if (!state.pendingPolicyPush && state.deployedPolicyJson != snapshot.policyJson) {
-                    syncStore.update { it.copy(deployedPolicyJson = snapshot.policyJson, policyVersion = policyVersion) }
-                } else if (policyVersion != state.policyVersion) {
-                    syncStore.update { it.copy(policyVersion = policyVersion) }
+                    syncStore.update {
+                        it.copy(deployedPolicyJson = snapshot.policyJson, policyVersion = policyVersion, policyStampPrint = policyPrint)
+                    }
+                } else if (policyVersion != state.policyVersion || policyPrint != state.policyStampPrint) {
+                    syncStore.update { it.copy(policyVersion = policyVersion, policyStampPrint = policyPrint) }
                 }
             }
             Role.CHILD -> {
@@ -5152,7 +5162,7 @@ class SyncManager(
                 // Fit-or-degrade: an oversized message would be rejected (HTTP 413) and the
                 // child would silently vanish from the parent, which is far worse than a
                 // temporarily thinner snapshot.
-                val sealed = RemoteAction.childSeals(s.parentPhones, System.currentTimeMillis())
+                val sealed = s.sealsMessages(System.currentTimeMillis())
                 val fitted = SnapshotFit.encodeChild(snapshot, familyKey, sealed = sealed)
                 if (fitted.degraded != null) {
                     dev.walcott.debug.DebugLog.w(TAG, "snapshot over size budget; degraded: ${fitted.degraded}")
@@ -5294,7 +5304,7 @@ class SyncManager(
         // Fit-or-drop: the pack budget is measured pre-envelope, so verify the real wire size
         // like the snapshot does — an oversized publish would be 413-rejected every cycle and
         // silently jam this icon (and everything queued behind it) forever.
-        val sealed = RemoteAction.childSeals(syncStore.current().parentPhones, System.currentTimeMillis())
+        val sealed = syncStore.current().sealsMessages(System.currentTimeMillis())
         val message = IconFit.encode(IconPayload(id.deviceId, packed, unavailable), familyKey, sealed = sealed)
         if (message == null) {
             dev.walcott.debug.DebugLog.w(TAG, "icon message over size budget even with one icon; dropped")
@@ -5339,7 +5349,7 @@ class SyncManager(
             logLines = dev.walcott.debug.DebugLog.tail(DIAG_LOG_LINES),
         )
         val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(id.familyKeyB64))
-        val message = DiagFit.encode(payload, familyKey, sealed = RemoteAction.childSeals(s.parentPhones, System.currentTimeMillis()))
+        val message = DiagFit.encode(payload, familyKey, sealed = s.sealsMessages(System.currentTimeMillis()))
         transport.publish(message)
         extraTargets(id).forEach { it.publish(message) }
     }
@@ -5487,7 +5497,7 @@ class SyncManager(
             notEnabled = !enabled,
         )
         val message = NotificationFit.encode(
-            payload, familyKey, sealed = RemoteAction.childSeals(syncStore.current().parentPhones, System.currentTimeMillis()),
+            payload, familyKey, sealed = syncStore.current().sealsMessages(System.currentTimeMillis()),
         )
         transport.publish(message)
         extraTargets(id).forEach { it.publish(message) }
@@ -5991,17 +6001,21 @@ class SyncManager(
                 it.copy(parentAppVersionCode = maxOf(it.parentAppVersionCode, snapshot.parentVersionCode))
             }
         }
-        // And per parent phone, for sealing (see RemoteAction.childSeals): written when the build
-        // moves, and otherwise no more than every few minutes.
+        // And per parent phone, for sealing (see RemoteAction.childSeals): only from a snapshot
+        // that still speaks for its phone (a replayed old one must not lower what sealing sees),
+        // written when the build or the version moves, and otherwise every few minutes at most.
         val heardNow = System.currentTimeMillis()
         val heardBefore = s.parentPhones[snapshot.parentInstanceId]
-        if (heardBefore == null || snapshot.parentVersionCode > heardBefore.versionCode ||
-            heardNow - heardBefore.heardAtMs !in 0 until HEARD_WRITE_EVERY_MS
+        if (live && (
+                heardBefore == null || snapshot.parentVersionCode > heardBefore.versionCode ||
+                    snapshot.version > heardBefore.version ||
+                    heardNow - heardBefore.heardAtMs !in 0 until HEARD_WRITE_EVERY_MS
+                )
         ) {
             syncStore.update {
                 it.copy(
                     parentPhones = RemoteAction.heardParentPhone(
-                        it.parentPhones, snapshot.parentInstanceId, snapshot.parentVersionCode, heardNow,
+                        it.parentPhones, snapshot.parentInstanceId, snapshot.parentVersionCode, heardNow, snapshot.version,
                     ),
                 )
             }

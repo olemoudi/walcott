@@ -158,6 +158,39 @@ class SealedEnvelopeTest {
     }
 
     @Test
+    fun `an old build behind the rules the child runs does not hold sealing off`() {
+        val now = 100L * RemoteAction.PARENT_PHONE_LIVE_MS
+        // Mum's phone on 170 publishes the rules the child runs, at 500.
+        val mum = ParentPhone(170, now, version = 500)
+        // A 169 snapshot at 40 — a handed-over phone, or one the relay replayed under a key the
+        // child had forgotten — is not the phone managing the family.
+        val stale = mapOf("mum" to mum, "" to ParentPhone(169, now, version = 40))
+        assertTrue(RemoteAction.childSeals(stale, now, appliedVersion = 500))
+        // A 169 phone that IS publishing the rules the child runs still holds it off.
+        val managing = mapOf("mum" to mum, "dad" to ParentPhone(169, now, version = 500))
+        assertFalse(RemoteAction.childSeals(managing, now, appliedVersion = 500))
+    }
+
+    @Test
+    fun `a child updated from a build without per-phone records keeps sealing`() {
+        val now = 100L * RemoteAction.PARENT_PHONE_LIVE_MS
+        val seeded = RemoteAction.parentPhonesOrSeed(emptyMap(), highestBuild = 170, lastHeardMs = now, appliedVersion = 9)
+        assertTrue(RemoteAction.childSeals(seeded, now, appliedVersion = 9))
+        // Never heard a parent at all: nothing to seed.
+        assertTrue(RemoteAction.parentPhonesOrSeed(emptyMap(), 0, now, 0).isEmpty())
+        // Once a phone is on file, the seed is gone.
+        val heard = mapOf("mum" to ParentPhone(169, now, version = 9))
+        assertEquals(heard, RemoteAction.parentPhonesOrSeed(heard, 170, now, 9))
+    }
+
+    @Test
+    fun `hearing a parent phone keeps its newest snapshot version`() {
+        var phones = RemoteAction.heardParentPhone(emptyMap(), "mum", 170, 1_000, snapshotVersion = 50)
+        phones = RemoteAction.heardParentPhone(phones, "mum", 170, 2_000, snapshotVersion = 30)
+        assertEquals(50L, phones.getValue("mum").version)
+    }
+
+    @Test
     fun `hearing a parent phone keeps its highest build and forgets the longest silent`() {
         var phones = RemoteAction.heardParentPhone(emptyMap(), "mum", 170, 1_000)
         // A replayed older snapshot cannot take the build back down, nor the time.

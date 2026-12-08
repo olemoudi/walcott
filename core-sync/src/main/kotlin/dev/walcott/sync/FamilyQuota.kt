@@ -24,10 +24,17 @@ object FamilyQuota {
     /**
      * The longest a routine floor stretches. A parent's row calls a phone "resting" after two
      * hours of silence (see the app's `Staleness`), and routine check-ins ride a half-hourly
-     * alarm, so a floor past an hour and a half would make every healthy phone of a big family
-     * look asleep half the time.
+     * alarm, so the floor plus one alarm period has to stay clearly under two hours — at an hour
+     * and a half it reached them, and every healthy phone of a big family looked asleep.
      */
-    const val MAX_ROUTINE_FLOOR_MS = 90 * 60 * 1000L
+    const val MAX_ROUTINE_FLOOR_MS = 75 * 60 * 1000L
+
+    /**
+     * Whether the family-size slowdown applies on [relay] at all: only on the hosted relay, whose
+     * allowance is per address. A family's own server has whatever limit its owner set, and
+     * slowing every phone there buys nothing.
+     */
+    fun sharesAllowance(relay: String): Boolean = RelayServer.keepsLargeMessages(relay)
 
     /**
      * The routine floor for a phone in a family of [familyDevices] phones: [baseMs] for up to

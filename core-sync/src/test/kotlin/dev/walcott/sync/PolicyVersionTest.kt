@@ -66,4 +66,38 @@ class PolicyVersionTest {
         val legacy = SyncProtocol.encodeParent(ParentSnapshot(version = 15, policyJson = "{}"), key, pair.private)
         assertEquals(0L, (SyncProtocol.decode(legacy, key, pair.public) as IncomingMessage.FromParent).snapshot.policyVersion)
     }
+
+    /** The parent's stamping, publish by publish, against the rules last put on the wire. */
+    private class Stamper {
+        var stamp = 0L
+        var print = ""
+        fun publish(version: Long, rules: String): Long {
+            val now = SyncEngine.policyFingerprint(rules)
+            stamp = SyncEngine.policyVersionAt(stamp, version, contentChanged = now != print)
+            print = now
+            return stamp
+        }
+    }
+
+    @Test
+    fun `an edit that rides out on a ring while held is stamped, and so is its revert`() {
+        val parent = Stamper()
+        assertEquals(10L, parent.publish(10, "A"))
+        // Edit A -> B is held; a ring bumps the counter and carries B, which a child adopts at 11.
+        assertEquals(11L, parent.publish(11, "B"))
+        // The edit is reverted to A before the hold ends: the push at 12 is a change again. With
+        // the old stamp (10) a child still on B at 11 read as up to date.
+        val stamp = parent.publish(12, "A")
+        assertEquals(12L, stamp)
+        assertFalse(SyncEngine.rulesConfirmed(appliedVersion = 11, rulesVersion = stamp, parentVersion = 12))
+    }
+
+    @Test
+    fun `the same rules published again keep their stamp`() {
+        val parent = Stamper()
+        parent.publish(10, "A")
+        assertEquals(10L, parent.publish(11, "A"))
+        assertEquals(SyncEngine.policyFingerprint("A"), SyncEngine.policyFingerprint("A"))
+        assertTrue(SyncEngine.policyFingerprint("A") != SyncEngine.policyFingerprint("B"))
+    }
 }

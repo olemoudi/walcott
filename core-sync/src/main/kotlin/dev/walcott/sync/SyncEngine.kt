@@ -132,12 +132,22 @@ object SyncEngine {
 
     /**
      * Parent, at publish: the [ParentSnapshot.policyVersion] to stamp. It moves to [parentVersion]
-     * when the rules going out differ from the ones last sent ([contentChanged]), and when the
+     * when the rules going out differ from the ones last put on the wire ([contentChanged] —
+     * whatever put them there: a held edit rides out on a ring's publish, and a child adopts it
+     * there), and when the
      * stamp on file means nothing — never set, or above a counter that has since been reset or
      * leapt past by a takeover (which is reset to 0 for exactly this).
      */
     fun policyVersionAt(stamp: Long, parentVersion: Long, contentChanged: Boolean): Long =
         if (contentChanged || stamp !in 1..parentVersion) parentVersion else stamp
+
+    /**
+     * A short fingerprint of a policy as it goes on the wire, for [policyVersionAt]'s question
+     * "are these the rules last put on the wire?" without keeping a second copy of them.
+     */
+    fun policyFingerprint(policyJson: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(policyJson.toByteArray())
+            .take(16).joinToString("") { "%02x".format(it) }
 
     /**
      * Child: whether adopting a parent snapshot stamped [incomingStamp] is worth publishing an
