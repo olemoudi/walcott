@@ -162,6 +162,7 @@ private fun CapsCard(cfg: IdleEarnDto, position: CardPosition = CardPosition.Sin
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun EarnWindowsCard(
     cfg: IdleEarnDto,
@@ -202,7 +203,13 @@ private fun EarnWindowsCard(
                     if (window != null) {
                         val start = LocalTime.ofSecondOfDay(window.startMinute * 60L)
                         val end = LocalTime.ofSecondOfDay(window.endMinute * 60L)
-                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), modifier = Modifier.padding(top = spacing.xs)) {
+                        // Flowing, so at a large font or in 12-hour time the second time drops
+                        // under the first instead of running off the card.
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                            modifier = Modifier.padding(top = spacing.xs),
+                        ) {
                             // The same pill the bedtime and weekend editors use. Two ways to
                             // pick a time that looked alike and were two components stayed alike
                             // only while somebody remembered to change both.

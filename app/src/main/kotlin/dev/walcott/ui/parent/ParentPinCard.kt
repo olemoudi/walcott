@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import dev.walcott.ui.WalcottViewModel
 import dev.walcott.ui.components.PinEntryField
 import dev.walcott.ui.components.PinReadout
 import dev.walcott.ui.components.PinSetup
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.launch
@@ -196,7 +196,7 @@ private fun RevealPinDialog(viewModel: WalcottViewModel, pin: String, onDismiss:
         }
     }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.parent_pin_show)) },
         text = {
@@ -431,7 +431,7 @@ internal fun ChangePinDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit)
         onDismiss()
     }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = {
             Text(stringResource(if (hasPin) R.string.parent_pin_change else R.string.parent_pin_create))

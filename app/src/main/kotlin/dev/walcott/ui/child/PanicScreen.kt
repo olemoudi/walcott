@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +45,7 @@ import dev.walcott.R
 import dev.walcott.sync.PanicProtocol
 import dev.walcott.sync.SyncManager
 import dev.walcott.ui.WalcottViewModel
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottTopBar
 import dev.walcott.ui.format.humanize
 import dev.walcott.ui.components.WalcottCard
@@ -130,7 +130,7 @@ fun PanicScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
     }
 
     if (confirming) {
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.panic_confirm_title)) },
             text = { Text(stringResource(R.string.panic_confirm_text)) },

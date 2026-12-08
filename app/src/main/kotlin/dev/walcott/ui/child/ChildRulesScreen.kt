@@ -40,8 +40,10 @@ import dev.walcott.ui.components.WalcottTopBar
 import dev.walcott.ui.format.hhmm
 import dev.walcott.ui.format.humanize
 import dev.walcott.ui.theme.Tokens
+import dev.walcott.ui.format.joinList
 import java.time.Duration
 import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
@@ -116,7 +118,7 @@ fun ChildRulesScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
                             .mapNotNull { viewModel.repository.inventory.label(it) }
                             .sorted()
                             .takeIf { it.isNotEmpty() }
-                            ?.let { stringResource(R.string.window_still_open, it.joinToString(", ")) },
+                            ?.let { stringResource(R.string.window_still_open, joinList(it)) },
                     ).joinToString(" · ").takeIf { it.isNotBlank() },
                 )
             }
@@ -252,6 +254,11 @@ private fun AppLimitRow(app: AppStatusUi, viewModel: WalcottViewModel) {
 private fun daysLabel(window: TimeWindow): String? {
     if (window.days.isEmpty()) return null
     val locale = Locale.getDefault()
-    return window.days.sortedBy { it.value }
-        .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) }
+    // In the reader's week, as the rule editors' day picker shows it: a Sunday-first locale
+    // read "Mon, Sun" for a window the parent had set up as "Sun, Mon".
+    val first = WeekFields.of(locale).firstDayOfWeek
+    return joinList(
+        window.days.sortedBy { (it.value - first.value + 7) % 7 }
+            .map { it.getDisplayName(TextStyle.SHORT, locale) },
+    )
 }

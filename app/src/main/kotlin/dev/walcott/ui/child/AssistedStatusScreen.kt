@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -349,7 +349,9 @@ private fun HelpCard(state: HelpState, canReask: Boolean, onAsk: () -> Unit) {
             if (state == HelpState.READY || canReask) {
                 Button(
                     onClick = onAsk,
-                    modifier = Modifier.fillMaxWidth().height(64.dp).padding(top = spacing.xs),
+                    // A minimum, not a height: at a large font the label wraps, and a fixed height
+                    // clipped its second line.
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(top = spacing.xs),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,

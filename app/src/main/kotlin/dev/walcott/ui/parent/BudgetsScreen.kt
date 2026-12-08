@@ -37,6 +37,7 @@ import dev.walcott.ui.components.WalcottTopBar
 import dev.walcott.ui.components.cardPosition
 import dev.walcott.ui.theme.SectionAccent
 import dev.walcott.ui.theme.Tokens
+import dev.walcott.ui.format.joinList
 
 @Composable
 fun BudgetsScreen(
@@ -200,7 +201,7 @@ private fun TooOldForScreenBudget(viewModel: WalcottViewModel, settings: dev.wal
     }
     if (names.isEmpty()) return
     Text(
-        stringResource(R.string.screen_budget_old_child, names.joinToString(", ")),
+        stringResource(R.string.screen_budget_old_child, joinList(names)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(horizontal = Tokens.spacing.sm),

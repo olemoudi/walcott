@@ -36,7 +36,7 @@ import dev.walcott.data.PolicySettings
 import dev.walcott.data.RuleOverrides
 import dev.walcott.ui.theme.SectionAccent
 import dev.walcott.ui.theme.Tokens
-import java.util.Locale
+import dev.walcott.ui.format.joinList
 
 /**
  * Says, beside a family rule, who is not covered by it — and takes the parent to the rule that
@@ -92,7 +92,7 @@ fun OverriddenNote(
             )
             Spacer(Modifier.width(spacing.sm))
             Text(
-                pluralStringResource(R.plurals.override_ignores_this, names.size, joinNames(names)),
+                pluralStringResource(R.plurals.override_ignores_this, names.size, joinList(names)),
                 style = MaterialTheme.typography.bodySmall,
                 color = accent,
             )
@@ -174,22 +174,3 @@ fun OverriddenNote(
     OverriddenNote(RuleOverrides.namedMembersOverriding(settings, rule), modifier, onOpenMemberRules)
 }
 
-/**
- * "Ana", "Ana and Leo", "Ana, Leo and Mar" — in the reader's language, and uncapped.
- *
- * Two patterns rather than one per length: the comma folds the head, the conjunction joins the
- * last. A count ("and 2 others") was the alternative and is worse here — the whole value of the
- * line is knowing WHICH child is not listening, and a family of four is not a crowd.
- *
- * The patterns are resolved before the fold because `stringResource` cannot be called from
- * inside `reduce`, whose lambda is not composable.
- */
-@Composable
-private fun joinNames(names: List<String>): String {
-    if (names.size <= 1) return names.firstOrNull().orEmpty()
-    val comma = stringResource(R.string.list_join_more)
-    val conjunction = stringResource(R.string.list_join_two)
-    val locale = Locale.getDefault()
-    val head = names.dropLast(1).reduce { acc, name -> String.format(locale, comma, acc, name) }
-    return String.format(locale, conjunction, head, names.last())
-}

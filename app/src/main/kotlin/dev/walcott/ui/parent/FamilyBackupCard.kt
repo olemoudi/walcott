@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +38,7 @@ import dev.walcott.R
 import dev.walcott.ui.components.PassphraseField
 import dev.walcott.sync.FamilyBackup
 import dev.walcott.ui.WalcottViewModel
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.Dispatchers
@@ -290,7 +290,7 @@ private fun BackupPassphraseDialog(
     val tooShort = passphrase.length < FamilyBackup.MIN_PASSPHRASE_CHARS
     val mismatch = repeat.isNotEmpty() && repeat != passphrase
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_pass_title)) },
         text = {

@@ -272,6 +272,8 @@
     <string name="minutes_label">Minutes</string>
     <string name="minutes_range">%1$d–%2$d min (up to 24h)</string>
     <string name="minutes_increase">Add 30 minutes</string>
+    <string name="time_picker_type">Type the time</string>
+    <string name="time_picker_dial">Pick the time on the clock</string>
     <string name="minutes_decrease">Subtract 30 minutes</string>
     <plurals name="days_with_limit">
         <item quantity="one">%d day with a limit</item>
@@ -583,6 +585,7 @@
     <string name="join_family_title">Join your family</string>
     <string name="join_family_desc">Ask a parent for your code and scan it here</string>
     <string name="bedtime_range">%1$s – %2$s</string>
+    <string name="date_range">%1$s – %2$s</string>
 
     <!-- Change device mode (child gated area) -->
     <string name="change_device_mode">Change device mode</string>
@@ -693,7 +696,6 @@
     <string name="update_window_title">Let apps update at night</string>
     <string name="update_window_desc">The block lifts for a while so Play can update what is already installed. Without this, a blocked phone stops getting security fixes.</string>
     <string name="update_window_at">Starting at</string>
-    <string name="update_window_hour_fmt">%1$02d:00</string>
     <string name="update_window_length">For</string>
     <string name="update_window_range_fmt">From %1$s to %2$s</string>
     <string name="update_window_bedtime">While they sleep</string>
@@ -1901,6 +1903,11 @@
     <string name="quick_minutes">%1$d min</string>
     <string name="quick_hours">%1$d h</string>
     <string name="quick_gave_time">%2$s got %1$d more minutes</string>
+    <!-- Replaces quick_gave_time once QuickActionsSheet uses it (the count needs a plural). -->
+    <plurals name="quick_gave_time_minutes">
+        <item quantity="one">%2$s got %1$d more minute</item>
+        <item quantity="other">%2$s got %1$d more minutes</item>
+    </plurals>
     <string name="quick_pause">Pause the phone</string>
     <string name="quick_paused_until">until %1$s</string>
     <string name="quick_paused">%1$s\'s phone is paused for %2$d min</string>
@@ -2257,6 +2264,8 @@
     </plurals>
     <string name="list_join_two">%1$s and %2$s</string>
     <string name="list_join_more">%1$s, %2$s</string>
+    <!-- Two facts about one thing on one line, e.g. "Step 2 of 5 · about 3 min". -->
+    <string name="dot_join">%1$s · %2$s</string>
     <string name="panic_start_refused">Couldn\'t start the request just now. Check the connection and try again.</string>
     <string name="backup_local_needs_pin">Nightly copies on this phone are off. They are sealed with a passphrase you choose, never with the PIN — turn them on from the card on your home screen.</string>
     <string name="backup_local_failed">The nightly copy into %1$s could not be written last time it ran.</string>

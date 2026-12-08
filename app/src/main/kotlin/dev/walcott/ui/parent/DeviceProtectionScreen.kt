@@ -45,6 +45,7 @@ import dev.walcott.ui.theme.SectionAccent
 import dev.walcott.ui.theme.Tokens
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 private data class RestrictionUi(
     val key: String,
@@ -377,7 +378,7 @@ private fun InstallModeCard(
                                 ChoiceChip(
                                     selected = hour == windowHour,
                                     onClick = { onWindow(true, false, hour, windowMinutes) },
-                                    label = stringResource(R.string.update_window_hour_fmt, hour),
+                                    label = LocalTime.of(hour, 0).hhmm(),
                                 )
                             }
                         }

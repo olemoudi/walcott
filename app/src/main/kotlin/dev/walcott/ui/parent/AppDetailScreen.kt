@@ -45,6 +45,7 @@ import dev.walcott.ui.DAY_TYPES
 import dev.walcott.ui.labelRes
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
+import dev.walcott.ui.format.joinList
 import java.time.Duration
 
 /**
@@ -215,7 +216,7 @@ fun AppDetailScreen(
                             }
                             if (appPolicy?.manageSystemApp == true && tooOldFor.isNotEmpty()) {
                                 Text(
-                                    stringResource(R.string.app_manage_system_old_child, tooOldFor.joinToString(", ")),
+                                    stringResource(R.string.app_manage_system_old_child, joinList(tooOldFor)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(top = spacing.sm),
@@ -246,7 +247,7 @@ fun AppDetailScreen(
                         }
                         if (appPolicy?.alwaysAvailable == true && ignoresAlwaysAvailable.isNotEmpty()) {
                             Text(
-                                stringResource(R.string.app_manage_system_old_child, ignoresAlwaysAvailable.joinToString(", ")),
+                                stringResource(R.string.app_manage_system_old_child, joinList(ignoresAlwaysAvailable)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(top = spacing.sm),

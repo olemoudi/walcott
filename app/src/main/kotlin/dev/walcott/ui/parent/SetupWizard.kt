@@ -239,8 +239,11 @@ fun SetupWizardScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    stringResource(R.string.wizard_progress, stepIndex + 1, steps.size) + " · " +
+                    stringResource(
+                        R.string.dot_join,
+                        stringResource(R.string.wizard_progress, stepIndex + 1, steps.size),
                         stringResource(R.string.preset_minutes, preset.minutes),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

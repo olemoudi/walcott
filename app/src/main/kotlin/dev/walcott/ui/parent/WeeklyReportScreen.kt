@@ -205,8 +205,10 @@ private fun DayChart(family: Map<Long, Map<String, Long>>, todayEpochDay: Long, 
     val totals = range.map { day -> family[day]?.values?.sum() ?: 0L }
     val max = (totals.maxOrNull() ?: 0L).coerceAtLeast(1L)
     WalcottCard(position = CardPosition.Single) {
+        // No fixed height: the bars are a fixed height and the row grows by its labels. Fixed,
+        // the labels got what the bars left over, and at a large font that was nothing.
         Row(
-            Modifier.fillMaxWidth().height(180.dp).padding(spacing.lg),
+            Modifier.fillMaxWidth().padding(spacing.lg),
             horizontalArrangement = Arrangement.spacedBy(if (days > 10) 2.dp else spacing.sm),
             verticalAlignment = Alignment.Bottom,
         ) {
