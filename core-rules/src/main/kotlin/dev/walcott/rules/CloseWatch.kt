@@ -181,6 +181,41 @@ object CloseWatch {
         return midnight
     }
 
+    /**
+     * The first minute after [now] at which any of [open] would be closed by the rules, or null
+     * when nothing is open to close.
+     *
+     * The other half of [nextOpening], for the same parked loop. Closing was thought safe to leave
+     * until the screen came on — nobody is using an app that cannot be seen — and it is not: music,
+     * a video's sound or a voice chat started before bedtime plays on in a pocket, and an app that
+     * is not suspended at nine is an app whose sound goes on past nine. Waiting for the half-hourly
+     * heartbeat to close it was most of an hour of bedtime.
+     *
+     * Walked a minute at a time against [RuleEngine] for the reason [nextOpening] is. Only the
+     * clock can close anything here: with the screen off the counters do not move. When nothing
+     * closes before midnight, midnight itself is the answer — the day type and its rules change
+     * then, and the loop asks again from there rather than sleeping through tomorrow's bedtime.
+     */
+    fun nextClosing(
+        config: FamilyConfig,
+        open: Set<String>,
+        now: LocalDateTime,
+        usageToday: Map<String, Duration> = emptyMap(),
+        extraTime: Map<String, Duration> = emptyMap(),
+    ): LocalDateTime? {
+        if (open.isEmpty()) return null
+        val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
+        var at = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(1)
+        while (at.isBefore(midnight)) {
+            val closes = open.any { pkg ->
+                RuleEngine.evaluate(config, pkg, at, usageToday, extraTime) is Verdict.Blocked
+            }
+            if (closes) return at
+            at = at.plusMinutes(1)
+        }
+        return midnight
+    }
+
     /** The warning [left] has earned — the smallest threshold it has reached — or null. */
     fun thresholdFor(left: Duration): Int? =
         WARN_MINUTES.filter { left <= Duration.ofMinutes(it.toLong()) }.minOrNull()

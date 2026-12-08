@@ -101,7 +101,7 @@ class AppBlockerService : AccessibilityService() {
         scope.launch { app.identityStore.identity.collectLatest { enforcing = it.enforcesLocally } }
         scope.launch {
             app.syncManager.state.collectLatest {
-                clockTrusted = !dev.walcott.sync.ClockGuard.isTampered(it.effectiveClockSkewMs)
+                clockTrusted = !it.clockTampered
             }
         }
         scope.launch { app.syncManager.quarantined.collectLatest { quarantined = it } }

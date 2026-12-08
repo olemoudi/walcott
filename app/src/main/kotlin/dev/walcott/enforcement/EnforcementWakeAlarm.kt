@@ -25,8 +25,11 @@ import kotlinx.coroutines.flow.update
  * (see [dev.walcott.OnTimeAlarm]), because an inexact alarm may arrive up to an hour late, which
  * for "bedtime is over" is most of the way back to holding it until morning.
  *
- * The loop decides when ([dev.walcott.rules.CloseWatch.nextOpening]) and arms this before it
- * parks. Anything else that can give something back while the screen is off — a parent ending a
+ * And at the minute the rules CLOSE something: music or a voice chat started before bedtime is an
+ * app in use with the screen off, and it has to stop at bedtime rather than at the next heartbeat.
+ *
+ * The loop decides when ([dev.walcott.rules.CloseWatch.nextOpening],
+ * [dev.walcott.rules.CloseWatch.nextClosing]) and arms this before it parks. Anything else that can give something back while the screen is off — a parent ending a
  * pause, granting minutes, changing a rule — nudges it through [poke] instead.
  */
 object EnforcementWakeAlarm {

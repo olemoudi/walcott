@@ -1417,6 +1417,7 @@ private fun PendingOpRow(
         RemoteAction.REAPPLY_POLICY -> Icons.Outlined.Security to stringResource(R.string.remote_reapply)
         RemoteAction.REQUEST_PERMISSIONS -> Icons.Outlined.Key to stringResource(R.string.remote_ask_permissions)
         RemoteAction.RELEASE_DEVICE -> Icons.Outlined.LockOpen to stringResource(R.string.release_remote_action)
+        RemoteAction.REMOVE_SPACE -> Icons.Outlined.PhoneAndroid to stringResource(R.string.other_space_remove)
         SyncEngine.ACTION_LOCATE -> Icons.Outlined.MyLocation to stringResource(R.string.pending_op_locate)
         // A newer build's action this one doesn't know: show it raw rather than hide it.
         else -> Icons.Outlined.PhoneAndroid to op.action

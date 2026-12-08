@@ -375,9 +375,27 @@ class WalcottVpnService : VpnService() {
         UnderlyingNetworks.best(candidates)
     }.getOrNull()
 
+    /**
+     * Watches the Private DNS setting while the filter runs, so a hostname typed into it is put
+     * back at once rather than at the next re-assert (see [VpnController.resetStrictPrivateDns]).
+     * The two keys are the platform's own names; they are hidden from the SDK as constants.
+     */
+    private val privateDnsObserver = object : android.database.ContentObserver(null) {
+        override fun onChange(selfChange: Boolean) {
+            runCatching { VpnController.resetStrictPrivateDns(this@WalcottVpnService) }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         cm = getSystemService(ConnectivityManager::class.java)
+        runCatching {
+            for (key in listOf("private_dns_mode", "private_dns_specifier")) {
+                contentResolver.registerContentObserver(
+                    android.provider.Settings.Global.getUriFor(key), false, privateDnsObserver,
+                )
+            }
+        }.onFailure { DebugLog.w(TAG, "could not watch the private DNS setting", it) }
         val repo = (application as WalcottApplication).repository
         repository = repo
         syncManager = (application as WalcottApplication).syncManager
@@ -892,7 +910,7 @@ class WalcottVpnService : VpnService() {
             if (pkg != null && pkg in cutOff) {
                 respond(lookup, DnsMessage.RCODE_NAME_ERROR)
             } else {
-                forward(lookup)
+                forward(lookup, shortLived = needsAttribution(cutOff))
             }
             return
         }
@@ -918,7 +936,9 @@ class WalcottVpnService : VpnService() {
             if (firstOfLookup) dev.walcott.data.BlockCounters.recordNetworkBlock(host, pkg)
             respond(lookup, DnsMessage.RCODE_NAME_ERROR)
         } else {
-            forward(lookup)
+            // While a decision here turns on which app asked, the answer must not outlive it in the
+            // phone's shared cache (see DnsMessage.capTtls).
+            forward(lookup, shortLived = needsAttribution(cutOff))
         }
     }
 
@@ -938,7 +958,7 @@ class WalcottVpnService : VpnService() {
      * child experiences a phone whose internet has mysteriously become slow, with no clue that a
      * filter is involved. SERVFAIL fails immediately and lets the app say so.
      */
-    private fun forward(lookup: Lookup) {
+    private fun forward(lookup: Lookup, shortLived: Boolean = false) {
         val query = lookup.message
         val own = ownUpstreams
         val candidates = DnsUpstreams.ordered(upstreams, own, lastGoodUpstream)
@@ -967,7 +987,8 @@ class WalcottVpnService : VpnService() {
             // beat a slow router once must not take the router's place for the rest of the day.
             if (upstream in own && networkGeneration == generation) lastGoodUpstream = upstream
             failedLookups.succeeded()
-            relay(lookup, completed(upstream, query, answer, lookup.maxAnswer))
+            val whole = completed(upstream, query, answer, lookup.maxAnswer)
+            relay(lookup, if (shortLived) DnsMessage.capTtls(whole, PER_APP_TTL_SECONDS) else whole)
             return
         }
         refusal?.let {
@@ -1214,6 +1235,7 @@ class WalcottVpnService : VpnService() {
             stopTunnel()
         }
         runCatching { cm.unregisterNetworkCallback(underlyingCallback) }
+        runCatching { contentResolver.unregisterContentObserver(privateDnsObserver) }
         // After unregistering, so nothing is still being delivered to a looper that has gone.
         runCatching { callbackThread?.quitSafely() }
         callbackThread = null
@@ -1239,6 +1261,13 @@ class WalcottVpnService : VpnService() {
          * resolvers at the old single-shot timeout would have cost every lookup.
          */
         private const val UPSTREAM_TIMEOUT_MS = 2000
+
+        /**
+         * The longest an answer may be cached while a per-app decision is in force (see
+         * DnsMessage.capTtls): long enough that the several queries of one page load share it,
+         * short enough that another app cannot live off it.
+         */
+        private const val PER_APP_TTL_SECONDS = 5
 
         /** What the tunnel carries, and the ceiling every answer written back is measured against. */
         private const val MTU = 4096

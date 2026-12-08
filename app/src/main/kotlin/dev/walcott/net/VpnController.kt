@@ -52,6 +52,8 @@ object VpnController {
                 )
             }.onFailure { dev.walcott.debug.DebugLog.e(TAG, "setAlwaysOnVpnPackage(enabled=$enabled) refused", it) }
             if (enabled) clearStrictPrivateDns(dpm, admin)
+            // And the browser's own way past it (see BrowserDnsPolicy), for as long as it is up.
+            BrowserDnsPolicy.apply(dpm, admin, enabled)
         }
         // Wrapped, because this is a plain startService and the callers cannot afford it to
         // throw. The watchdog would abandon the rest of its pass (the ringer, the pruning), and
@@ -78,6 +80,18 @@ object VpnController {
      * safe here because the sentinel does not answer on 853, so the resolver falls back to plain
      * DNS through the tun. Nothing here turns encryption off for a family that chose it.
      */
+    /**
+     * [clearStrictPrivateDns] on demand, for the filter's watch on the setting itself: waiting for
+     * the next pass of [apply] left a phone switched to a hostname filtering nothing for up to the
+     * watchdog's fifteen minutes. Device Owner only; nothing otherwise.
+     */
+    fun resetStrictPrivateDns(context: Context) {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return
+        if (!dpm.isDeviceOwnerApp(context.packageName)) return
+        if (dev.walcott.enforcement.PanicRelease.inProgress || dev.walcott.debug.CrashBreaker.active) return
+        clearStrictPrivateDns(dpm, WalcottAdminReceiver.componentName(context))
+    }
+
     private fun clearStrictPrivateDns(dpm: DevicePolicyManager, admin: android.content.ComponentName) {
         runCatching {
             if (dpm.getGlobalPrivateDnsMode(admin) == DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME) {

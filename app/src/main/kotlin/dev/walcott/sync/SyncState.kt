@@ -450,6 +450,8 @@ data class SyncState(
     val enforcementGaps: List<String> = emptyList(),
     /** Device-protection keys the phone refused (see ChildSnapshot.restrictionGaps). */
     val restrictionGaps: List<String> = emptyList(),
+    /** The phone's other users and profiles, as last looked at (see ChildSnapshot.otherSpaces). */
+    val otherSpaces: List<OtherSpace> = emptyList(),
     /** Local minus server clock in ms, as last measured by [ClockGuard]; 0 until measured. */
     val clockSkewMs: Long = 0,
     /**
@@ -466,6 +468,14 @@ data class SyncState(
     val clockAnchorBoot: Int = -1,
     /** Whether that anchor was taken just after the relay showed the clock right. */
     val clockAnchorVerified: Boolean = false,
+    /**
+     * The time zone the local clock was last known right in ("" = not yet seen), and how far a
+     * zone picked by hand since then has moved the local clock (see ClockGuard.zoneShiftMs).
+     * Kept apart from the drift above: that one corrects wall-clock arithmetic, and a zone moves
+     * only the local clock the rules are read on.
+     */
+    val clockAnchorZone: String = "",
+    val zoneShiftMs: Long = 0,
     /**
      * What the rules have just done here, waiting to be seen by the parent (see [ChildEvent]).
      * Bounded by [ChildEventLog]; there is no acknowledgement, the parent folds each in by id.
@@ -827,6 +837,18 @@ data class SyncState(
     /** The clock skew the rules act on (see [dev.walcott.sync.ClockGuard.effectiveSkew]). */
     val effectiveClockSkewMs: Long
         get() = dev.walcott.sync.ClockGuard.effectiveSkew(clockSkewMs, localClockDriftMs)
+
+    /**
+     * Whether the clock the rules are read on is provably wrong: the wall clock (see
+     * [effectiveClockSkewMs]) or the time zone, picked by hand (see [zoneShiftMs]).
+     */
+    val clockTampered: Boolean
+        get() = dev.walcott.sync.ClockGuard.isTampered(effectiveClockSkewMs) ||
+            dev.walcott.sync.ClockGuard.isTampered(zoneShiftMs)
+
+    /** The move the parent is told about: whichever of the two is larger. */
+    val reportedClockSkewMs: Long
+        get() = dev.walcott.sync.ClockGuard.effectiveSkew(effectiveClockSkewMs, zoneShiftMs)
 
     /** The feed with [event] appended, dropping whatever fell out of the retention window. */
     fun plusEvent(event: ParentEvent): SyncState = copy(events = pruneEvents(events + event, event.atMs))

@@ -159,10 +159,11 @@ object DeviceRestrictions {
         // otherwise report a key the platform has never heard of as a restriction the phone
         // refused.
         //
-        // NOT the clone profile behind Samsung's Dual Messenger and Xiaomi's Dual Apps: its
-        // restriction is hidden from the public SDK, and asking for a key a device owner may not
-        // set would put a false "the phone refused this" card in front of the parent. Whether
-        // those clones are closed on a given phone has to be checked on that phone.
+        // The clone profile behind Android 14's app cloning (and some OEMs' dual apps built on
+        // it) is asked for too, but never read back (see [bestEffortRestrictions]): its key is
+        // hidden from the public SDK, and one the platform declines must not put a false "the
+        // phone refused this" card in front of the parent. Whatever gets through anyway is seen
+        // and reported by [OtherSpaces].
         Feature(KEY_ADD_USER, addUserRestrictions()),
         // Developer options and adb: `am force-stop`, `settings put`, a sideload past the
         // install block — a laptop is the way round every rule the phone itself enforces.
@@ -204,6 +205,21 @@ object DeviceRestrictions {
         } else {
             emptyList()
         }
+
+    /**
+     * Restrictions applied alongside a feature's own but never checked for (see [refusedFeatures]):
+     * keys hidden from the public SDK, which a platform may decline without that meaning anything
+     * the parent should be shown. Cleared with the rest on hand-back.
+     */
+    private fun bestEffortRestrictions(key: String): List<String> =
+        if (key == KEY_ADD_USER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            listOf(DISALLOW_ADD_CLONE_PROFILE)
+        } else {
+            emptyList()
+        }
+
+    /** `UserManager.DISALLOW_ADD_CLONE_PROFILE`, hidden from the SDK (Android 14). */
+    const val DISALLOW_ADD_CLONE_PROFILE = "no_add_clone_profile"
 
     private fun addUserRestrictions(): List<String> = buildList {
         add(UserManager.DISALLOW_ADD_USER)
@@ -296,7 +312,7 @@ object DeviceRestrictions {
         val inForce = runCatching { dpm.getUserRestrictions(admin) }.getOrNull()
         for (feature in FEATURES) {
             val enabled = feature.key in effective
-            for (restriction in feature.restrictions) {
+            for (restriction in feature.restrictions + bestEffortRestrictions(feature.key)) {
                 if (inForce != null && inForce.getBoolean(restriction) == enabled) continue
                 runCatching {
                     if (enabled) dpm.addUserRestriction(admin, restriction)
@@ -323,6 +339,17 @@ object DeviceRestrictions {
                 runCatching { dpm.setAutoTimeEnabled(admin, true) }
                 runCatching { dpm.setAutoTimeZoneEnabled(admin, true) }
             }
+        } else if (KEY_DATETIME in enabledKeys) {
+            // Android 10 has neither call above. Its own ways to the same state: automatic time
+            // required of the user, and automatic time zone as a global setting a device owner may
+            // write there. Without them the date lock froze whatever the clock was set to, and a
+            // clock moved before it went on stayed moved.
+            @Suppress("DEPRECATION")
+            runCatching { if (!dpm.autoTimeRequired) dpm.setAutoTimeRequired(admin, true) }
+                .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not require automatic time", it) }
+            @Suppress("DEPRECATION")
+            runCatching { dpm.setGlobalSetting(admin, Settings.Global.AUTO_TIME_ZONE, "1") }
+                .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not turn on automatic time zone", it) }
         }
         if (KEY_BRIGHTNESS in enabledKeys) raiseDarkScreen(context, dpm, admin)
         if (KEY_SCREEN_TIMEOUT in enabledKeys) raiseShortTimeout(context, dpm, admin)

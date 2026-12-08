@@ -1,7 +1,9 @@
 package dev.walcott.rules
 
 /**
- * What loses the network while the whole phone is supposed to be shut.
+ * What loses the network while the whole phone is supposed to be shut — by bedtime, a
+ * screen-free window or a pause, and by a day's total that is spent (see
+ * [RuleEngine.shutForUnmanaged]).
  *
  * Bedtime suspends every app this device MANAGES, and the managed set is the non-system apps
  * (see `AppInventory.managedPackages`) — which on most phones leaves out the browser, because a
@@ -103,8 +105,16 @@ object Curfew {
          * standing while it runs, and with it the observed half is lifted too (see [Standing.with]).
          */
         rescued: Boolean = false,
+        /**
+         * Today's counters and extra time, for the one closing that is not about the clock: a
+         * spent day's total (see [RuleEngine.shutForUnmanaged]). Empty — the default — asks
+         * about the clock alone.
+         */
+        usageToday: Map<String, java.time.Duration> = emptyMap(),
+        extraTime: Map<String, java.time.Duration> = emptyMap(),
     ): Standing {
-        val windowOpen = !rescued && RuleEngine.deviceWideBlock(config, now) != null
+        val windowOpen = !rescued && RuleEngine.shutForUnmanaged(config, now, usageToday, extraTime) != null
+        val exempt = if (windowOpen) RuleEngine.unmanagedExemptions(config, now, usageToday, extraTime) else emptySet()
         return Standing(
             windowOpen = windowOpen,
             packages = cutOff(
@@ -116,11 +126,19 @@ object Curfew {
                 // permits the dictionary and then takes its DNS away has permitted nothing.
                 // The messaging app too: the curfew is not a rule written about it by name, and a
                 // text that cannot resolve its server is a message home that does not leave.
-                spared = config.essentialPackages + config.reachOutPackages + RuleEngine.windowExemptions(config, now),
+                spared = spared(config, exempt),
             ),
-            exempt = RuleEngine.windowExemptions(config, now),
+            exempt = exempt,
         )
     }
+
+    /**
+     * Who is never cut off while [exempt] is what the running rule leaves open: the phone and
+     * contacts, the messaging app, and those. One definition, because the loop's observed half
+     * and this standing half drifted apart once already (see EnforcementService).
+     */
+    fun spared(config: FamilyConfig, exempt: Set<String>): Set<String> =
+        config.essentialPackages + config.reachOutPackages + exempt
 
     /**
      * What the clock alone says at one instant: whether a window is running at all, and who it

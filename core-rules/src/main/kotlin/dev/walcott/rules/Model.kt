@@ -41,8 +41,24 @@ object ExtraTime {
  * the child's own home screen prints as "screen time today".
  */
 object ScreenTime {
-    fun of(usageToday: Map<String, Duration>): Duration =
-        usageToday.values.fold(Duration.ZERO, Duration::plus)
+    /**
+     * The counter for time two or more apps shared the screen — a video in picture-in-picture
+     * over a game, split screen. Each app on screen spends its OWN time for those seconds (a game
+     * does not last twice as long under a floating video), but the phone was only used once, so
+     * the seconds counted more than once are kept here and taken off the day's total. Not a
+     * package name (it has no dot), and never reported as an app (see [apps]).
+     */
+    const val OVERLAP = "__overlap__"
+
+    fun of(usageToday: Map<String, Duration>): Duration {
+        var total = Duration.ZERO
+        for ((key, value) in usageToday) total = if (key == OVERLAP) total - value else total + value
+        return if (total.isNegative) Duration.ZERO else total
+    }
+
+    /** The counters that are apps — [usageToday] without [OVERLAP] — for anything that lists them. */
+    fun apps(usageToday: Map<String, Duration>): Map<String, Duration> =
+        if (OVERLAP in usageToday) usageToday - OVERLAP else usageToday
 }
 
 /** Parent-editable holidays, vacations and weekend edges; decides the day type. */
@@ -175,11 +191,27 @@ data class TimeWindow(
  * The date the bedtime window covering [now] starts on — "which night is this".
  *
  * A bedtime normally crosses midnight, so 23:00 on Friday and 06:00 on Saturday are the same
- * night and a one-off change to it has to reach both halves. Anything else (including a window
- * that does not cross) belongs to the day it is read on.
+ * night and a one-off change to it has to reach both halves. A bedtime that starts AFTER midnight
+ * ([startsAfterMidnight], 00:30–07:30) is the same night too: until its morning is over it
+ * belongs to the evening before. Reading it as the day it falls on left a one-off "an hour
+ * earlier tonight" filed against a night that had not started, and the phone open from midnight
+ * to half past. Anything else (an evening window that ends before midnight) belongs to the day
+ * it is read on.
  */
 fun TimeWindow.nightOf(now: LocalDateTime): LocalDate =
-    if (start > end && now.toLocalTime() < end) now.toLocalDate().minusDays(1) else now.toLocalDate()
+    if ((start > end || startsAfterMidnight) && now.toLocalTime() < end) {
+        now.toLocalDate().minusDays(1)
+    } else {
+        now.toLocalDate()
+    }
+
+/**
+ * A window that does not cross midnight and starts in the small hours — a bedtime of 00:30–07:30.
+ * Its night began the evening before (see [nightOf]). Noon is the line because nobody's bedtime
+ * starts after it and before midnight without also crossing midnight or being an evening one.
+ */
+val TimeWindow.startsAfterMidnight: Boolean
+    get() = start <= end && start < LocalTime.NOON
 
 /** How long this window lasts, wrapping past midnight when it crosses. */
 fun TimeWindow.lengthMinutes(): Long {
@@ -374,8 +406,38 @@ data class FamilyConfig(
     fun scheduledBedtimeAt(now: LocalDateTime): TimeWindow? = bedtime[calendar.dayTypeOf(now)]
 
     fun bedtimeAt(now: LocalDateTime): TimeWindow? {
-        val window = scheduledBedtimeAt(now) ?: return null
-        if (todayException.bedtimeNight != window.nightOf(now)) return window
+        val window = scheduledBedtimeAt(now)
+        // A bedtime that starts after midnight has had its night by the time its morning is over;
+        // tonight's is the one the NEXT day's rules hold (00:30 tomorrow), and it is the one a
+        // one-off change for tonight moves. Moved earlier it can start before midnight, today —
+        // which is the only way tomorrow's window can reach this evening at all. Checked against
+        // tomorrow's day type, because that is the day the window falls on: a Friday night that
+        // ends in a Saturday answers to the weekend's bedtime, as it does without the exception.
+        if (window == null || (window.startsAfterMidnight && now.toLocalTime() >= window.end)) {
+            val tomorrow = bedtime[calendar.dayTypeOf(now.toLocalDate().plusDays(1).atStartOfDay())]
+            if (tomorrow != null && tomorrow.startsAfterMidnight) return tonights(tomorrow, now.toLocalDate())
+            // Today's own window, if any, is last night's and over: never moved by tonight's change.
+            return window
+        }
+        val night = window.nightOf(now)
+        if (todayException.bedtimeNight != night) return window
+        // The morning half of a night that began under different rules — a Sunday night ending
+        // in a school Monday. The night started at the EVENING's bedtime, so that is the hour a
+        // one-off change moves; moving the morning's own start instead had "two hours later on
+        // Sunday" end at midnight, because Monday's earlier window already covered it.
+        val started = if (window.start > window.end && night != now.toLocalDate()) {
+            bedtime[calendar.dayTypeOf(night.atTime(LocalTime.MAX))]
+                ?.takeIf { it.start > it.end }
+                ?.let { window.copy(start = it.start) }
+        } else {
+            null
+        }
+        return tonights(started ?: window, night)
+    }
+
+    /** [window] as the one-off change for [night] has it, or null when that night has no bedtime. */
+    private fun tonights(window: TimeWindow, night: LocalDate): TimeWindow? {
+        if (todayException.bedtimeNight != night) return window
         if (todayException.bedtimeOff) return null
         val delay = todayException.bedtimeDelayMinutes
         if (delay == 0) return window

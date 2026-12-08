@@ -271,10 +271,10 @@ class AppInventory(private val context: Context) {
      * be able to ring the device"), which is the morning the child was counting on it. None of the
      * three is a thing anybody limits on purpose.
      *
-     * The alarm clocks are the apps that take `SET_ALARM`, plus whoever owns the next alarm the
-     * system knows about — the second covers an app that schedules alarms without advertising the
-     * intent, and it is read at the moment a bedtime starts, with the screen on, which is when
-     * the suspension for the night is decided.
+     * The alarm clocks are the PREINSTALLED apps that take `SET_ALARM`, plus whoever owns the next
+     * alarm the system knows about — the second covers an installed alarm clock, and an app that
+     * schedules alarms without advertising the intent, and it is read at the moment a bedtime
+     * starts, with the screen on, which is when the suspension for the night is decided.
      *
      * Cached with a short TTL: read on every enforcement tick, and a keyboard enabled in Settings
      * sends no package broadcast to invalidate anything.
@@ -292,8 +292,14 @@ class AppInventory(private val context: Context) {
     }
 
     private fun alarmClockPackages(): Set<String> = runCatching {
+        // The phone's own clock apps only. Any app may declare that it handles SET_ALARM, and
+        // every one that did was exempt from every rule here: a game with an alarm screen was a
+        // game nothing could close. An installed alarm clock the child really uses is the owner of
+        // the next alarm, which is the second half below.
         val handlers = pm.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), 0)
-            .mapNotNull { it.activityInfo?.packageName }
+            .mapNotNull { it.activityInfo?.applicationInfo }
+            .filter { it.isSystemApp() }
+            .map { it.packageName }
         val nextAlarmOwner = context.getSystemService(android.app.AlarmManager::class.java)
             ?.nextAlarmClock?.showIntent?.creatorPackage
         (handlers + listOfNotNull(nextAlarmOwner)).filterTo(mutableSetOf()) { it != RESOLVER_PACKAGE }
@@ -412,20 +418,23 @@ class AppInventory(private val context: Context) {
     private fun ApplicationInfo.isSystemApp(): Boolean =
         (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
 
-    private companion object {
+    companion object {
         /** How long the resolved apps are trusted; they change about as often as never. */
-        const val REACH_OUT_TTL_MS = 60 * 60 * 1000L
+        private const val REACH_OUT_TTL_MS = 60 * 60 * 1000L
 
         /** How long [infrastructurePackages] is trusted; enabling a keyboard sends no broadcast. */
-        const val INFRASTRUCTURE_TTL_MS = 5 * 60 * 1000L
+        private const val INFRASTRUCTURE_TTL_MS = 5 * 60 * 1000L
 
         /** Backstop only — the package receivers invalidate this the moment it goes stale. */
-        const val LAUNCHABLE_TTL_MS = 10 * 60 * 1000L
+        private const val LAUNCHABLE_TTL_MS = 10 * 60 * 1000L
 
         /** The system's "which app should open this?" chooser, not an app in its own right. */
-        const val RESOLVER_PACKAGE = "android"
+        private const val RESOLVER_PACKAGE = "android"
 
-        /** See [criticalPackages]: Play, Play services and its framework, and Settings. */
+        /**
+         * See [criticalPackages]: Play, Play services and its framework, and Settings. Public so
+         * the parent does not offer to manage one of them (see ChildStats.unmanagedPreinstalled).
+         */
         val PLATFORM_PACKAGES = setOf(
             "com.android.vending",
             "com.google.android.gms",

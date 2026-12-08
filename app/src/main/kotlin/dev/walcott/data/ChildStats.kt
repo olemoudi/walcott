@@ -88,4 +88,38 @@ object ChildStats {
      */
     fun limitTodayOn(config: FamilyConfig, target: String, now: LocalDateTime): Duration? =
         if (target == ExtraTime.ALL_APPS) null else config.budgetFor(target, config.calendar.dayTypeOf(now))
+
+    /** Below this much use in a week, a preinstalled app is not worth a line (see [unmanagedPreinstalled]). */
+    const val UNMANAGED_HINT_MIN_SECONDS = 10 * 60L
+
+    /** At most this many lines in the hint: the apps a week actually went into, not an inventory. */
+    const val UNMANAGED_HINT_MAX_APPS = 5
+
+    /**
+     * The apps that came with [apps]' phone, were used this week, and that phone does NOT manage —
+     * the ones a bedtime or a spent day cannot close, only cut off from the network (see
+     * `dev.walcott.rules.Curfew`). Most used first, with their seconds this week.
+     *
+     * Leaves out what could not be managed if the parent asked: the apps a person is reached
+     * with ([dev.walcott.sync.InstalledAppInfo.reachOut]), what the phone runs on
+     * ([dev.walcott.sync.InstalledAppInfo.alwaysAvailable]) and [never] (Play, Settings…). A
+     * button that the child's phone would quietly ignore is worse than no button.
+     */
+    fun unmanagedPreinstalled(
+        apps: List<dev.walcott.sync.InstalledAppInfo>,
+        config: FamilyConfig,
+        secondsThisWeek: Map<String, Long>,
+        never: Set<String>,
+    ): List<Pair<dev.walcott.sync.InstalledAppInfo, Long>> {
+        val optedIn = config.managedSystemPackages()
+        return apps.asSequence()
+            .filter { it.system && !it.reachOut && !it.alwaysAvailable }
+            .filter { it.packageName !in optedIn && it.packageName !in never }
+            .filter { it.packageName !in config.essentialPackages }
+            .map { it to (secondsThisWeek[it.packageName] ?: 0L) }
+            .filter { it.second >= UNMANAGED_HINT_MIN_SECONDS }
+            .sortedByDescending { it.second }
+            .take(UNMANAGED_HINT_MAX_APPS)
+            .toList()
+    }
 }

@@ -114,13 +114,21 @@ object NetworkCurfew {
         if (since - standingAt > STANDING_TTL_MS || rescued != standingRescued) {
             standingAt = since
             val fresh = runCatching {
+                val config = repository.configNow()
+                // The counters only for a family with a day's total, the one closing that reads
+                // them (see RuleEngine.shutForUnmanaged): two small queries a second at most, and
+                // none at all for everybody else. What the loop has credited and not yet written
+                // reaches them within its flush minute.
+                val counted = config.dailyScreenBudget.isNotEmpty()
                 Curfew.standing(
-                    repository.configNow(),
+                    config,
                     // Through the shared inventory, which caches this and drops it when a package
                     // arrives — so a browser installed this afternoon is in tonight's window.
                     repository.inventory.browserPackages(),
                     java.time.LocalDateTime.now(),
                     rescued = rescued,
+                    usageToday = if (counted) repository.usageNow() else emptyMap(),
+                    extraTime = if (counted) repository.effectiveExtraNow() else emptyMap(),
                 )
             }.onFailure {
                 // Once per outage, not once per lookup: this sits in the path of every DNS query.

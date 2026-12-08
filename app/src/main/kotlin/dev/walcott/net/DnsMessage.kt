@@ -177,6 +177,79 @@ object DnsMessage {
         return out
     }
 
+    /** The OPT pseudo-record (EDNS), whose "TTL" is flags and an extended code, not a lifetime. */
+    private const val TYPE_OPT = 41
+
+    /**
+     * [message] with every record's TTL lowered to at most [maxTtl] seconds, or [message] itself
+     * when nothing needed lowering or it does not parse.
+     *
+     * Android caches answers per network, and every app on the tunnel shares that cache. So a
+     * decision this filter makes about one APP — a browser cut off at bedtime, a domain allowed
+     * only from one app, an app waived from the lists — leaked for as long as an answer another
+     * app was given stayed cached: the browser asked the phone, the phone answered from what the
+     * homework app had just looked up, and nothing reached this filter to be refused. Capping
+     * the lifetime while such a decision is in force bounds that leak to [maxTtl].
+     *
+     * Edited in place on a copy, so the length — and with it a TCP length prefix — is unchanged.
+     * Names may be compressed (RFC 1035 §4.1.4); they are skipped, never followed. The OPT record
+     * is left alone, and so is everything after anything this cannot walk: an answer the filter
+     * fails to understand is relayed as it came, never mangled.
+     */
+    fun capTtls(message: ByteArray, maxTtl: Int): ByteArray {
+        if (message.size < HEADER_BYTES) return message
+        fun u16(at: Int) = ((message[at].toInt() and 0xFF) shl 8) or (message[at + 1].toInt() and 0xFF)
+        val questions = u16(4)
+        val records = u16(6) + u16(8) + u16(10)
+        var i = HEADER_BYTES
+        repeat(questions) {
+            i = skipName(message, i) ?: return message
+            i += 4
+            if (i > message.size) return message
+        }
+        var out: ByteArray? = null
+        repeat(records) {
+            i = skipName(message, i) ?: return out ?: message
+            if (i + 10 > message.size) return out ?: message
+            val type = u16(i)
+            val ttlAt = i + 4
+            val next = i + 10 + u16(i + 8)
+            if (next > message.size) return out ?: message
+            if (type != TYPE_OPT) {
+                val ttl = ((message[ttlAt].toLong() and 0xFF) shl 24) or
+                    ((message[ttlAt + 1].toLong() and 0xFF) shl 16) or
+                    ((message[ttlAt + 2].toLong() and 0xFF) shl 8) or
+                    (message[ttlAt + 3].toLong() and 0xFF)
+                if (ttl > maxTtl) {
+                    val target = out ?: message.copyOf().also { out = it }
+                    target[ttlAt] = (maxTtl ushr 24).toByte()
+                    target[ttlAt + 1] = (maxTtl ushr 16).toByte()
+                    target[ttlAt + 2] = (maxTtl ushr 8).toByte()
+                    target[ttlAt + 3] = maxTtl.toByte()
+                }
+            }
+            i = next
+        }
+        return out ?: message
+    }
+
+    /** Where the name starting at [start] ends (exclusive), or null when it cannot be walked. */
+    private fun skipName(data: ByteArray, start: Int): Int? {
+        var i = start
+        while (i < data.size) {
+            val len = data[i].toInt() and 0xFF
+            when {
+                len == 0 -> return i + 1
+                // A pointer ends the name in two bytes, wherever it points.
+                len and 0xC0 == 0xC0 -> return (i + 2).takeIf { it <= data.size }
+                // The other two prefixes are not labels anybody uses.
+                len and 0xC0 != 0 -> return null
+                else -> i += 1 + len
+            }
+        }
+        return null
+    }
+
     /**
      * Whether [reply] is the answer to [query]: same transaction id, and an answer rather than
      * another question.

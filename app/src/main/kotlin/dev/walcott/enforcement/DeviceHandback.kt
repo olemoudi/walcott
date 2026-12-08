@@ -153,6 +153,7 @@ object DeviceHandback {
             }
         }.onFailure { failures.note("read active restrictions") }
         keys += DeviceRestrictions.FEATURES.flatMap { it.restrictions }
+        keys += DeviceRestrictions.DISALLOW_ADD_CLONE_PROFILE
         DebugLog.i(TAG, "handback: clearing ${keys.size} restriction(s)")
         for (key in keys) {
             runCatching { dpm.clearUserRestriction(admin, key) }
@@ -246,6 +247,8 @@ object DeviceHandback {
 
         // The filter, and the consent it rides on.
         step("always-on vpn") { dpm.setAlwaysOnVpnPackage(admin, null, false) }
+        // And Chrome's secure DNS, switched off while the filter ran (see BrowserDnsPolicy).
+        step("browser secure dns") { dev.walcott.net.BrowserDnsPolicy.apply(dpm, admin, filterOn = false) }
         // The lock screen: biometrics, the timeout, the wipe threshold, and the token this app
         // registered so it could reset a forgotten PIN (see LockScreen). The token in particular
         // has to go — it is a key to this phone, held by an app that is about to stop being
