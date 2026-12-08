@@ -185,6 +185,11 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
             if (id.enforcesLocally) {
                 dev.walcott.sync.HeartbeatAlarm.schedule(this@WalcottApplication)
                 dev.walcott.enforcement.AppUpdateWindowAlarm.sync(this@WalcottApplication)
+                // Was the phone used while this app was not running? (see setup.Downtime)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { dev.walcott.setup.DowntimeCheck.atProcessStart(this@WalcottApplication) }
+                        .onFailure { DebugLog.w(TAG, "the downtime check failed", it) }
+                }
             }
             if (id.effectiveMode == dev.walcott.sync.DeviceMode.PARENT) {
                 dev.walcott.sync.ParentCheckAlarm.schedule(this@WalcottApplication)

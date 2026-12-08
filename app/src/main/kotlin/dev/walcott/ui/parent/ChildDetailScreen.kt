@@ -533,6 +533,10 @@ fun ChildDetailScreen(
             if (snapshot != null && snapshot.restrictionGaps.isNotEmpty()) {
                 item { RestrictionGapCard(snapshot.restrictionGaps) }
             }
+            // --- Used while Walcott was not running: a maker's killer, or autostart switched off ---
+            if (snapshot != null && dev.walcott.setup.Downtime.shown(snapshot.downtimeAtMs, System.currentTimeMillis())) {
+                item { DowntimeCard(snapshot.downtimeMinutes, snapshot.downtimeAtMs) }
+            }
             // --- A second user or cloned apps: a phone inside the phone with no rules in it ---
             if (snapshot != null) {
                 items(snapshot.otherSpaces, key = { "space${it.serial}${it.kind}" }) { space ->
@@ -1959,6 +1963,35 @@ private fun EnforcementGapCard(count: Int) {
             Spacer(Modifier.width(spacing.md))
             Text(
                 pluralStringResource(R.plurals.enforcement_gap_child, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                color = color,
+            )
+        }
+    }
+}
+
+/**
+ * The phone was used for a while with Walcott not running (see dev.walcott.setup.Downtime): no
+ * rule applied for those minutes. Usually the maker's app killer or its "autostart" switch, which
+ * the phone's own setup list has just put back in front of whoever holds it.
+ */
+@Composable
+private fun DowntimeCard(minutes: Int, atMs: Long) {
+    val spacing = Tokens.spacing
+    val color = MaterialTheme.colorScheme.error
+    val context = LocalContext.current
+    val at = remember(atMs) {
+        android.text.format.DateUtils.formatDateTime(
+            context, atMs,
+            android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_SHOW_TIME,
+        )
+    }
+    WalcottCard(color = color.copy(alpha = 0.12f)) {
+        Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(spacing.md))
+            Text(
+                pluralStringResource(R.plurals.downtime_child, minutes, minutes, at),
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
             )

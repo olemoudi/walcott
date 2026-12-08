@@ -3127,6 +3127,12 @@ class SyncManager(
         publishSelf()
     }
 
+    /** Records a stretch of use with Walcott not running (see dev.walcott.setup.Downtime) and tells the parent. */
+    suspend fun recordDowntime(minutes: Int, atMs: Long) {
+        syncStore.update { it.copy(downtimeMinutes = minutes, downtimeAtMs = atMs, childVersion = it.childVersion + 1) }
+        runCatching { publishSelf() }
+    }
+
     /** What [recordUpdateError] last recorded (see [dev.walcott.update.reportedUpdateError]). */
     suspend fun currentUpdateError(): String = syncStore.current().updateError
 
@@ -4985,6 +4991,8 @@ class SyncManager(
                     sdkInt = Build.VERSION.SDK_INT,
                     androidRelease = Build.VERSION.RELEASE.orEmpty(),
                     unavailableKeys = dev.walcott.enforcement.DeviceRestrictions.unavailableKeys(Build.VERSION.SDK_INT).toList(),
+                    downtimeMinutes = s.downtimeMinutes,
+                    downtimeAtMs = s.downtimeAtMs,
                     enforcement = EnforcementBackends.status(context),
                     pinWrongTotal = s.pinWrongTotal,
                     lastWrongPinMs = s.lastWrongPinMs,

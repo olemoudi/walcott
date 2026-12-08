@@ -1113,6 +1113,13 @@ data class ChildSnapshot(
      * parent's switch can say so instead of looking like it works. Empty from a child before 170.
      */
     val unavailableKeys: List<String> = emptyList(),
+    /**
+     * Screen-on minutes during which Walcott was not running on this phone, last time it happened,
+     * and when that was measured (0 = never): what a maker's app killer, or an "autostart" switch
+     * turned off, leaves behind (see `Downtime` in the app). From 170.
+     */
+    val downtimeMinutes: Int = 0,
+    val downtimeAtMs: Long = 0,
     /** Active enforcement backend on this device: "device_owner" | "accessibility" | "none". */
     val enforcement: String = EnforcementStatus.UNKNOWN,
     /** Cumulative wrong parent-PIN attempts on this device, and the last one's wall-clock time. */
