@@ -25,7 +25,10 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val outcome = if (inputData.getBoolean(KEY_STAGED_ONLY, false)) {
             updater.installStaged()
         } else {
-            updater.checkAndUpdate(force = inputData.getBoolean(KEY_FORCE, false))
+            updater.checkAndUpdate(
+                force = inputData.getBoolean(KEY_FORCE, false),
+                rescue = inputData.getBoolean(KEY_RESCUE, false),
+            )
         }
         return when (outcome) {
             UpdateCheckOutcome.TRANSIENT_FAILURE, UpdateCheckOutcome.UNREACHABLE ->
@@ -42,6 +45,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val MAX_RETRIES = 5
         private const val KEY_FORCE = "force"
         private const val KEY_STAGED_ONLY = "staged_only"
+        private const val KEY_RESCUE = "rescue"
+        private const val RESCUE = "walcott-update-rescue"
         /** Minimum spacing between focus-triggered checks, so regaining focus repeatedly doesn't hammer GitHub. */
         private const val FOCUS_GUARD_MILLIS = 15 * 60 * 1000L
         private val lastEnqueueMs = AtomicLong(0)
@@ -78,6 +83,15 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             lastEnqueueMs.set(SystemClock.elapsedRealtime())
             // REPLACE: a tap is answered now, not queued behind whatever was waiting.
             enqueue(context, MANUAL, ExistingWorkPolicy.REPLACE, Constraints.NONE, workDataOf(KEY_FORCE to true))
+        }
+
+        /**
+         * The check a phone whose start-ups keep dying runs at every start (see
+         * WalcottApplication.onCreate and Updater's rescue). KEEP: one waiting for a network is
+         * this one, and a start every half minute must not queue a check each.
+         */
+        fun rescueNow(context: Context) {
+            enqueue(context, RESCUE, ExistingWorkPolicy.KEEP, connected, workDataOf(KEY_RESCUE to true))
         }
 
         /** Installs the APK already in the cache. Needs no network, so it asks for none. */

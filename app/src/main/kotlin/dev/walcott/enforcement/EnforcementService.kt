@@ -171,6 +171,16 @@ class EnforcementService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        // A start-up that failed (see WalcottApplication.startedUp) left the family's stores
+        // unbuilt, and everything below reads them. Crashing here took the process down within
+        // milliseconds, before the rescue update it was kept alive for could finish. The
+        // foreground promise startForegroundService made is kept, then the service goes.
+        if (!(application as WalcottApplication).startedUp) {
+            DebugLog.w(TAG, "start-up did not complete: not starting enforcement")
+            runCatching { startForegroundCompat() }
+            stopSelf()
+            return
+        }
         enforcer = Enforcer(this)
         sampler = UsageSampler(this)
         power = getSystemService(PowerManager::class.java)

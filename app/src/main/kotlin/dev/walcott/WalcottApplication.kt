@@ -115,14 +115,31 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
         // a throw from it still counts as an early crash (the breaker must still be able to trip),
         // and an update check that needs none of it runs regardless.
         runCatching { startUp() }.onFailure { error ->
+            startedUp = false
             runCatching { DebugLog.crash(TAG, "start-up failed again; carrying on far enough to update", error) }
             dev.walcott.debug.CrashBreaker.recordCrash()
         }
-        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { dev.walcott.update.Updater(this@WalcottApplication).checkAndUpdate(rescue = true) }
-                .onFailure { DebugLog.e(TAG, "the rescue update check failed", it) }
+        // As a WorkManager job, like every other check: the job is what keeps a process with no
+        // foreground service (safe mode stops enforcement) alive through the download. A coroutine
+        // here only when WorkManager itself cannot take it.
+        val queued = runCatching { UpdateWorker.rescueNow(this) }
+            .onFailure { DebugLog.e(TAG, "could not queue the rescue update check", it) }
+            .isSuccess
+        if (!queued) {
+            appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { dev.walcott.update.Updater(this@WalcottApplication).checkAndUpdate(rescue = true) }
+                    .onFailure { DebugLog.e(TAG, "the rescue update check failed", it) }
+            }
         }
     }
+
+    /**
+     * False when this process's start-up threw (only ever caught when starts keep dying, see
+     * [onCreate]): the family's stores may not exist, and whatever reads them must stand aside.
+     */
+    @Volatile
+    var startedUp: Boolean = true
+        private set
 
     /** Everything start-up does once the crash breaker has had its say (see [onCreate]). */
     private fun startUp() {
