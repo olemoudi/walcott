@@ -583,14 +583,14 @@ class SyncManager(
      * once in a while per child, is what the quarter-hourly re-emit used to do for everybody all
      * the time. Not straight after a publish of our own: the child may simply not have read it yet.
      */
-    private fun republishIfBehind(snapshot: ChildSnapshot, parentVersion: Long) {
-        if (snapshot.appliedPolicyVersion !in 1 until parentVersion) return
+    private fun republishIfBehind(snapshot: ChildSnapshot, rulesVersion: Long) {
+        if (snapshot.appliedPolicyVersion !in 1 until rulesVersion) return
         val now = System.currentTimeMillis()
         if (now - lastPublishAtMs in 0 until BEHIND_GRACE_MS) return
         val last = behindRepublishedAt[snapshot.deviceId] ?: 0L
         if (now - last < BEHIND_REPUBLISH_MIN_MS) return
         behindRepublishedAt[snapshot.deviceId] = now
-        dev.walcott.debug.DebugLog.i(TAG, "${snapshot.deviceId} is behind (${snapshot.appliedPolicyVersion} < $parentVersion); publishing again")
+        dev.walcott.debug.DebugLog.i(TAG, "${snapshot.deviceId} is behind (${snapshot.appliedPolicyVersion} < $rulesVersion); publishing again")
         scope.launch { runCatching { publishSelf() } }
     }
 
@@ -1581,6 +1581,7 @@ class SyncManager(
                 parentSeenVersions = emptyMap(),
                 parentSeenTopic = payload.topic,
                 parentPhones = emptyMap(),
+                appliedPolicyStamp = 0,
                 // And the relay cursor, which belongs to the stream this phone was reading before:
                 // a joining phone reads what its new family has already published (see
                 // NtfyTransport's first-connection backlog), the same whether this is its first
@@ -4703,8 +4704,17 @@ class SyncManager(
                     iconStore.cachedAmong(shownApps) + IconSync.suppressed(state.iconsUnrenderable, nowMs),
                     rotation = (nowMs / ICON_REQUEST_ROTATE_MS).toInt(),
                 )
+                // The rules' own version, which moves only when they do (see
+                // SyncEngine.rulesVersion). Not while an edit is held: what goes out then is
+                // refused by every child, as below for deployedPolicyJson.
+                val policyVersion = SyncEngine.policyVersionAt(
+                    state.policyVersion,
+                    state.parentVersion,
+                    contentChanged = !state.pendingPolicyPush && state.deployedPolicyJson != policyJson,
+                )
                 val snapshot = ParentSnapshot(
                     version = state.parentVersion,
+                    policyVersion = policyVersion,
                     policyJson = policyJson,
                     // What travels is only what a child could still apply; the parent goes on
                     // REMEMBERING answers for much longer, so its own screens can still say who
@@ -4770,7 +4780,9 @@ class SyncManager(
                 // that every child will reject — counting that as deployed would clear the
                 // pending chips for a change that has not actually taken anywhere.
                 if (!state.pendingPolicyPush && state.deployedPolicyJson != snapshot.policyJson) {
-                    syncStore.update { it.copy(deployedPolicyJson = snapshot.policyJson) }
+                    syncStore.update { it.copy(deployedPolicyJson = snapshot.policyJson, policyVersion = policyVersion) }
+                } else if (policyVersion != state.policyVersion) {
+                    syncStore.update { it.copy(policyVersion = policyVersion) }
                 }
             }
             Role.CHILD -> {
@@ -5582,7 +5594,12 @@ class SyncManager(
         if (state.supersededAtMs == 0L) return
         val version = SyncEngine.takeoverVersion(state.parentVersion, state.supersededVersion)
         syncStore.update {
-            it.copy(parentVersion = version, supersededAtMs = 0, supersededVersion = 0, supersededByChildren = false)
+            // The rules are re-stamped at the new version: a child on the other phone's rules
+            // has adopted more than our old stamp and must not read as running ours.
+            it.copy(
+                parentVersion = version, policyVersion = 0,
+                supersededAtMs = 0, supersededVersion = 0, supersededByChildren = false,
+            )
         }
         dev.walcott.debug.DebugLog.w(TAG, "taking this family back at version $version")
         SyncNotifications.cancelFamilyTakenOver(context)
@@ -5883,9 +5900,16 @@ class SyncManager(
                     appliedParentVersion =
                         SyncEngine.rebasedPolicyVersion(snapshot.version, appliedBaseline(it, id), rotationAdopted),
                     appliedParentTopic = id.topic,
+                    appliedPolicyStamp = snapshot.policyVersion,
                 )
             }
         }
+        // Echoed at once only when the rules themselves changed (see SyncEngine.echoesAdoption):
+        // every ring, locate and answer is a new version too, and an echo from every phone of the
+        // family for each was most of what a busy family spent of the relay's daily allowance.
+        // A rule set that would not decode, or a broken local copy being recovered, is said at once.
+        val echo = newRulesAdopted &&
+            (recoveringPolicy || !rulesAdopted || SyncEngine.echoesAdoption(snapshot.policyVersion, s.appliedPolicyStamp))
 
         // Apply resolutions to our pending requests and asks, idempotently.
         // The asks held only in memory too (a full phone, see unrecordedAsks): an answer to one
@@ -5910,7 +5934,7 @@ class SyncManager(
         }
 
         if (freshResolutions.isEmpty() && freshBonuses.isEmpty()) {
-            if (newRulesAdopted) publishSelf()
+            if (echo) publishSelf()
             return
         }
         // The child home tells the child what was answered — a denial or a surprise bonus
@@ -6550,7 +6574,10 @@ class SyncManager(
             if (!alreadySaid) SyncNotifications.notifyFamilyTakenOver(context, familyLabel(), byChildren = true)
         }
 
-        republishIfBehind(snapshot, before.parentVersion)
+        // Behind means behind on the RULES: every action moves the counter, and a child that
+        // missed a ring has nothing to catch up on (see SyncEngine.rulesVersion).
+        val rulesVersion = SyncEngine.rulesVersion(before.parentVersion, before.policyVersion)
+        republishIfBehind(snapshot, rulesVersion)
 
         // The child has caught up with the parent's rules. Recorded so the detail screen can say
         // "up to date, confirmed at X" instead of leaving the parent to read meaning into the
@@ -6559,7 +6586,10 @@ class SyncManager(
         // restamp the time and make a stale confirmation look fresh.
         val confirmedBefore = before.policyConfirmedVersion[snapshot.deviceId] ?: 0L
         if (snapshot.appliedPolicyVersion > confirmedBefore) {
-            val caughtUp = snapshot.appliedPolicyVersion >= before.parentVersion
+            // Crossing the current rules, once: a child stepping on through actions that did
+            // not touch the rules has nothing new to say on the wall.
+            val caughtUp = confirmedBefore < rulesVersion &&
+                SyncEngine.rulesConfirmed(snapshot.appliedPolicyVersion, rulesVersion, before.parentVersion)
             syncStore.update {
                 it.copy(
                     policyConfirmedVersion =

@@ -69,6 +69,7 @@ internal fun ParentPinCard(viewModel: WalcottViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val snapshots by viewModel.children.collectAsStateWithLifecycle()
     val parentVersion by viewModel.parentVersion.collectAsStateWithLifecycle()
+    val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
     val readablePin by viewModel.readablePin.collectAsStateWithLifecycle()
 
     WalcottCard {
@@ -129,6 +130,7 @@ internal fun ParentPinCard(viewModel: WalcottViewModel) {
                             appliedPolicyVersion = snapshots
                                 .firstOrNull { it.childId == entry.childId }?.appliedPolicyVersion,
                             parentVersion = parentVersion,
+                            rulesVersion = rulesVersion,
                         ),
                     )
                 }
@@ -238,16 +240,21 @@ internal enum class PolicyAdoption { UP_TO_DATE, PENDING, AHEAD, UNKNOWN }
  * version is certainly running the current rules — PIN included.
  *
  * [UNKNOWN] covers both "never reported" (no snapshot) and the 0 a child too old to report the
- * field sends. The imprecision only goes one way: the parent's counter also bumps for bonuses
- * and answers, so a child can read [PENDING] while already holding the current PIN — but a
- * child reading [UP_TO_DATE] can never be missing it.
+ * field sends. Measured against the rules' own version, not the counter every bonus and answer
+ * bumps, so a child is not [PENDING] for a ring — and a child reading [UP_TO_DATE] still can
+ * never be missing the PIN, which is part of the rules.
  */
-internal fun policyAdoption(appliedPolicyVersion: Long?, parentVersion: Long): PolicyAdoption = when {
+internal fun policyAdoption(
+    appliedPolicyVersion: Long?,
+    parentVersion: Long,
+    /** Where this phone's current rules start (see [dev.walcott.sync.SyncEngine.rulesVersion]). */
+    rulesVersion: Long = parentVersion,
+): PolicyAdoption = when {
     appliedPolicyVersion == null || appliedPolicyVersion <= 0L -> PolicyAdoption.UNKNOWN
     // On rules newer than this phone has ever sent: it refuses everything from here, the new PIN
     // included (see SyncEngine.childAhead). This used to read "up to date".
     dev.walcott.sync.SyncEngine.childAhead(parentVersion, appliedPolicyVersion) -> PolicyAdoption.AHEAD
-    appliedPolicyVersion >= parentVersion -> PolicyAdoption.UP_TO_DATE
+    appliedPolicyVersion >= rulesVersion -> PolicyAdoption.UP_TO_DATE
     else -> PolicyAdoption.PENDING
 }
 

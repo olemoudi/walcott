@@ -402,6 +402,11 @@ data class SyncState(
     /** Version of the newest parent snapshot whose rules this child has adopted. */
     val appliedParentVersion: Long = 0,
     /**
+     * The [ParentSnapshot.policyVersion] of the rules this child runs: an adoption that does not
+     * change it is not echoed (see [SyncEngine.echoesAdoption]). 0 = none yet, or a legacy parent.
+     */
+    val appliedPolicyStamp: Long = 0,
+    /**
      * The family [appliedParentVersion] belongs to, by topic. Pairing writes the identity and
      * this baseline to two separate stores, and a process death between the two left a phone in
      * a NEW family holding the OLD family's version — refusing every rule its new parent sent,
@@ -626,6 +631,12 @@ data class SyncState(
     val policyHoldStartedAtMs: Long = 0,
     /** The policy as last put on the wire, so the screens can say which settings are still local. */
     val deployedPolicyJson: String = "",
+    /**
+     * The [parentVersion] at which [deployedPolicyJson] first went out (see
+     * [ParentSnapshot.policyVersion]): a child that has adopted at least this runs this phone's
+     * current rules. 0 = not stamped yet, and a takeover resets it so it is stamped afresh.
+     */
+    val policyVersion: Long = 0,
     /**
      * True when this family's rules no longer fit in one relay message even stripped of
      * everything else (see [ParentFit]). Every publish is then refused, so no child hears any

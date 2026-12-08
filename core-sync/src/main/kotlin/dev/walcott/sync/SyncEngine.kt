@@ -98,6 +98,47 @@ object SyncEngine {
         maxOf(ownVersion, seenVersion) + RESTORE_VERSION_LEAP
 
     /**
+     * The version a child must have adopted to be running this phone's CURRENT rules: the
+     * [ParentSnapshot.policyVersion] stamp, when this phone has one that makes sense.
+     *
+     * Every action a parent takes — a ring, a locate, an answer, a bonus — is published at a new
+     * version, and the rules ride along unchanged. Comparing a child against [parentVersion] made
+     * every one of those look like rules "still syncing" until the child echoed, so every child
+     * echoed every action: one ring cost a message from every phone in the family.
+     */
+    fun rulesVersion(parentVersion: Long, policyVersion: Long): Long =
+        if (policyVersion in 1..parentVersion) policyVersion else parentVersion
+
+    /**
+     * Parent, at publish: the [ParentSnapshot.policyVersion] to stamp. It moves to [parentVersion]
+     * when the rules going out differ from the ones last sent ([contentChanged]), and when the
+     * stamp on file means nothing — never set, or above a counter that has since been reset or
+     * leapt past by a takeover (which is reset to 0 for exactly this).
+     */
+    fun policyVersionAt(stamp: Long, parentVersion: Long, contentChanged: Boolean): Long =
+        if (contentChanged || stamp !in 1..parentVersion) parentVersion else stamp
+
+    /**
+     * Child: whether adopting a parent snapshot stamped [incomingStamp] is worth publishing an
+     * echo for, given the stamp of the rules it ran until now ([appliedStamp]).
+     *
+     * Only when the rules themselves changed — that echo is what turns the parent's "sending the
+     * latest rule changes" into "up to date", and nothing else waits on it: a command has its own
+     * acknowledgement, an answer its own publish. A parent too old to stamp (0) gets the echo every
+     * time, as it always did, because it compares against its counter.
+     */
+    fun echoesAdoption(incomingStamp: Long, appliedStamp: Long): Boolean =
+        incomingStamp <= 0L || incomingStamp != appliedStamp
+
+    /**
+     * Whether a child that has adopted [appliedVersion] runs this phone's current rules: at or past
+     * [rulesVersion], and not AHEAD of this phone's own counter — a child ahead is running another
+     * phone's rules (see [childAhead]), which is the opposite of confirming ours.
+     */
+    fun rulesConfirmed(appliedVersion: Long, rulesVersion: Long, parentVersion: Long): Boolean =
+        appliedVersion >= rulesVersion && !childAhead(parentVersion, appliedVersion)
+
+    /**
      * How far ahead of this phone a child may claim to be and still be believed. Child messages
      * are not signed, so a figure past this is a forgery, not a family; well within it is every
      * honest way of getting there — a restore's leap, many times over.

@@ -443,8 +443,8 @@ fun QuickActionsSheet(
                 }
 
                 // --- Catch up: re-adopt the rules, and take a new build if there is one. ---
-                val parentVersion by viewModel.parentVersion.collectAsStateWithLifecycle()
-                val rulesBehind = snapshot.appliedPolicyVersion in 1 until parentVersion
+                val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
+                val rulesBehind = snapshot.appliedPolicyVersion in 1 until rulesVersion
                 val buildBehind = snapshot.appVersionCode in 1 until dev.walcott.BuildConfig.VERSION_CODE
                 QuickRow(
                     Icons.Outlined.Sync,

@@ -1411,7 +1411,14 @@ data class ParentSnapshot(
      * that has never had a plan, and from builds older than this field.
      */
     val relayPlan: RelayPlan? = null,
-
+    /**
+     * The [version] at which the rules in [policyJson] were first sent: it moves only when the
+     * rules do, while [version] moves with every action. A child echoes an adoption only when this
+     * changes (see [SyncEngine.echoesAdoption]), and the parent counts a child as up to date once
+     * it has adopted at least this ([SyncEngine.rulesVersion]). 0 from a parent build older than
+     * the field, whose children echo every adoption as they always did.
+     */
+    val policyVersion: Long = 0,
 )
 
 /** One app icon, compressed small (WebP) and base64'd, sent child→parent on request. */

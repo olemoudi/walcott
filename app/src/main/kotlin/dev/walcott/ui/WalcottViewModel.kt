@@ -233,6 +233,15 @@ class WalcottViewModel(
     /** The parent's current rules version, to tell which children have caught up. */
     val parentVersion: StateFlow<Long> =
         sync.state.map { it.parentVersion }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    /**
+     * The version a child must have adopted to run this phone's current rules (see
+     * [SyncEngine.rulesVersion]): what "still syncing" is measured against. [parentVersion] moves
+     * with every ring and answer too.
+     */
+    val rulesVersion: StateFlow<Long> =
+        sync.state.map { SyncEngine.rulesVersion(it.parentVersion, it.policyVersion) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val pendingRequests: StateFlow<List<SyncManager.PendingRequest>> = sync.pendingRequests
     val pendingAsks: StateFlow<List<SyncManager.PendingAsk>> = sync.pendingAsks
     /**

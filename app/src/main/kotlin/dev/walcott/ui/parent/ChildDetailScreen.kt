@@ -166,7 +166,7 @@ fun ChildDetailScreen(
     val identity by viewModel.identity.collectAsStateWithLifecycle()
     val pendingOps by viewModel.pendingOps.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
-    val parentVersion by viewModel.parentVersion.collectAsStateWithLifecycle()
+    val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
     val policyConfirmedAt by viewModel.policyConfirmedAt.collectAsStateWithLifecycle()
     val diagHistory by viewModel.diagHistory.collectAsStateWithLifecycle()
     val lastSeen by viewModel.lastSeen.collectAsStateWithLifecycle()
@@ -467,7 +467,7 @@ fun ChildDetailScreen(
                     ChildDashboardCard(
                         childName = entry.name,
                         snapshot = snapshot,
-                        rulesSyncing = snapshot.appliedPolicyVersion in 1 until parentVersion,
+                        rulesSyncing = snapshot.appliedPolicyVersion in 1 until rulesVersion,
                         rulesConfirmedAtMs = policyConfirmedAt[snapshot.deviceId] ?: 0L,
                         usedToday = Duration.ofSeconds(usageToday.values.sumOf { it.seconds }),
                         avg7 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),

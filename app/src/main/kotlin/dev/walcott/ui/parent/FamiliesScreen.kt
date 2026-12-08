@@ -160,7 +160,7 @@ fun FamiliesScreen(
     val domainRequests by viewModel.domainRequests.collectAsStateWithLifecycle()
     val pendingOps by viewModel.pendingOps.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
-    val parentVersion by viewModel.parentVersion.collectAsStateWithLifecycle()
+    val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
     val events by viewModel.recentEvents.collectAsStateWithLifecycle()
     val ledgers by viewModel.usageLedgers.collectAsStateWithLifecycle()
     var showAddChild by remember { mutableStateOf(false) }
@@ -491,7 +491,7 @@ fun FamiliesScreen(
                         snapshot = snapshot,
                         lastSeenMs = snapshot?.let { lastSeen[it.deviceId] },
                         nowMs = nowMs,
-                        parentVersion = parentVersion,
+                        rulesVersion = rulesVersion,
                         avg7 = ledger?.let { UsageLedger.averageDaily(it, childToday!!, days = 7) },
                         avg30 = ledger?.let { UsageLedger.averageDaily(it, childToday!!, days = 30) },
                         showMap = snapshot != null && locationOn,
@@ -760,7 +760,7 @@ private fun ChildRow(
     snapshot: ChildSnapshot?,
     lastSeenMs: Long?,
     nowMs: Long,
-    parentVersion: Long,
+    rulesVersion: Long,
     avg7: UsageLedger.Average?,
     avg30: UsageLedger.Average?,
     /** Show the map shortcut (location on for this child, or a trail already reported). */
@@ -855,7 +855,7 @@ private fun ChildRow(
             // warnings at once are lines instead of a tower.
             Column(Modifier.padding(start = AVATAR_SIZE + spacing.md)) {
                 if (pending) PendingChip(Modifier.padding(top = spacing.sm))
-                if (snapshot != null) StatusChips(snapshot, parentVersion)
+                if (snapshot != null) StatusChips(snapshot, rulesVersion)
             }
 
             // --- How their day is going ---
@@ -1145,14 +1145,14 @@ private fun SetupChecklistCard(steps: List<SetupStep>) {
 /** At-a-glance health of a linked child: a green shield when all good, warning chips otherwise. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusChips(snapshot: ChildSnapshot, parentVersion: Long) {
+private fun StatusChips(snapshot: ChildSnapshot, rulesVersion: Long) {
     val spacing = Tokens.spacing
     val warn = dev.walcott.ui.theme.Tokens.warning
     val error = MaterialTheme.colorScheme.error
     val chips = buildList {
         // Rule edits in flight: the child hasn't confirmed the latest policy version yet
         // (legacy children that don't report it never show this, rather than always).
-        if (snapshot.appliedPolicyVersion in 1 until parentVersion) {
+        if (snapshot.appliedPolicyVersion in 1 until rulesVersion) {
             add(Triple(Icons.Outlined.Sync, stringResource(R.string.chip_rules_syncing), warn))
         }
         when (snapshot.enforcement) {
