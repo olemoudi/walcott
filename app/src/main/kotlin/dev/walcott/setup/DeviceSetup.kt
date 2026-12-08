@@ -129,6 +129,18 @@ enum class DeviceRequirement(
     ),
 
     /**
+     * Parent: Android's "pause app activity if unused" (Android 11+, and backported through Play
+     * services). A parent who goes a few months without opening the app has its permissions
+     * taken and its alarms cut — and with them every alert this phone exists to raise: a call
+     * for help, an install request, an emergency release. Not critical: nothing is lost today.
+     */
+    UNUSED_APP_PAUSE(
+        critical = false,
+        titleRes = R.string.req_unused_pause_title,
+        bodyRes = R.string.req_unused_pause_body,
+    ),
+
+    /**
      * Both, on the makers that kill apps on their own (see OemPowerSettings): the "autostart" and
      * battery switches that live outside Android's own settings.
      *
@@ -202,6 +214,10 @@ data class DeviceFacts(
      * availability: an adult the family HAS given a bedtime needs the blocker like anybody else.
      */
     val assistedWithoutRules: Boolean = false,
+    /** This phone is a parent's: it raises the family's alerts. */
+    val parent: Boolean = false,
+    /** Android will pause this app if it goes unopened for months (see [DeviceRequirement.UNUSED_APP_PAUSE]). */
+    val unusedAppPauseOn: Boolean = false,
     /** Android lets Walcott install its own updates here (`canRequestPackageInstalls`). */
     val unknownAppsAllowed: Boolean = true,
     /** This phone's maker runs its own app killer (see OemPowerSettings). */
@@ -278,6 +294,8 @@ object DeviceSetup {
         // Everywhere: nothing on this list is worth anything to a process Android lets run once
         // a day, and a phone that is managed may still offer the switch.
         applicable += DeviceRequirement.BACKGROUND_RESTRICTION
+        // The parent's alerts are this phone's whole job, and the parent is who opens it least.
+        if (facts.parent) applicable += DeviceRequirement.UNUSED_APP_PAUSE
         // Device Owner or not: a maker's own killer answers to neither (see OemPowerSettings).
         if (facts.oemKillsApps) applicable += DeviceRequirement.OEM_BACKGROUND
         return applicable.sortedByDescending { it.critical }
@@ -294,6 +312,7 @@ object DeviceSetup {
         DeviceRequirement.LOCATION_SERVICE -> facts.locationServiceEnabled
         DeviceRequirement.DND_ACCESS -> facts.dndAccessGranted
         DeviceRequirement.INSTALL_UNKNOWN_APPS -> facts.unknownAppsAllowed
+        DeviceRequirement.UNUSED_APP_PAUSE -> !facts.unusedAppPauseOn
         DeviceRequirement.BATTERY_OPTIMIZATION -> facts.ignoringBatteryOptimizations
         DeviceRequirement.BACKGROUND_RESTRICTION -> !facts.backgroundRestricted
         DeviceRequirement.OEM_BACKGROUND -> facts.oemBackgroundVisited

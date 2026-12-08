@@ -85,6 +85,14 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun `only a parent phone is asked to keep Android from pausing it`() {
+        val parent = healthy(enforcingChild = false, deviceOwner = false).copy(parent = true, unusedAppPauseOn = true)
+        assertTrue(DeviceRequirement.UNUSED_APP_PAUSE in DeviceSetup.unmet(parent))
+        assertFalse(DeviceRequirement.UNUSED_APP_PAUSE in DeviceSetup.unmet(parent.copy(unusedAppPauseOn = false)))
+        assertFalse(DeviceRequirement.UNUSED_APP_PAUSE in DeviceSetup.applicable(healthy().copy(unusedAppPauseOn = true)))
+    }
+
+    @Test
     fun `do not disturb access is never asked of a parent phone`() {
         val parent = healthy(enforcingChild = false, deviceOwner = false)
             .copy(ringerGuardWanted = true, dndAccessGranted = false)
@@ -305,6 +313,7 @@ class DeviceSetupTest {
             healthy(),
             healthy(deviceOwner = false),
             healthy(enforcingChild = false, deviceOwner = false),
+            healthy(enforcingChild = false, deviceOwner = false).copy(parent = true),
             healthy().copy(locationWanted = true, webFilterWanted = true),
             healthy(deviceOwner = false).copy(locationWanted = true, webFilterWanted = true),
         )
@@ -319,6 +328,7 @@ class DeviceSetupTest {
                 webFilterRunning = false,
                 backgroundRestricted = true,
                 unknownAppsAllowed = false,
+                unusedAppPauseOn = true,
             )
             assertEquals(DeviceSetup.applicable(facts), DeviceSetup.applicable(broken))
             // And with everything broken, "unmet" is exactly "applicable".

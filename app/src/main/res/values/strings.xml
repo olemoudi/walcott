@@ -1859,6 +1859,8 @@
     <string name="req_dnd_access_body">Your family asked for this phone to keep ringing, so they can always reach you. Do Not Disturb silences calls anyway, and only you can let Walcott switch it off. If Android says the setting is restricted, open Walcott\'s App info, tap ⋮, choose “Allow restricted settings” and try again.</string>
     <string name="req_install_unknown_title">Let Walcott update itself</string>
     <string name="req_install_unknown_body">Walcott\'s updates don\'t come from an app store, so Android asks you to allow them once: switch on “Allow from this source”. Until then, every update waits.</string>
+    <string name="req_unused_pause_title">Don\'t let Android pause Walcott</string>
+    <string name="req_unused_pause_body">If Walcott goes a few months without being opened, Android pauses it: it loses its permissions and stops alerting you when somebody asks for help, for an app, or for an emergency release. Switch off “Pause app activity if unused”.</string>
 
     <!-- Device protection, grouped: tampering, settings changed by accident, apps. -->
     <string name="restriction_group_tamper">Tampering</string>
