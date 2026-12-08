@@ -822,6 +822,7 @@
     <string name="req_battery_body">Battery optimisation delays check-ins by hours while the app is closed — overnight, that means messages nobody sees until morning.</string>
     <string name="req_oem_background_title">Let Walcott start by itself</string>
     <string name="req_oem_background_body">This phone\'s maker closes apps in the background on its own and can stop Walcott from coming back. Tap Turn on and, on the screen that opens, allow Walcott to start automatically (\"Autostart\" or \"Auto launch\") and set its battery use to \"Unrestricted\".</string>
+    <string name="oem_help_channel_hint">For calls for help, also switch on “Floating notifications” and “Lock screen notifications”.</string>
     <string name="setup_action_turn_on">Turn on</string>
     <string name="setup_action_not_now">Not now</string>
     <string name="setup_dismiss_title">Hide this reminder?</string>

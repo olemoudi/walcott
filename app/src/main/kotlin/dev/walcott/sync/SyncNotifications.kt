@@ -957,6 +957,41 @@ object SyncNotifications {
         )
     }
 
+    /** Creates (or refreshes) [channel] with its settings. */
+    private fun ensureChannel(context: Context, channel: String, channelNameRes: Int) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        // The single all-importance-HIGH channel these were split out of; deleting it is what
+        // makes an updated install actually quieten down (see URGENT_CHANNEL).
+        nm.deleteNotificationChannel(OLD_ALERT_CHANNEL)
+        nm.createNotificationChannel(
+            NotificationChannel(channel, context.getString(channelNameRes), importanceOf(channel)).apply {
+                // ASKED, not assumed. A child picks the hour the emergency-release countdown
+                // starts, so twelve hourly notices from seven in the evening put nine of them
+                // inside a typical Do Not Disturb and the phone free by breakfast. Bypassing
+                // it needs notification-policy access, which this app does not ask a family
+                // for; without it the platform quietly drops the request, and the notice is
+                // ongoing (below) so that it accumulates in the shade instead of being
+                // missed. Channel settings are fixed at creation, so this can only be set
+                // here and never per notification.
+                if (channel == URGENT_CHANNEL || channel == HELP_CHANNEL) {
+                    runCatching { setBypassDnd(true) }
+                }
+            },
+        )
+    }
+
+    /**
+     * The system screen for the help-call channel, which is created first if no call has come in
+     * yet. For the OEM step on phones that start a sideloaded app's channels with pop-ups off
+     * (see OemPowerSettings.opensHelpChannel).
+     */
+    fun helpChannelSettings(context: Context): Intent {
+        ensureChannel(context, HELP_CHANNEL, R.string.help_channel_name)
+        return Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, HELP_CHANNEL)
+    }
+
     private fun post(
         context: Context,
         channel: String,
@@ -973,27 +1008,7 @@ object SyncNotifications {
          */
         alarm: Boolean = false,
     ) {
-        val nm = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // The single all-importance-HIGH channel these were split out of; deleting it is what
-            // makes an updated install actually quieten down (see URGENT_CHANNEL).
-            nm.deleteNotificationChannel(OLD_ALERT_CHANNEL)
-            nm.createNotificationChannel(
-                NotificationChannel(channel, context.getString(channelNameRes), importanceOf(channel)).apply {
-                    // ASKED, not assumed. A child picks the hour the emergency-release countdown
-                    // starts, so twelve hourly notices from seven in the evening put nine of them
-                    // inside a typical Do Not Disturb and the phone free by breakfast. Bypassing
-                    // it needs notification-policy access, which this app does not ask a family
-                    // for; without it the platform quietly drops the request, and the notice is
-                    // ongoing (below) so that it accumulates in the shade instead of being
-                    // missed. Channel settings are fixed at creation, so this can only be set
-                    // here and never per notification.
-                    if (channel == URGENT_CHANNEL || channel == HELP_CHANNEL) {
-                        runCatching { setBypassDnd(true) }
-                    }
-                },
-            )
-        }
+        ensureChannel(context, channel, channelNameRes)
         val openIntent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .apply { if (dest != null) putExtra(EXTRA_DEST, dest) }

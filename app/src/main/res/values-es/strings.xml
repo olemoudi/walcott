@@ -819,6 +819,7 @@
     <string name="req_battery_body">La optimización de batería retrasa los check-in horas con la app cerrada — de noche, eso son mensajes que nadie ve hasta la mañana.</string>
     <string name="req_oem_background_title">Deja que Walcott arranque solo</string>
     <string name="req_oem_background_body">El fabricante de este móvil cierra las apps en segundo plano por su cuenta y puede impedir que Walcott vuelva a arrancar. Pulsa Activar y, en la pantalla que se abre, deja que Walcott se inicie solo («Inicio automático») y pon su uso de batería en «Sin restricciones».</string>
+    <string name="oem_help_channel_hint">Para las llamadas de ayuda, activa también «Notificaciones flotantes» y «Notificaciones en pantalla de bloqueo».</string>
     <string name="setup_action_turn_on">Activar</string>
     <string name="setup_action_not_now">Ahora no</string>
     <string name="setup_dismiss_title">¿Ocultar este recordatorio?</string>

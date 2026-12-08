@@ -379,8 +379,24 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
                 // Counted as done once the screen has been opened: what is switched there cannot
                 // be read back (see OemPowerSettings), and a card that could never clear would
                 // teach people to ignore the ones that can.
-                if (dev.walcott.setup.OemPowerSettings.open(context)) {
-                    scope.launch {
+                scope.launch {
+                    // A Xiaomi parent also gets the help-call channel, whose pop-ups MIUI starts off.
+                    val app = context.applicationContext as? dev.walcott.WalcottApplication
+                    val parent = runCatching {
+                        app?.identityStore?.current()?.effectiveMode == dev.walcott.sync.DeviceMode.PARENT
+                    }.getOrDefault(false)
+                    val maker = dev.walcott.setup.OemPowerSettings.thisPhone()
+                    val channel = if (dev.walcott.setup.OemPowerSettings.opensHelpChannel(maker, parent)) {
+                        dev.walcott.sync.SyncNotifications.helpChannelSettings(context)
+                    } else {
+                        null
+                    }
+                    if (dev.walcott.setup.OemPowerSettings.open(context, maker, then = channel)) {
+                        if (channel != null) {
+                            android.widget.Toast.makeText(
+                                context, context.getString(R.string.oem_help_channel_hint), android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
                         runCatching { dev.walcott.setup.DeviceSetupStore(context.applicationContext).markOemBackgroundVisited() }
                         onFixed()
                     }
