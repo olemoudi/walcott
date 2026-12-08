@@ -915,7 +915,8 @@ class SyncManager(
         // a newer phone of the same child has replaced cannot answer, and used to keep the old relay
         // fed for the whole window; so did a phone that answered and then ran any other command.
         val devices = SyncEngine.currentDevices(state.children, state.lastSeen)
-        val allMoved = devices.isNotEmpty() && devices.all { it.deviceId in state.relayMoved }
+        val moved = movedDevices(state, id.ntfyServer)
+        val allMoved = devices.isNotEmpty() && devices.all { it.deviceId in moved }
         val expired = System.currentTimeMillis() - id.relayMigratedAtMs >= RemoteAction.RELAY_MIGRATION_WINDOW_MS
         // Not while a phone has said it cannot reach the new relay: the old one is the only
         // address it can hear the family on, and closing it — on the window's own clock — is
@@ -947,16 +948,17 @@ class SyncManager(
         if (id.role != Role.PARENT) return RelayChangeResult.HAS_CHILDREN
         val normalized = RelayServer.normalize(server, cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
             ?: return RelayChangeResult.INVALID
-        val spec = RelaySpec(normalized, token.trim(), id.relayPlan.specFor(normalized)?.largeMessages ?: RelayServer.keepsLargeMessages(normalized))
-            .sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG) ?: return RelayChangeResult.INVALID
+        val spec = targetSpec(id, normalized, token) ?: return RelayChangeResult.INVALID
         // The same relay with new credentials is not a move: the plan carries the token to every
-        // phone, and this one reconnects with it.
+        // phone, and this one reconnects with it — once every phone reads the plan.
         if (normalized == id.ntfyServer) {
             if (spec.token == id.relayPlan.tokenFor(normalized)) return RelayChangeResult.OK
+            if (relayMoveBlockers(spec).isNotEmpty()) return RelayChangeResult.TOO_OLD
             return saveRelayPlan(id.relayPlan.with(spec, System.currentTimeMillis()))
         }
-        // A phone too old to understand the instruction would be left on the old relay for good.
-        if (relayMoveBlockers().isNotEmpty()) return RelayChangeResult.TOO_OLD
+        // A phone too old to understand the instruction — or to reach a relay that needs a token —
+        // would be left on the old relay for good.
+        if (relayMoveBlockers(spec).isNotEmpty()) return RelayChangeResult.TOO_OLD
         // A move while another is still open is allowed, and keeps listening to the OLDEST
         // relay rather than the one just left: it is the way back from a migration to a relay
         // that turned out not to work, and the phones that never moved are still on the old
@@ -1169,15 +1171,47 @@ class SyncManager(
     }
 
     /**
-     * Parent: the phones that would be left behind by a relay move — on a build older than
-     * [RemoteAction.RELAY_MIN_CHILD_VERSION], which cannot understand the instruction — by name.
+     * The relay a move or a token change is aimed at: [token] when one was typed, else the one the
+     * plan already holds for it — a blank field must not wipe a backup's token on the way to
+     * making it the primary.
      */
-    suspend fun relayMoveBlockers(): List<String> {
+    private fun targetSpec(id: FamilyIdentity, normalized: String, token: String): RelaySpec? =
+        RelaySpec(
+            normalized,
+            token.trim().ifEmpty { id.relayPlan.tokenFor(normalized) },
+            id.relayPlan.specFor(normalized)?.largeMessages ?: RelayServer.keepsLargeMessages(normalized),
+        ).sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+
+    /**
+     * Parent: the phones that would be left behind by moving to [target], or by giving the current
+     * relay its token — too old to understand the instruction, or to read the plan that carries a
+     * token (see [RemoteAction.canFollowRelay]) — by name.
+     */
+    private suspend fun relayMoveBlockers(target: RelaySpec): List<String> {
         val state = syncStore.current()
         return SyncEngine.currentDevices(state.children, state.lastSeen)
-            .filterNot { RemoteAction.canMigrateRelay(it.appVersionCode) }
+            .filterNot { RemoteAction.canFollowRelay(it.appVersionCode, target) }
             .map { it.displayName.ifBlank { it.deviceId } }
     }
+
+    /** [relayMoveBlockers] for what the relay dialog holds, for its message. */
+    suspend fun relayMoveBlockers(server: String, token: String): List<String> {
+        val id = identityStore.current()
+        val normalized = RelayServer.normalize(server, cleartextAllowed = dev.walcott.BuildConfig.DEBUG) ?: return emptyList()
+        return targetSpec(id, normalized, token)?.let { relayMoveBlockers(it) }.orEmpty()
+    }
+
+    /**
+     * Parent: the phones that have confirmed the move to [server] — written down as they answer
+     * ([SyncState.relayMoved]), and, for a move already under way when this build arrived, read off
+     * a row whose last answer is an accepted SET_RELAY to [server] still in the queue.
+     */
+    private fun movedDevices(state: SyncState, server: String): Set<String> =
+        state.relayMoved + state.children.filter { child ->
+            val ack = child.lastCommand
+            ack != null && ack.ok && ack.action == RemoteAction.SET_RELAY &&
+                state.commands.any { it.id == ack.id && it.action == RemoteAction.SET_RELAY && it.arg == server }
+        }.map { it.deviceId }
 
     /**
      * Child: whether this family's parent can be heard on the relay at [server] — a parent
@@ -1265,7 +1299,9 @@ class SyncManager(
                 RelayMigration(
                     from = id.previousNtfyServer,
                     to = id.ntfyServer,
-                    moved = SyncEngine.currentDevices(sync.children, sync.lastSeen).count { it.deviceId in sync.relayMoved },
+                    moved = movedDevices(sync, id.ntfyServer).let { moved ->
+                        SyncEngine.currentDevices(sync.children, sync.lastSeen).count { it.deviceId in moved }
+                    },
                     total = SyncEngine.currentDevices(sync.children, sync.lastSeen).size,
                     stranded = sync.relayStranded.size,
                 )

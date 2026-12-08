@@ -306,6 +306,16 @@ class RelayPlanTest {
     }
 
     @Test
+    fun `only a child that reads the plan can follow the family to a relay that needs a token`() {
+        val open = RelaySpec("https://relay.example.org")
+        val withToken = RelaySpec("https://relay.example.org", token = "tk_1")
+        assertEquals(true, RemoteAction.canFollowRelay(169, open))
+        assertEquals(false, RemoteAction.canFollowRelay(169, withToken))
+        assertEquals(true, RemoteAction.canFollowRelay(RemoteAction.PLAN_MIN_CHILD_VERSION, withToken))
+        assertEquals(false, RemoteAction.canFollowRelay(RemoteAction.RELAY_MIN_CHILD_VERSION - 1, open))
+    }
+
+    @Test
     fun `a plan rides in the pairing code and the parent snapshot`() {
         val plan = RelayPlan(7, listOf(RelaySpec("https://b.example", "tk_x")))
         val payload = PairingPayload("topic", "key", "pub", relayPlan = plan)

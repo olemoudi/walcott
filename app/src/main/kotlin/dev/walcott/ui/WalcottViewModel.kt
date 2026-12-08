@@ -459,7 +459,7 @@ class WalcottViewModel(
     suspend fun issueRepointCode(): String? = sync.issueRepointCode()
 
     /** The phones a relay move would leave behind, by name (see [dev.walcott.sync.SyncManager.relayMoveBlockers]). */
-    suspend fun relayMoveBlockers(): List<String> = sync.relayMoveBlockers()
+    suspend fun relayMoveBlockers(server: String, token: String): List<String> = sync.relayMoveBlockers(server, token)
 
     /**
      * Whether this family's rules have outgrown one relay message (see [dev.walcott.sync.ParentFit]).

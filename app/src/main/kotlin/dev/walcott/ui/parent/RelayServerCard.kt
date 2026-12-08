@@ -171,7 +171,6 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     if (editing) {
         RelayServerDialog(
             current = server,
-            currentToken = plan.tokenFor(server),
             onDismiss = { editing = false },
             onSave = { typed, token ->
                 // The same server with a token is the family's credentials changing, which every
@@ -188,7 +187,7 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                 }
             },
             onMigrate = { typed, token -> viewModel.migrateRelay(typed, token) },
-            blockers = { viewModel.relayMoveBlockers() },
+            blockers = { typed, token -> viewModel.relayMoveBlockers(typed, token) },
             scopeLaunch = { block -> scope.launch { block() } },
         )
     }
@@ -398,15 +397,16 @@ private fun RepointCodeDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit
 @Composable
 private fun RelayServerDialog(
     current: String,
-    currentToken: String,
     onDismiss: () -> Unit,
     onSave: suspend (String, String) -> SyncManager.RelayChangeResult,
     onMigrate: suspend (String, String) -> SyncManager.RelayChangeResult,
-    blockers: suspend () -> List<String>,
+    blockers: suspend (String, String) -> List<String>,
     scopeLaunch: (suspend () -> Unit) -> Unit,
 ) {
     var typed by remember { mutableStateOf(current) }
-    var token by remember { mutableStateOf(currentToken) }
+    // Empty, not the current relay's token: a token typed for one server must never be sent to
+    // another, and a blank field keeps whatever the plan already holds (see SyncManager.migrateRelay).
+    var token by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
     // The phones that would be left behind, named, when a move is refused for them.
     var tooOld by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -472,7 +472,7 @@ private fun RelayServerDialog(
                             SyncManager.RelayChangeResult.MIGRATION_RUNNING ->
                                 error = R.string.relay_error_migrating
                             SyncManager.RelayChangeResult.TOO_OLD -> {
-                                tooOld = blockers()
+                                tooOld = blockers(typed, token)
                                 error = R.string.relay_error_too_old
                             }
                         }
@@ -508,7 +508,7 @@ private fun RelayServerDialog(
                                 SyncManager.RelayChangeResult.HAS_CHILDREN -> error = R.string.relay_error_locked
                                 // Named, so the parent knows which phones to update first.
                                 SyncManager.RelayChangeResult.TOO_OLD -> {
-                                    tooOld = blockers()
+                                    tooOld = blockers(typed, token)
                                     error = R.string.relay_error_too_old
                                 }
                             }
