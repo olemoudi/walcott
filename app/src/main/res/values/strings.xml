@@ -1360,7 +1360,7 @@
     <string name="skew_ahead">%1$s ahead</string>
     <!-- Channel health (child home) -->
     <string name="channel_offline_title">No connection with your family</string>
-    <string name="channel_offline_desc">Nothing has arrived since %1$s. Rules and requests will catch up when the connection comes back.</string>
+    <string name="channel_offline_desc">Nothing has arrived since %1$s. This phone keeps the last rules it received.</string>
     <!-- Remote diagnostics (health report) -->
     <string name="diag_section">Health reports</string>
     <string name="diag_hint">Each report is a snapshot of one moment, kept so you can compare — the live state is on the child\'s screen.</string>
@@ -2330,4 +2330,54 @@
     <string name="ask_app_guide_open_play">Open Google Play</string>
     <string name="ask_app_guide_play_closed">Google Play can\'t be opened on this phone right now.</string>
     <string name="play_store_name">Google Play</string>
+
+    <!-- Backup relays, relay outages and re-connection codes (0.121) -->
+    <string name="relay_outage_title">Your family\'s relay isn\'t working</string>
+    <string name="relay_outage_title_family">%1$s: the relay isn\'t working</string>
+    <string name="relay_outage_refused">The relay is refusing your family — it may now need an account. The phones keep the last rules they received, and a child who needs something can be given a rescue code. Add a backup server or show the re-connection code in settings.</string>
+    <string name="relay_outage_unreachable">The relay can\'t be reached. The phones keep the last rules they received, and a child who needs something can be given a rescue code. Add a backup server in settings.</string>
+    <string name="channel_offline_title_no_network">This phone is offline</string>
+    <string name="channel_offline_desc_no_network">Nothing has arrived since %1$s. Rules and requests will catch up when the connection comes back.</string>
+    <string name="channel_offline_title_refused">Your family\'s server is refusing this phone</string>
+    <string name="channel_offline_title_unreachable">Your family\'s server can\'t be reached</string>
+    <string name="channel_offline_desc_relay">Nothing has arrived since %1$s. This phone keeps the last rules it received until your family sorts it out.</string>
+    <string name="channel_offline_rescue_hint">Need something now? Ask your parents for a rescue code, or to show you their re-connection code.</string>
+    <string name="repoint_scan_entry">Scan a re-connection code</string>
+    <string name="repoint_scan_short">Scan their code</string>
+    <string name="repoint_accepted">Done. This phone now also listens where your family is.</string>
+    <string name="repoint_current">This phone already knows those servers.</string>
+    <string name="repoint_wrong">That code isn\'t from this family\'s parents.</string>
+    <string name="clock_pin_entry">A parent can unlock with the PIN</string>
+    <string name="clock_pin_title">Is the clock right now?</string>
+    <string name="clock_pin_body">If the date and time on this phone are correct, a parent\'s PIN unlocks the apps. Walcott keeps watching the clock from here.</string>
+    <string name="clock_pin_confirm">Unlock</string>
+    <string name="pin_gate_no_pin">No PIN has reached this phone yet, so this can only be done from the parent\'s phone.</string>
+    <string name="lost_mode_card_title">This phone is in lost mode</string>
+    <string name="lost_mode_card_desc">Your family is looking for it. If it is back with them, a parent can turn lost mode off here with the PIN.</string>
+    <string name="lost_mode_pin_title">Turn off lost mode?</string>
+    <string name="lost_mode_pin_body">The message comes off the lock screen and the phone stops sending where it is every minute.</string>
+    <string name="lost_mode_pin_confirm">Turn off</string>
+    <string name="relay_backups_title">Backup servers</string>
+    <string name="relay_backups_desc">If this server stops working, your phones meet on a backup instead. They switch over by themselves after a few hours without it.</string>
+    <string name="relay_backup_add">Add a backup server</string>
+    <string name="relay_backup_remove">Remove %1$s</string>
+    <string name="relay_backup_add_title">Add a backup server</string>
+    <string name="relay_backup_add_help">Any ntfy server works, including one you run yourself. Add its access token if it needs an account.</string>
+    <string name="relay_token_label">Access token (optional)</string>
+    <string name="relay_large_messages">Keeps large messages (attachments turned on)</string>
+    <string name="relay_backup_check_add">Check and add</string>
+    <string name="relay_backup_add_anyway">Add anyway</string>
+    <string name="relay_probe_refused">That server refused this family. Check the access token.</string>
+    <string name="relay_probe_unreachable">Couldn\'t reach that server.</string>
+    <string name="relay_probe_offline">This phone is offline. Try again with a connection.</string>
+    <string name="relay_status_ok">Answering</string>
+    <string name="relay_status_refused">Refusing your family</string>
+    <string name="relay_status_unreachable">Can\'t be reached</string>
+    <string name="relay_status_unknown">Not checked yet</string>
+    <string name="relay_with_token">With access token</string>
+    <string name="relay_refused_auth">This server is refusing your family. It may now need an account: add its access token here, or move the family to another server.</string>
+    <string name="relay_repoint_show">Show re-connection code</string>
+    <string name="relay_repoint_title">Re-connection code</string>
+    <string name="relay_repoint_body">For a phone that can no longer reach the family: on it, open Walcott and tap “Scan a re-connection code”. It tells the phone which servers your family uses now. It can\'t change any rule or free the phone.</string>
+    <string name="relay_error_too_old">These phones need to update Walcott before the family can move: %1$s</string>
 </resources>

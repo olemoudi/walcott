@@ -437,8 +437,29 @@ class WalcottViewModel(
     /** Whether messages are currently being rejected by the relay (see [dev.walcott.sync.PublishHealth]). */
     val publishHealth: StateFlow<dev.walcott.sync.PublishHealth.Status> = dev.walcott.sync.PublishHealth.status
 
-    /** What this phone has published on the relay's day (see PublishLedger). */
-    val publishedToday: StateFlow<dev.walcott.sync.LedgerDay> = dev.walcott.sync.PublishLedger.today
+    /** What this phone has published on the primary relay's day (see PublishLedger). */
+    val publishedToday: StateFlow<dev.walcott.sync.LedgerDay> =
+        combine(dev.walcott.sync.PublishLedger.days, relayServer) { days, server -> days[server] ?: dev.walcott.sync.LedgerDay.NONE }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), dev.walcott.sync.LedgerDay.NONE)
+
+    /** The family's backup relays and credentials (see [dev.walcott.sync.RelayPlan]). */
+    val relayPlan: StateFlow<dev.walcott.sync.RelayPlan> = sync.relayPlan
+
+    /** What this phone knows of every relay it talks to (see [dev.walcott.sync.RelayHealthBook]). */
+    val relayHealth: StateFlow<dev.walcott.sync.RelayHealthBook.Book> = dev.walcott.sync.RelayHealthBook.book
+
+    suspend fun probeRelay(url: String, token: String): dev.walcott.sync.SyncManager.RelayProbe = sync.probeRelay(url, token)
+
+    suspend fun addBackupRelay(url: String, token: String, largeMessages: Boolean): dev.walcott.sync.SyncManager.RelayChangeResult =
+        sync.addBackupRelay(url, token, largeMessages)
+
+    suspend fun removeBackupRelay(url: String): dev.walcott.sync.SyncManager.RelayChangeResult = sync.removeBackupRelay(url)
+
+    /** A re-connection code for the children (see [dev.walcott.sync.RepointCode]); null off a parent. */
+    suspend fun issueRepointCode(): String? = sync.issueRepointCode()
+
+    /** The phones a relay move would leave behind, by name (see [dev.walcott.sync.SyncManager.relayMoveBlockers]). */
+    suspend fun relayMoveBlockers(): List<String> = sync.relayMoveBlockers()
 
     /**
      * Whether this family's rules have outgrown one relay message (see [dev.walcott.sync.ParentFit]).
@@ -470,8 +491,8 @@ class WalcottViewModel(
      * child is enrolled, done properly: every device is told first, and the old relay stays up
      * until the last one has moved.
      */
-    suspend fun migrateRelay(server: String): dev.walcott.sync.SyncManager.RelayChangeResult =
-        sync.migrateRelay(server)
+    suspend fun migrateRelay(server: String, token: String = ""): dev.walcott.sync.SyncManager.RelayChangeResult =
+        sync.migrateRelay(server, token)
 
     /** The move in flight, and how many phones have followed it (null = none running). */
     val relayMigration: StateFlow<dev.walcott.sync.SyncManager.RelayMigration?> = sync.relayMigration
@@ -1169,6 +1190,24 @@ class WalcottViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
+     * Why the family channel is down, when [channelOfflineSince] says it is: this phone offline,
+     * the relay refusing the family, or the relay out of reach (see [dev.walcott.sync.RelayOutage]).
+     * Null while healthy, and when nothing says.
+     */
+    val channelOfflineReason: StateFlow<dev.walcott.sync.RelayOutage.Reason?> =
+        combine(channelOfflineSince, dev.walcott.sync.RelayHealthBook.book, sync.identity) { since, book, id ->
+            since?.let {
+                dev.walcott.sync.RelayOutage.reason(
+                    book.relays[id.ntfyServer] ?: dev.walcott.sync.RelayHealth(), book.lastOfflineMs,
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Child: whether this phone is in lost mode (see [dev.walcott.sync.SyncManager.enableLostMode]). */
+    val lostMode: StateFlow<Boolean> =
+        sync.state.map { it.lostMode }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
      * True on a child whose clock is provably wrong (see [dev.walcott.sync.ClockGuard]). The
      * rules fail closed then, so the child home has to say why everything went quiet.
      */
@@ -1647,6 +1686,17 @@ class WalcottViewModel(
 
     /** The child types a rescue code (see [dev.walcott.sync.RescueCode]); no PIN, by design. */
     suspend fun redeemRescueCode(code: String): dev.walcott.data.PinResult = sync.redeemRescueCode(code)
+
+    /** Child: a re-connection code scanned from the parent's screen (see [dev.walcott.sync.SyncManager.acceptRepointCode]). */
+    suspend fun acceptRepointCode(text: String): dev.walcott.sync.SyncManager.RepointResult = sync.acceptRepointCode(text)
+
+    /** Child: clears a clock-tamper verdict once the parent's PIN checks out here. */
+    suspend fun clearClockWithPin(pin: String): dev.walcott.data.PinResult =
+        sync.verifyPinGuarded(pin).also { if (it is dev.walcott.data.PinResult.Ok) sync.clearClockVerdict() }
+
+    /** Child: ends lost mode once the parent's PIN checks out here — the phone is in its family's hands. */
+    suspend fun endLostModeWithPin(pin: String): dev.walcott.data.PinResult =
+        sync.verifyPinGuarded(pin).also { if (it is dev.walcott.data.PinResult.Ok) sync.disableLostMode() }
 
     /** The two deadlines of a rescue holding this phone open; both 0 when none is. */
     val rescueDeadlines: StateFlow<Pair<Long, Long>> get() = sync.rescueDeadlines

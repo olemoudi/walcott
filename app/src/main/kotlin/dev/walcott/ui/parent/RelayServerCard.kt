@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,8 +42,9 @@ import kotlinx.coroutines.launch
  * The relay this family's phones talk through, and — when it is refusing them — the reason to
  * care about it at all.
  *
- * Editable only before the first child is enrolled, which is what makes it safe: a child learns
- * the relay from its pairing QR and nowhere else (see [SyncManager.setRelayServer]).
+ * Changed freely before the first child is enrolled; after that, by moving the whole family (see
+ * [SyncManager.migrateRelay]). Below it, the backups the phones fall back on when it stops
+ * answering, and the re-connection code for a phone that can reach none of them.
  */
 @Composable
 fun RelayServerCard(viewModel: WalcottViewModel) {
@@ -52,7 +56,14 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     val migration by viewModel.relayMigration.collectAsStateWithLifecycle()
     val ledger by viewModel.publishedToday.collectAsStateWithLifecycle()
     val children by viewModel.children.collectAsStateWithLifecycle()
+    val plan by viewModel.relayPlan.collectAsStateWithLifecycle()
+    val relayHealth by viewModel.relayHealth.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
+    var addingBackup by remember { mutableStateOf(false) }
+    var showingCode by remember { mutableStateOf(false) }
+    val primaryRefused = relayHealth.relays[server]?.let {
+        it.failure == dev.walcott.sync.RelayFailure.AUTH && it.lastFailureMs > it.lastProofMs
+    } == true
 
     WalcottCard(onClick = { editing = true }) {
         Column(Modifier.padding(spacing.lg)) {
@@ -63,6 +74,13 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = spacing.xs),
             )
+            if (plan.tokenFor(server).isNotEmpty()) {
+                Text(
+                    stringResource(R.string.relay_with_token),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 stringResource(R.string.relay_desc),
                 style = MaterialTheme.typography.bodySmall,
@@ -108,6 +126,24 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                     )
                 }
             }
+            // Refused, not unreachable: the relay wants credentials — the one cause that a token,
+            // typed into this card, fixes.
+            if (primaryRefused) {
+                Text(
+                    stringResource(R.string.relay_refused_auth),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = spacing.sm),
+                )
+            }
+            BackupRelays(
+                backups = plan.backups(server),
+                health = relayHealth.relays,
+                canAdd = plan.relays.size < dev.walcott.sync.RelayPlan.MAX_RELAYS,
+                onAdd = { addingBackup = true },
+                onRemove = { url -> scope.launch { viewModel.removeBackupRelay(url) } },
+                onShowCode = { showingCode = true },
+            )
             if (tooLarge || health.failing) {
                 val color = MaterialTheme.colorScheme.error
                 Row(
@@ -135,24 +171,245 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     if (editing) {
         RelayServerDialog(
             current = server,
+            currentToken = plan.tokenFor(server),
             onDismiss = { editing = false },
-            onSave = { typed -> viewModel.setRelayServer(typed) },
-            onMigrate = { typed -> viewModel.migrateRelay(typed) },
+            onSave = { typed, token ->
+                // The same server with a token is the family's credentials changing, which every
+                // phone has to be told about: a "move" to where they already are.
+                val normalized = RelayServer.normalize(typed, cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+                if (normalized == server) {
+                    viewModel.migrateRelay(typed, token)
+                } else {
+                    viewModel.setRelayServer(typed).also { result ->
+                        if (result == SyncManager.RelayChangeResult.OK && token.isNotEmpty() && normalized != null) {
+                            viewModel.addBackupRelay(normalized, token, RelayServer.keepsLargeMessages(normalized))
+                        }
+                    }
+                }
+            },
+            onMigrate = { typed, token -> viewModel.migrateRelay(typed, token) },
+            blockers = { viewModel.relayMoveBlockers() },
             scopeLaunch = { block -> scope.launch { block() } },
         )
     }
+    if (addingBackup) {
+        AddBackupRelayDialog(viewModel, onDismiss = { addingBackup = false })
+    }
+    if (showingCode) {
+        RepointCodeDialog(viewModel, onDismiss = { showingCode = false })
+    }
+}
+
+/**
+ * The family's backup relays (see [dev.walcott.sync.RelayPlan]) — where the phones meet when the
+ * primary stops answering — each with what this phone last learned of it, and the re-connection
+ * code for a phone that can reach none of them.
+ */
+@Composable
+private fun BackupRelays(
+    backups: List<dev.walcott.sync.RelaySpec>,
+    health: Map<String, dev.walcott.sync.RelayHealth>,
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    onRemove: (String) -> Unit,
+    onShowCode: () -> Unit,
+) {
+    val spacing = Tokens.spacing
+    Column(Modifier.fillMaxWidth().padding(top = spacing.md)) {
+        Text(stringResource(R.string.relay_backups_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.relay_backups_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = spacing.xs),
+        )
+        backups.forEach { spec ->
+            val known = health[spec.url]
+            val status = when {
+                known == null || (known.lastProofMs == 0L && known.lastFailureMs == 0L) -> R.string.relay_status_unknown
+                known.lastProofMs >= known.lastFailureMs -> R.string.relay_status_ok
+                known.failure == dev.walcott.sync.RelayFailure.AUTH || known.failure == dev.walcott.sync.RelayFailure.QUOTA ->
+                    R.string.relay_status_refused
+                else -> R.string.relay_status_unreachable
+            }
+            Row(Modifier.fillMaxWidth().padding(top = spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(spec.url, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        listOfNotNull(
+                            stringResource(status),
+                            stringResource(R.string.relay_with_token).takeIf { spec.token.isNotEmpty() },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status == R.string.relay_status_ok || status == R.string.relay_status_unknown) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                }
+                IconButton(onClick = { onRemove(spec.url) }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.relay_backup_remove, spec.url))
+                }
+            }
+        }
+        Row(Modifier.padding(top = spacing.xs)) {
+            if (canAdd) TextButton(onClick = onAdd) { Text(stringResource(R.string.relay_backup_add)) }
+            TextButton(onClick = onShowCode) { Text(stringResource(R.string.relay_repoint_show)) }
+        }
+    }
+}
+
+/**
+ * Adds a backup relay after asking it the question the phones will: does it answer this family?
+ * A relay that does not is still addable — it may be one the family is about to set up — but only
+ * once the parent has been told what the probe found.
+ */
+@Composable
+private fun AddBackupRelayDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
+    var large by remember { mutableStateOf(false) }
+    var largeTouched by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    // Set once a probe has failed for these exact inputs: the next tap adds without asking again.
+    var probedFailing by remember { mutableStateOf(false) }
+
+    fun add() {
+        busy = true
+        scope.launch {
+            when (viewModel.addBackupRelay(url, token, large)) {
+                SyncManager.RelayChangeResult.OK -> onDismiss()
+                else -> error = R.string.relay_error_invalid
+            }
+            busy = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.relay_backup_add_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.relay_backup_add_help), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        error = null
+                        probedFailing = false
+                        // Until the parent says otherwise, what is known of the server they typed.
+                        if (!largeTouched) {
+                            large = RelayServer.normalize(it, cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+                                ?.let(RelayServer::keepsLargeMessages) == true
+                        }
+                    },
+                    label = { Text(stringResource(R.string.relay_field_label)) },
+                    singleLine = true,
+                    isError = error != null,
+                    modifier = Modifier.fillMaxWidth().padding(top = Tokens.spacing.md),
+                )
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it.trim(); error = null; probedFailing = false },
+                    label = { Text(stringResource(R.string.relay_token_label)) },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().padding(top = Tokens.spacing.sm),
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = Tokens.spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = large, onCheckedChange = { large = it; largeTouched = true })
+                    Text(stringResource(R.string.relay_large_messages), style = MaterialTheme.typography.bodySmall)
+                }
+                error?.let {
+                    Text(
+                        stringResource(it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = Tokens.spacing.xs),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && url.isNotBlank(),
+                onClick = {
+                    if (probedFailing) {
+                        add()
+                        return@TextButton
+                    }
+                    busy = true
+                    scope.launch {
+                        when (viewModel.probeRelay(url, token)) {
+                            SyncManager.RelayProbe.OK -> add()
+                            SyncManager.RelayProbe.INVALID -> error = R.string.relay_error_invalid
+                            SyncManager.RelayProbe.REFUSED -> { error = R.string.relay_probe_refused; probedFailing = true }
+                            SyncManager.RelayProbe.UNREACHABLE -> { error = R.string.relay_probe_unreachable; probedFailing = true }
+                            SyncManager.RelayProbe.NO_NETWORK -> { error = R.string.relay_probe_offline; probedFailing = true }
+                        }
+                        if (error != null) busy = false
+                    }
+                },
+            ) {
+                Text(stringResource(if (probedFailing) R.string.relay_backup_add_anyway else R.string.relay_backup_check_add))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+/**
+ * The re-connection code (see [dev.walcott.sync.RepointCode]): drawn off the main thread, from a
+ * plan edition minted for it, so it is always newer than what any child holds.
+ */
+@Composable
+private fun RepointCodeDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
+    val code by androidx.compose.runtime.produceState<String?>(initialValue = null) { value = viewModel.issueRepointCode() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.relay_repoint_title)) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.relay_repoint_body), style = MaterialTheme.typography.bodySmall)
+                val bitmap = code?.let { dev.walcott.ui.qr.rememberQrBitmap(it, size = 240.dp) }
+                if (bitmap != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        modifier = Modifier.padding(top = Tokens.spacing.md).size(240.dp),
+                    )
+                } else {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.padding(Tokens.spacing.xl))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+    )
 }
 
 @Composable
 private fun RelayServerDialog(
     current: String,
+    currentToken: String,
     onDismiss: () -> Unit,
-    onSave: suspend (String) -> SyncManager.RelayChangeResult,
-    onMigrate: suspend (String) -> SyncManager.RelayChangeResult,
+    onSave: suspend (String, String) -> SyncManager.RelayChangeResult,
+    onMigrate: suspend (String, String) -> SyncManager.RelayChangeResult,
+    blockers: suspend () -> List<String>,
     scopeLaunch: (suspend () -> Unit) -> Unit,
 ) {
     var typed by remember { mutableStateOf(current) }
+    var token by remember { mutableStateOf(currentToken) }
     var error by remember { mutableStateOf<Int?>(null) }
+    // The phones that would be left behind, named, when a move is refused for them.
+    var tooOld by remember { mutableStateOf<List<String>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     // Set when the plain change is refused because children are enrolled: the move is possible,
     // but it is a migration of the whole family and it is asked for in those words.
@@ -172,9 +429,21 @@ private fun RelayServerDialog(
                     isError = error != null,
                     modifier = Modifier.fillMaxWidth().padding(top = Tokens.spacing.md),
                 )
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it.trim(); error = null },
+                    label = { Text(stringResource(R.string.relay_token_label)) },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().padding(top = Tokens.spacing.sm),
+                )
                 error?.let {
                     Text(
-                        stringResource(it),
+                        if (it == R.string.relay_error_too_old) {
+                            stringResource(it, tooOld.joinToString())
+                        } else {
+                            stringResource(it)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = Tokens.spacing.xs),
@@ -194,7 +463,7 @@ private fun RelayServerDialog(
                 onClick = {
                     busy = true
                     scopeLaunch {
-                        when (onSave(typed)) {
+                        when (onSave(typed, token)) {
                             SyncManager.RelayChangeResult.OK -> onDismiss()
                             SyncManager.RelayChangeResult.INVALID -> error = R.string.relay_error_invalid
                             // Not a dead end any more: the family CAN move, it just has to take
@@ -202,6 +471,10 @@ private fun RelayServerDialog(
                             SyncManager.RelayChangeResult.HAS_CHILDREN -> offerMigration = true
                             SyncManager.RelayChangeResult.MIGRATION_RUNNING ->
                                 error = R.string.relay_error_migrating
+                            SyncManager.RelayChangeResult.TOO_OLD -> {
+                                tooOld = blockers()
+                                error = R.string.relay_error_too_old
+                            }
                         }
                         busy = false
                     }
@@ -224,7 +497,7 @@ private fun RelayServerDialog(
                     onClick = {
                         busy = true
                         scopeLaunch {
-                            when (onMigrate(typed)) {
+                            when (onMigrate(typed, token)) {
                                 SyncManager.RelayChangeResult.OK -> {
                                     offerMigration = false
                                     onDismiss()
@@ -233,6 +506,11 @@ private fun RelayServerDialog(
                                 SyncManager.RelayChangeResult.MIGRATION_RUNNING ->
                                     error = R.string.relay_error_migrating
                                 SyncManager.RelayChangeResult.HAS_CHILDREN -> error = R.string.relay_error_locked
+                                // Named, so the parent knows which phones to update first.
+                                SyncManager.RelayChangeResult.TOO_OLD -> {
+                                    tooOld = blockers()
+                                    error = R.string.relay_error_too_old
+                                }
                             }
                             if (error != null) offerMigration = false
                             busy = false
