@@ -324,9 +324,31 @@ class ParentSim(
         return this
     }
 
+    /**
+     * Which parent phone this sim publishes as ([ParentSnapshot.parentInstanceId]); "" like a
+     * build from before the field. Settable so one sim can play two parent phones of one family.
+     */
+    @Volatile var instanceId: String = ""
+
+    /**
+     * Whether to stamp [ParentSnapshot.policyVersion] the way a parent on 170+ does: the version
+     * at which the rules last changed. Off by default, because a stamped family stops echoing
+     * every snapshot and several scenarios wait on exactly that echo.
+     */
+    @Volatile var stampsPolicy: Boolean = false
+    private var stampedPolicy: String? = null
+    private var policyStamp: Long = 0
+
     private fun publishSnapshot(bumpVersion: Boolean = true): ParentSnapshot {
+        val next = if (bumpVersion) version.incrementAndGet() else version.get()
+        if (stampsPolicy && stampedPolicy != policyJson) {
+            stampedPolicy = policyJson
+            policyStamp = next
+        }
         val snapshot = ParentSnapshot(
-            version = if (bumpVersion) version.incrementAndGet() else version.get(),
+            version = next,
+            policyVersion = if (stampsPolicy) policyStamp else 0,
+            parentInstanceId = instanceId,
             policyJson = policyJson,
             resolutions = resolutions.toList(),
             bonuses = bonuses.toList(),

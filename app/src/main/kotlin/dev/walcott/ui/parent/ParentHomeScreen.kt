@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.InsertChart
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocationOn
@@ -93,6 +94,7 @@ fun ParentHomeScreen(
     var showRenameFamily by remember { mutableStateOf(false) }
     val superseded by viewModel.supersededByAnotherParent.collectAsStateWithLifecycle()
     val supersededByChildren by viewModel.supersededByChildren.collectAsStateWithLifecycle()
+    val handedOver by viewModel.handedOver.collectAsStateWithLifecycle()
     val policyUnreadable by viewModel.policyUnreadable.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         WalcottTopBar(title, onBack) {
@@ -119,6 +121,10 @@ fun ParentHomeScreen(
                     onDismiss = { viewModel.dismissSupersededNotice() },
                 )
             }
+            if (!childDevice && handedOver) HandedOverCard(
+                onTakeBack = { viewModel.takeBackControl() },
+                modifier = Modifier.padding(top = spacing.md),
+            )
             // Device-owner status describes THIS device's enforcement — child devices only.
             if (childDevice) {
                 ProtectionBanner(deviceOwner)
@@ -329,6 +335,39 @@ private fun PolicyUnreadableCard() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+        }
+    }
+}
+
+/**
+ * This phone handed the family over ("Leave it with them") and is no longer the one the children
+ * follow. Not an alarm — it was a choice — but it stays for as long as it is true, above every
+ * rule, because every edit made here from now on stays here.
+ */
+@Composable
+internal fun HandedOverCard(onTakeBack: () -> Unit, modifier: Modifier = Modifier) {
+    val spacing = Tokens.spacing
+    val color = MaterialTheme.colorScheme.tertiary
+    WalcottCard(color = color.copy(alpha = 0.12f), modifier = modifier) {
+        Column(Modifier.padding(spacing.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Info, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(spacing.sm))
+                Text(
+                    stringResource(R.string.handed_over_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = color,
+                )
+            }
+            Spacer(Modifier.height(spacing.xs))
+            Text(
+                stringResource(R.string.handed_over_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(Modifier.fillMaxWidth().padding(top = spacing.xs), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onTakeBack) { Text(stringResource(R.string.superseded_card_take)) }
+            }
         }
     }
 }

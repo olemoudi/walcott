@@ -166,7 +166,9 @@ fun ChildDetailScreen(
     val identity by viewModel.identity.collectAsStateWithLifecycle()
     val pendingOps by viewModel.pendingOps.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
+    val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
     val parentVersion by viewModel.parentVersion.collectAsStateWithLifecycle()
+    val handedOver by viewModel.handedOver.collectAsStateWithLifecycle()
     val policyConfirmedAt by viewModel.policyConfirmedAt.collectAsStateWithLifecycle()
     val diagHistory by viewModel.diagHistory.collectAsStateWithLifecycle()
     val lastSeen by viewModel.lastSeen.collectAsStateWithLifecycle()
@@ -189,7 +191,11 @@ fun ChildDetailScreen(
 
     // Brief nulls are expected: right after "Add child" (store write in flight) or removal.
     val entry = settings.children.firstOrNull { it.childId == childId } ?: return
-    val snapshot = snapshots.firstOrNull { it.childId == childId }
+    // A child with more than one device in use: this page describes one of them at a time, the
+    // one heard from last until the parent picks another (see DevicePicker below).
+    val devices = dev.walcott.sync.SyncEngine.devicesOf(snapshots, childId)
+    var chosenDeviceId by rememberSaveable(childId) { mutableStateOf<String?>(null) }
+    val snapshot = devices.firstOrNull { it.deviceId == chosenDeviceId } ?: devices.firstOrNull()
 
     // The child's day, as the child's own clock has it: its counters are keyed to its calendar
     // day, and the time matters too because a weekend edge flips the day type mid-day and with
@@ -415,6 +421,11 @@ fun ChildDetailScreen(
             // only to be blank would make "the end of the list" mean something else.
             contentPadding = PaddingValues(bottom = spacing.xl),
         ) {
+            // --- This phone handed the family to another: nothing edited here reaches them ---
+            if (handedOver) {
+                item { HandedOverCard(onTakeBack = { viewModel.takeBackControl() }) }
+            }
+
             // --- An earlier phone still on file ---
             // Above enrollment on purpose: while this is here, the phone every card below
             // describes was chosen by which of the two spoke last (see SyncEngine.currentDevices).
@@ -424,8 +435,22 @@ fun ChildDetailScreen(
                     OldPhoneCard(
                         name = entry.name,
                         devices = retired,
+                        lastSeen = lastSeen,
+                        nowMs = nowMs,
                         onRetire = { viewModel.retireDevice(it) },
                         onFree = { viewModel.releaseChildDevice(it) },
+                    )
+                }
+            }
+
+            // --- Which of their devices this page is about ---
+            if (devices.size > 1 && snapshot != null) {
+                item {
+                    DevicePicker(
+                        name = entry.name,
+                        devices = devices,
+                        selectedId = snapshot.deviceId,
+                        onSelect = { chosenDeviceId = it },
                     )
                 }
             }
@@ -466,7 +491,11 @@ fun ChildDetailScreen(
                     ChildDashboardCard(
                         childName = entry.name,
                         snapshot = snapshot,
-                        rulesSyncing = snapshot.appliedPolicyVersion in 1 until parentVersion,
+                        rulesSyncing = snapshot.appliedPolicyVersion in 1 until rulesVersion,
+                        // Running another phone's rules is not confirming this one's (see
+                        // SyncEngine.rulesConfirmed): no "up to date" for a phone that ignores us.
+                        rulesElsewhere = handedOver ||
+                            dev.walcott.sync.SyncEngine.childAhead(parentVersion, snapshot.appliedPolicyVersion),
                         rulesConfirmedAtMs = policyConfirmedAt[snapshot.deviceId] ?: 0L,
                         usedToday = Duration.ofSeconds(usageToday.values.sumOf { it.seconds }),
                         avg7 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),
@@ -1069,7 +1098,8 @@ fun ChildDetailScreen(
         RemoveChildDialog(
             name = entry.name,
             hasDevice = snapshot != null,
-            canRelease = snapshot != null && RemoteAction.canRelease(snapshot.appVersionCode),
+            // Every device of theirs is freed with them, so every one has to be able to be.
+            canRelease = devices.isNotEmpty() && devices.all { RemoteAction.canRelease(it.appVersionCode) },
             onDismiss = { showRemove = false },
             onRemove = { release ->
                 showRemove = false
@@ -1526,6 +1556,8 @@ private fun ChildDashboardCard(
     /** The device's own last report, for the status strip along the bottom. */
     snapshot: ChildSnapshot,
     rulesSyncing: Boolean,
+    /** The phone runs another parent phone's rules: nothing here is confirmed (see SyncEngine.rulesConfirmed). */
+    rulesElsewhere: Boolean,
     rulesConfirmedAtMs: Long,
     usedToday: Duration,
     avg7: dev.walcott.sync.UsageLedger.Average?,
@@ -1561,7 +1593,7 @@ private fun ChildDashboardCard(
                 events.forEach { (event, times) -> EventLine(event, childName, nowMs, repeat = times) }
             }
             HorizontalDivider(Modifier.padding(vertical = spacing.md))
-            DeviceStatusStrip(snapshot, rulesSyncing, rulesConfirmedAtMs)
+            DeviceStatusStrip(snapshot, rulesSyncing, rulesElsewhere, rulesConfirmedAtMs)
         }
     }
 }
@@ -1574,7 +1606,12 @@ private fun ChildDashboardCard(
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceStatusStrip(snapshot: ChildSnapshot, rulesSyncing: Boolean, rulesConfirmedAtMs: Long) {
+private fun DeviceStatusStrip(
+    snapshot: ChildSnapshot,
+    rulesSyncing: Boolean,
+    rulesElsewhere: Boolean,
+    rulesConfirmedAtMs: Long,
+) {
     val spacing = Tokens.spacing
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
@@ -1584,7 +1621,13 @@ private fun DeviceStatusStrip(snapshot: ChildSnapshot, rulesSyncing: Boolean, ru
         // matters as much as the warning: a healthy child would otherwise be shown by the
         // ABSENCE of a line, which is also exactly what a child that has never reported
         // anything looks like.
-        if (rulesSyncing) {
+        if (rulesElsewhere) {
+            StatusItem(
+                icon = Icons.Outlined.Sync,
+                text = stringResource(R.string.detail_rules_elsewhere),
+                color = MaterialTheme.colorScheme.error,
+            )
+        } else if (rulesSyncing) {
             StatusItem(
                 icon = Icons.Outlined.Sync,
                 text = stringResource(R.string.detail_rules_syncing),
@@ -3027,22 +3070,62 @@ private fun QrCard(bitmap: androidx.compose.ui.graphics.ImageBitmap?) {
 }
 
 /**
+ * The devices a child is using, one chip each, choosing which one the page below describes and
+ * acts on. Said in words too, because the decision ole took for two devices is "per device, but
+ * said clearly": each device keeps its own limits, and nothing here adds the two together.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DevicePicker(
+    name: String,
+    devices: List<dev.walcott.sync.ChildSnapshot>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+) {
+    val spacing = Tokens.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            for (device in devices) {
+                dev.walcott.ui.components.ChoiceChip(
+                    selected = device.deviceId == selectedId,
+                    onClick = { onSelect(device.deviceId) },
+                    label = deviceLabel(device),
+                )
+            }
+        }
+        Text(
+            pluralStringResource(R.plurals.detail_devices_per_device, devices.size, name, devices.size),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
  * A child's earlier phone, still on file beside the one they carry now.
  *
  * A factory reset — the supported way to enrol — cannot keep the old device id, so a replaced
  * phone arrives as a second row rather than an update of the first. Both answers are offered
  * because both are real: the phone is gone (retire the row) or it still exists and is still
  * enforcing this family's rules on somebody (free it first).
+ *
+ * Only a device silent for two days lands here (see SyncEngine.SECOND_DEVICE_LIVE_MS); each row
+ * says what it is and when it was last heard, because "Ana" twice is no way to choose which
+ * device to free. Freeing asks first, in the same words as every other release: it cannot be
+ * undone without a factory reset.
  */
 @Composable
 private fun OldPhoneCard(
     name: String,
     devices: List<dev.walcott.sync.ChildSnapshot>,
+    lastSeen: Map<String, Long>,
+    nowMs: Long,
     onRetire: (String) -> Unit,
     onFree: (String) -> Unit,
 ) {
     val spacing = Tokens.spacing
     val color = MaterialTheme.colorScheme.tertiary
+    var freeing by remember { mutableStateOf<dev.walcott.sync.ChildSnapshot?>(null) }
     WalcottCard(color = color.copy(alpha = 0.12f)) {
         Column(Modifier.padding(spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3068,12 +3151,18 @@ private fun OldPhoneCard(
             for (device in devices) {
                 Spacer(Modifier.height(spacing.sm))
                 Text(
-                    device.displayName.ifBlank { device.deviceId.take(8) },
+                    deviceLabel(device),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                Text(
+                    lastSeen[device.deviceId]?.let { stringResource(R.string.device_last_heard, relativeAge(it, nowMs)) }
+                        ?: stringResource(R.string.device_never_heard),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onFree(device.deviceId) }) {
+                    TextButton(onClick = { freeing = device }) {
                         Text(stringResource(R.string.old_phone_free))
                     }
                     TextButton(onClick = { onRetire(device.deviceId) }) {
@@ -3082,5 +3171,21 @@ private fun OldPhoneCard(
                 }
             }
         }
+    }
+    freeing?.let { device ->
+        AlertDialog(
+            onDismissRequest = { freeing = null },
+            title = { Text(stringResource(R.string.orphan_release)) },
+            text = { Text(stringResource(R.string.orphan_release_confirm, deviceLabel(device))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    freeing = null
+                    onFree(device.deviceId)
+                }) { Text(stringResource(R.string.orphan_release_confirm_button)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { freeing = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }

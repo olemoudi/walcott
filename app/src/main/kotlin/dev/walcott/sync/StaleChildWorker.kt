@@ -72,12 +72,13 @@ class StaleChildWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 ?: snapshot?.displayName
                 ?: deviceId
             val silence = Duration.ofMillis(now - seenMs)
+            val owner = SyncNotifications.deviceOwner(context, name, snapshot, state.children)
             SyncNotifications.notifyStaleChild(
-                context, SyncNotifications.who(name, label), silence.humanize(), deviceId,
+                context, SyncNotifications.who(owner, label), silence.humanize(), deviceId,
                 snapshot?.childId.orEmpty(),
                 lastWord = snapshot?.lastGasp?.let { LastGaspText.describe(context, it) },
             )
-            feedEvent(ParentEvent.TYPE_STALE, snapshot?.childId.orEmpty(), name, detail = silence.toMillis().toString())
+            feedEvent(ParentEvent.TYPE_STALE, snapshot?.childId.orEmpty(), owner, detail = silence.toMillis().toString())
         }
 
         // A registered child that never checked in at all (botched enrollment) used to be invisible.

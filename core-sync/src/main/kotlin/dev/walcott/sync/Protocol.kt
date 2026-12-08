@@ -735,8 +735,49 @@ object RemoteAction {
     fun parentSeals(childAppVersionCodes: List<Int>): Boolean =
         childAppVersionCodes.isNotEmpty() && childAppVersionCodes.all { it >= SEALED_MIN_VERSION }
 
-    /** Child: whether the parent's app reads the sealed envelope (0 = never heard, so no). */
-    fun childSeals(parentAppVersionCode: Int): Boolean = parentAppVersionCode >= SEALED_MIN_VERSION
+    /**
+     * Child: whether EVERY parent phone of the family reads the sealed envelope.
+     *
+     * Not the newest parent build: a family with two parent phones, one updated and one not, has a
+     * phone that cannot open a sealed message, and a child that sealed because the other one could
+     * would go silent on it — no check-ins, no requests, no call for help. So each parent phone is
+     * judged on its own build, and only the ones heard within [PARENT_PHONE_LIVE_MS] count: a phone
+     * that was replaced or wiped must not hold the family on the old envelope for ever. With none
+     * heard that recently, every phone on file counts. Nothing on file at all means no.
+     */
+    fun childSeals(parentPhones: Map<String, ParentPhone>, nowMs: Long): Boolean {
+        val recent = parentPhones.values.filter { nowMs - it.heardAtMs <= PARENT_PHONE_LIVE_MS }
+        val counted = recent.ifEmpty { parentPhones.values.toList() }
+        return counted.isNotEmpty() && counted.all { it.versionCode >= SEALED_MIN_VERSION }
+    }
+
+    /** How long a parent phone that has gone quiet still counts in [childSeals]: a week. */
+    const val PARENT_PHONE_LIVE_MS = 7 * 24 * 60 * 60 * 1000L
+
+    /**
+     * [parentPhones] after hearing [instanceId] publish from build [versionCode] at [nowMs].
+     *
+     * The build only rises (a replayed older snapshot cannot take it back down), and the map is
+     * bounded at [SyncEngine.MAX_SEEN_PARENTS] by forgetting the phone heard from longest ago —
+     * never the one just heard. A blank [instanceId] is a parent build older than that field, and
+     * is kept under "" like any other phone.
+     */
+    fun heardParentPhone(
+        parentPhones: Map<String, ParentPhone>,
+        instanceId: String,
+        versionCode: Int,
+        nowMs: Long,
+    ): Map<String, ParentPhone> {
+        val before = parentPhones[instanceId]
+        val phone = ParentPhone(
+            versionCode = maxOf(before?.versionCode ?: 0, versionCode),
+            heardAtMs = maxOf(before?.heardAtMs ?: 0L, nowMs),
+        )
+        val updated = parentPhones + (instanceId to phone)
+        if (updated.size <= SyncEngine.MAX_SEEN_PARENTS) return updated
+        val dropped = updated.filterKeys { it != instanceId }.minByOrNull { it.value.heardAtMs }?.key
+        return updated - setOfNotNull(dropped)
+    }
 
     /** How long a [RELEASE_DEVICE] stays valid after the parent issued it. */
     const val RELEASE_TTL_MS = 7 * 24 * 60 * 60 * 1000L
@@ -1022,6 +1063,10 @@ data class UnauthorizedApp(
     val systemComponent: Boolean = false,
 )
 
+/** A parent phone as a child last heard it: its app build, and when (see [RemoteAction.childSeals]). */
+@Serializable
+data class ParentPhone(val versionCode: Int, val heardAtMs: Long)
+
 /** How a child device says a [RemoteCommand] went, echoed back in its snapshot. */
 @Serializable
 data class CommandAck(
@@ -1100,6 +1145,12 @@ data class ChildSnapshot(
     /** The child app's build (BuildConfig versionCode/Name); 0/"" = unknown/legacy. */
     val appVersionCode: Int = 0,
     val appVersionName: String = "",
+    /**
+     * What the device is, in the maker's words ("Google Pixel 7", "samsung SM-X200"), so a parent
+     * whose child has a phone AND a tablet can tell which row is which — [displayName] is the
+     * child's name on both. "" on a legacy child.
+     */
+    val deviceModel: String = "",
     /**
      * The phone's Android: its API level and its release name ("16"). 0/"" from a child before
      * 170 — unknown, never "old". What the parent says a switch cannot do on this phone, and the
@@ -1441,6 +1492,20 @@ data class ParentSnapshot(
      * that has never had a plan, and from builds older than this field.
      */
     val relayPlan: RelayPlan? = null,
+    /**
+     * The [version] at which the rules in [policyJson] were first sent: it moves only when the
+     * rules do, while [version] moves with every action. A child echoes an adoption only when this
+     * changes (see [SyncEngine.echoesAdoption]), and the parent counts a child as up to date once
+     * it has adopted at least this ([SyncEngine.rulesVersion]). 0 from a parent build older than
+     * the field, whose children echo every adoption as they always did.
+     */
+    val policyVersion: Long = 0,
+    /**
+     * How many phones the family has (see [FamilyQuota.familyDevices]), so each child can slow its
+     * routine check-ins in step ([FamilyQuota.routineFloorMs]): on the hosted relay they all share
+     * one daily allowance. 0 from a parent build older than the field.
+     */
+    val familyDevices: Int = 0,
 )
 
 /** One app icon, compressed small (WebP) and base64'd, sent child→parent on request. */

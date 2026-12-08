@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -233,6 +234,15 @@ class WalcottViewModel(
     /** The parent's current rules version, to tell which children have caught up. */
     val parentVersion: StateFlow<Long> =
         sync.state.map { it.parentVersion }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    /**
+     * The version a child must have adopted to run this phone's current rules (see
+     * [SyncEngine.rulesVersion]): what "still syncing" is measured against. [parentVersion] moves
+     * with every ring and answer too.
+     */
+    val rulesVersion: StateFlow<Long> =
+        sync.state.map { SyncEngine.rulesVersion(it.parentVersion, it.policyVersion) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val pendingRequests: StateFlow<List<SyncManager.PendingRequest>> = sync.pendingRequests
     val pendingAsks: StateFlow<List<SyncManager.PendingAsk>> = sync.pendingAsks
     /**
@@ -474,7 +484,16 @@ class WalcottViewModel(
      * nothing edited here reaches them (see [dev.walcott.sync.SyncManager.takeBackControl]).
      */
     val supersededByAnotherParent: StateFlow<Boolean> =
-        sync.state.map { it.supersededAtMs > 0 }
+        sync.state.map { it.supersededAtMs > 0 && it.handedOverAtMs == 0L }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
+     * Whether this phone's parent left the family with the phone that took it over ("Leave it with
+     * them"): nothing edited here reaches the children, and nothing is shown as confirmed, until
+     * they take it back (see [dev.walcott.sync.SyncManager.dismissSupersededNotice]).
+     */
+    val handedOver: StateFlow<Boolean> =
+        sync.state.map { it.supersededAtMs > 0 && it.handedOverAtMs > 0 }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Whether that was learned from a child running newer rules, rather than from another phone. */
@@ -1247,12 +1266,17 @@ class WalcottViewModel(
      * place a month of app-by-app history exists, since a child's snapshot carries seven days.
      */
     val usageByApp: StateFlow<Map<String, Map<Long, Map<String, Long>>>> =
-        sync.state.map { it.usageByApp }
+        // Per member, a child's devices added up (see UsageLedger.combined).
+        sync.state.map { it.usageByApp }.distinctUntilChanged()
+            .map { dev.walcott.sync.UsageLedger.combinedByApp(it) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Per-child daily usage ledger (see [dev.walcott.sync.UsageLedger]), for the dashboard average. */
     val usageLedgers: StateFlow<Map<String, Map<Long, Long>>> =
-        sync.state.map { it.usageHistory }
+        sync.state.map { it.usageHistory }.distinctUntilChanged()
+            .map { dev.walcott.sync.UsageLedger.combined(it) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Per-child ledger of what the filter and the rules blocked (see [dev.walcott.sync.BlockLedger]). */

@@ -402,6 +402,13 @@ data class SyncState(
     /** Version of the newest parent snapshot whose rules this child has adopted. */
     val appliedParentVersion: Long = 0,
     /**
+     * The [ParentSnapshot.policyVersion] of the rules this child runs: an adoption that does not
+     * change it is not echoed (see [SyncEngine.echoesAdoption]). 0 = none yet, or a legacy parent.
+     */
+    val appliedPolicyStamp: Long = 0,
+    /** How many phones the parent says share the relay (see [ParentSnapshot.familyDevices]); 0 = not told. */
+    val familyDevices: Int = 0,
+    /**
      * The family [appliedParentVersion] belongs to, by topic. Pairing writes the identity and
      * this baseline to two separate stores, and a process death between the two left a phone in
      * a NEW family holding the OLD family's version — refusing every rule its new parent sent,
@@ -486,6 +493,12 @@ data class SyncState(
     val ruleEvents: List<ChildEvent> = emptyList(),
     /** The parent app's build, from its snapshots; the child only self-updates up to it (canary). */
     val parentAppVersionCode: Int = 0,
+    /**
+     * Each parent phone's build and when this child last heard it, by `parentInstanceId`: what
+     * decides whether this phone may seal its messages (see [RemoteAction.childSeals]). The max in
+     * [parentAppVersionCode] stays for the update canary, which wants exactly that.
+     */
+    val parentPhones: Map<String, ParentPhone> = emptyMap(),
     /** Wall-clock ms of the last message received over the channel (proof it works end to end). */
     val lastChannelOkMs: Long = 0,
     /** This device's pending emergency-release request (see [PanicProtocol]); null = none. */
@@ -555,6 +568,14 @@ data class SyncState(
      * only this one's history lost.
      */
     val supersededByChildren: Boolean = false,
+    /** Which phone took over ([ParentSnapshot.parentInstanceId]); "" when unknown (see [SyncEngine.newTakeover]). */
+    val supersededByInstanceId: String = "",
+    /**
+     * When this phone's parent chose "Leave it with them": the family is managed from the other
+     * phone on purpose. [supersededAtMs] stays set, so "Take it back" stays possible; the screens
+     * read this as "this phone no longer manages the family". 0 = not handed over.
+     */
+    val handedOverAtMs: Long = 0,
     val resolutions: List<Resolution> = emptyList(),
     val bonuses: List<Bonus> = emptyList(),
     /** Pending "locate now" asks, at most one per target device. */
@@ -633,6 +654,19 @@ data class SyncState(
     val policyHoldStartedAtMs: Long = 0,
     /** The policy as last put on the wire, so the screens can say which settings are still local. */
     val deployedPolicyJson: String = "",
+    /**
+     * The [parentVersion] at which [deployedPolicyJson] first went out (see
+     * [ParentSnapshot.policyVersion]): a child that has adopted at least this runs this phone's
+     * current rules. 0 = not stamped yet, and a takeover resets it so it is stamped afresh.
+     */
+    val policyVersion: Long = 0,
+    /**
+     * Parent: the end of the latest relay refusal a child reported and this phone said out loud,
+     * and the relay day it last warned of the family's allowance running low (see
+     * `SyncManager.noteFamilyRelayQuota`).
+     */
+    val relayQuotaNotifiedUntilMs: Long = 0,
+    val relayNearLimitWarnedDay: Long = 0,
     /**
      * True when this family's rules no longer fit in one relay message even stripped of
      * everything else (see [ParentFit]). Every publish is then refused, so no child hears any

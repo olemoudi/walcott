@@ -90,12 +90,74 @@ object SyncEngine {
     }
 
     /**
+     * Parent, already knowing it has been superseded ([supersededAtMs] > 0): is [incoming] a NEW
+     * takeover, worth the urgent alert again, or the same phone carrying on?
+     *
+     * Every edit on the phone that took over moves its counter, so "a higher version than the one
+     * we were told about" is that phone being used, and re-alerting on it put "another phone took
+     * over" back in the shade with each of its edits. A different [ParentSnapshot.parentInstanceId]
+     * is a different phone. Without ids on both sides (a build older than the field, or a takeover
+     * first learned from a child running newer rules) only another restore's leap says so.
+     */
+    fun newTakeover(
+        supersededAtMs: Long,
+        supersededBy: String,
+        supersededVersion: Long,
+        incoming: ParentSnapshot,
+    ): Boolean = when {
+        supersededAtMs == 0L -> true
+        supersededBy.isNotBlank() && incoming.parentInstanceId.isNotBlank() -> incoming.parentInstanceId != supersededBy
+        else -> incoming.version >= supersededVersion + RESTORE_VERSION_LEAP
+    }
+
+    /**
      * The version this phone must publish at to take a family back from the phone in
      * [seenVersion]: above it by another leap, so the children — which gate on version
      * monotonicity — adopt this phone's rules again and keep doing so.
      */
     fun takeoverVersion(ownVersion: Long, seenVersion: Long): Long =
         maxOf(ownVersion, seenVersion) + RESTORE_VERSION_LEAP
+
+    /**
+     * The version a child must have adopted to be running this phone's CURRENT rules: the
+     * [ParentSnapshot.policyVersion] stamp, when this phone has one that makes sense.
+     *
+     * Every action a parent takes — a ring, a locate, an answer, a bonus — is published at a new
+     * version, and the rules ride along unchanged. Comparing a child against [parentVersion] made
+     * every one of those look like rules "still syncing" until the child echoed, so every child
+     * echoed every action: one ring cost a message from every phone in the family.
+     */
+    fun rulesVersion(parentVersion: Long, policyVersion: Long): Long =
+        if (policyVersion in 1..parentVersion) policyVersion else parentVersion
+
+    /**
+     * Parent, at publish: the [ParentSnapshot.policyVersion] to stamp. It moves to [parentVersion]
+     * when the rules going out differ from the ones last sent ([contentChanged]), and when the
+     * stamp on file means nothing — never set, or above a counter that has since been reset or
+     * leapt past by a takeover (which is reset to 0 for exactly this).
+     */
+    fun policyVersionAt(stamp: Long, parentVersion: Long, contentChanged: Boolean): Long =
+        if (contentChanged || stamp !in 1..parentVersion) parentVersion else stamp
+
+    /**
+     * Child: whether adopting a parent snapshot stamped [incomingStamp] is worth publishing an
+     * echo for, given the stamp of the rules it ran until now ([appliedStamp]).
+     *
+     * Only when the rules themselves changed — that echo is what turns the parent's "sending the
+     * latest rule changes" into "up to date", and nothing else waits on it: a command has its own
+     * acknowledgement, an answer its own publish. A parent too old to stamp (0) gets the echo every
+     * time, as it always did, because it compares against its counter.
+     */
+    fun echoesAdoption(incomingStamp: Long, appliedStamp: Long): Boolean =
+        incomingStamp <= 0L || incomingStamp != appliedStamp
+
+    /**
+     * Whether a child that has adopted [appliedVersion] runs this phone's current rules: at or past
+     * [rulesVersion], and not AHEAD of this phone's own counter — a child ahead is running another
+     * phone's rules (see [childAhead]), which is the opposite of confirming ours.
+     */
+    fun rulesConfirmed(appliedVersion: Long, rulesVersion: Long, parentVersion: Long): Boolean =
+        appliedVersion >= rulesVersion && !childAhead(parentVersion, appliedVersion)
 
     /**
      * How far ahead of this phone a child may claim to be and still be believed. Child messages
@@ -119,7 +181,8 @@ object SyncEngine {
         appliedVersion > parentVersion && appliedVersion - parentVersion <= MAX_CHILD_AHEAD
 
     /**
-     * One device per child: the phone that spoke most recently.
+     * The devices each child is using: the phone that spoke most recently, and any other of theirs
+     * heard within [SECOND_DEVICE_LIVE_MS].
      *
      * A child's phone that is factory-reset and enrolled again comes back with a NEW deviceId —
      * `pairAsChild` keeps the old one only when the app's data survived, and the supported way to
@@ -128,6 +191,15 @@ object SyncEngine {
      * the first match by childId, so a parent would read the stolen phone's battery and send
      * "locate now", a pause, a ring and "free this phone" to it, with nothing on any screen
      * suggesting there was a second one.
+     *
+     * But a child with a phone AND a tablet is not a child with a dead phone: both speak every
+     * day. Calling the one that spoke a minute less recently "earlier" offered the parent to free a
+     * device in use with one tap. So a device is only set aside once it has been silent for two
+     * days while a sibling has not.
+     *
+     * Within a child the most recently heard device comes first — in the slots that child's rows
+     * already had, so the list does not reshuffle — which keeps "the first match by childId" the
+     * phone that spoke last.
      *
      * Devices with no childId are registered to nobody — orphans and pre-childId builds — and are
      * all kept: there is no child to be the current phone OF.
@@ -138,32 +210,93 @@ object SyncEngine {
     fun currentDevices(
         children: List<ChildSnapshot>,
         lastSeen: Map<String, Long>,
+        nowMs: Long = System.currentTimeMillis(),
     ): List<ChildSnapshot> {
-        val superseded = supersededDevices(children, lastSeen).map { it.deviceId }.toSet()
-        return children.filterNot { it.deviceId in superseded }
+        val superseded = supersededDevices(children, lastSeen, nowMs).map { it.deviceId }.toSet()
+        val kept = children.filterNot { it.deviceId in superseded }
+        val ranked = kept.filter { it.childId.isNotBlank() }
+            .groupBy { it.childId }
+            .mapValues { (_, devices) -> devices.sortedWith(recency(lastSeen)) }
+        val next = HashMap<String, Int>()
+        return kept.map { device ->
+            val group = ranked[device.childId] ?: return@map device
+            val index = next.merge(device.childId, 1, Int::plus)!! - 1
+            group[index]
+        }
     }
 
     /**
+     * How long a second device of a child may go unheard and still be one they use. Two days: a
+     * tablet left in a drawer over a weekend night is still theirs, and a phone gone for good is
+     * silent for far longer than that by the time anybody thinks of tidying it away.
+     */
+    const val SECOND_DEVICE_LIVE_MS = 48 * 60 * 60 * 1000L
+
+    /**
      * The devices [currentDevices] drops: a child's older phones, newest-first, so the parent can
-     * be shown what to retire. Empty for every family that has never replaced a phone.
+     * be shown what to retire. Empty for every family that has never replaced a phone, and for a
+     * child whose other devices have all been heard within [SECOND_DEVICE_LIVE_MS].
      */
     fun supersededDevices(
         children: List<ChildSnapshot>,
         lastSeen: Map<String, Long>,
+        nowMs: Long = System.currentTimeMillis(),
     ): List<ChildSnapshot> =
         children.filter { it.childId.isNotBlank() }
             .groupBy { it.childId }
             .filterValues { it.size > 1 }
             .flatMap { (_, devices) ->
-                // Heard from most recently wins. A phone that has never been heard from at all
-                // sorts to the bottom, and the version breaks a tie between two that arrived in
-                // the same millisecond.
-                val ranked = devices.sortedWith(
-                    compareByDescending<ChildSnapshot> { lastSeen[it.deviceId] ?: 0L }
-                        .thenByDescending { it.version },
-                )
-                ranked.drop(1)
+                devices.sortedWith(recency(lastSeen)).drop(1).filter {
+                    val heard = lastSeen[it.deviceId] ?: return@filter true
+                    nowMs - heard > SECOND_DEVICE_LIVE_MS
+                }
             }
+
+    /**
+     * Heard from most recently first. A phone that has never been heard from at all sorts to the
+     * bottom, and the version breaks a tie between two that arrived in the same millisecond.
+     */
+    private fun recency(lastSeen: Map<String, Long>): Comparator<ChildSnapshot> =
+        compareByDescending<ChildSnapshot> { lastSeen[it.deviceId] ?: 0L }.thenByDescending { it.version }
+
+    /** The devices of [childId] among [current] (see [currentDevices]), the one heard last first. */
+    fun devicesOf(current: List<ChildSnapshot>, childId: String): List<ChildSnapshot> =
+        if (childId.isBlank()) emptyList() else current.filter { it.childId == childId }
+
+    /**
+     * Parent: what it knows about one child that reported being behind on the rules, for
+     * [republishFor]: where it was stuck, against which rules, and how often this phone has
+     * published again for it.
+     */
+    data class Behind(val applied: Long, val rules: Long, val republishes: Int, val lastAtMs: Long)
+
+    /** How many times the parent publishes again for a child stuck at the same version. */
+    const val MAX_BEHIND_REPUBLISHES = 3
+
+    /**
+     * Whether a child reporting [applied] against this phone's [rules] is worth publishing again
+     * for, and the bookkeeping to keep.
+     *
+     * Behind once is a snapshot lost on the way, and publishing again is the cure. Behind through
+     * [MAX_BEHIND_REPUBLISHES] of them is a phone that cannot take these rules — too old to read
+     * them, too full to save them — and publishing again at every check-in of it was two dozen
+     * messages a day of the family's relay allowance for nothing. It starts over when the child
+     * moves or the rules do.
+     */
+    fun republishFor(
+        previous: Behind?,
+        applied: Long,
+        rules: Long,
+        nowMs: Long,
+        minIntervalMs: Long,
+    ): Pair<Boolean, Behind?> {
+        if (applied !in 1 until rules) return false to null
+        val tracked = previous?.takeIf { it.applied == applied && it.rules == rules }
+            ?: Behind(applied, rules, republishes = 0, lastAtMs = 0L)
+        if (tracked.republishes >= MAX_BEHIND_REPUBLISHES) return false to tracked
+        if (tracked.lastAtMs > 0 && nowMs - tracked.lastAtMs in 0 until minIntervalMs) return false to tracked
+        return true to tracked.copy(republishes = tracked.republishes + 1, lastAtMs = nowMs)
+    }
 
     /** Child side: keep the newest parent snapshot. */
     fun mergeParent(current: ParentSnapshot?, incoming: ParentSnapshot): ParentSnapshot =
@@ -254,11 +387,15 @@ object SyncEngine {
      * Remote commands addressed to this device that it hasn't run yet, oldest first so a
      * queued pair applies in the order the parent issued them.
      *
-     * [marks] is the newest `issuedAtMs` already applied per action (see [markApplied]): a
-     * command older than the newest one of its kind this device has run is a replay, whatever
-     * its id — the applied ledger is bounded, and a captured envelope can be published long
-     * after the ids in it have fallen off the end. Same-instant commands of one action (a
-     * catch-up queues two at once) still pass on their ids.
+     * [marks] is the newest `issuedAtMs` already applied per action AND per parent phone (see
+     * [markApplied]): a command older than the newest one of its kind this device has run from
+     * the same phone is a replay, whatever its id — the applied ledger is bounded, and a captured
+     * envelope can be published long after the ids in it have fallen off the end. Same-instant
+     * commands of one action (a catch-up queues two at once) still pass on their ids.
+     *
+     * Per phone because the stamps are that phone's clock: one mark shared by two parent phones
+     * compared one phone's clock with the other's, and a phone a few minutes behind had every
+     * ring and locate it sent dropped in silence.
      */
     fun newCommands(
         parent: ParentSnapshot,
@@ -269,13 +406,39 @@ object SyncEngine {
         parent.commands
             .filter {
                 it.deviceId == deviceId && it.id !in alreadyApplied &&
-                    it.issuedAtMs >= (marks[it.action] ?: Long.MIN_VALUE)
+                    it.issuedAtMs >= (marks[markKey(parent.parentInstanceId, it.action)] ?: Long.MIN_VALUE)
             }
             .sortedBy { it.issuedAtMs }
 
-    /** [marks] with [command] recorded as the newest of its action this device has applied. */
-    fun markApplied(marks: Map<String, Long>, command: RemoteCommand): Map<String, Long> =
-        marks + (command.action to maxOf(marks[command.action] ?: Long.MIN_VALUE, command.issuedAtMs))
+    /**
+     * The commands for this device that [newCommands] leaves out for being older than one of
+     * their kind it already ran from the same phone: a "ring" from before the last ring.
+     *
+     * Not to be run — but answered, as expired: left unanswered, such a command sat in the
+     * parent's queue as "pending" for its whole week, re-sent in every snapshot.
+     */
+    fun supersededCommands(
+        parent: ParentSnapshot,
+        deviceId: String,
+        alreadyApplied: Set<String>,
+        marks: Map<String, Long>,
+    ): List<RemoteCommand> {
+        val live = newCommands(parent, deviceId, alreadyApplied, marks).map { it.id }.toSet()
+        return parent.commands.filter { it.deviceId == deviceId && it.id !in alreadyApplied && it.id !in live }
+    }
+
+    /** [marks] with [command], from the phone [instanceId], recorded as the newest of its action. */
+    fun markApplied(marks: Map<String, Long>, command: RemoteCommand, instanceId: String = ""): Map<String, Long> {
+        val key = markKey(instanceId, command.action)
+        return marks + (key to maxOf(marks[key] ?: Long.MIN_VALUE, command.issuedAtMs))
+    }
+
+    /**
+     * The key of a replay mark: the action, per parent phone. A parent build too old to name
+     * its phone keeps the bare action, which is also what every mark written before was.
+     */
+    private fun markKey(instanceId: String, action: String): String =
+        if (instanceId.isBlank()) action else "$instanceId|$action"
 
     /**
      * How many parent phones' histories a child keeps for [commandsLive]. A family has one parent

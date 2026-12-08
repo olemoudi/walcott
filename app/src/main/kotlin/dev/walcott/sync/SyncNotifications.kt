@@ -53,6 +53,9 @@ object SyncNotifications {
     /** Fixed too: one outage, one line in the shade. */
     private const val RELAY_REFUSING_NOTIF_ID = 8802
 
+    /** Fixed: the family's relay allowance, warned of or spent, is one line in the shade. */
+    private const val RELAY_QUOTA_NOTIF_ID = 8805
+
     /** Fixed: one outage of the relay, one notice while it lasts. */
     private const val RELAY_OUTAGE_NOTIF_ID = 8804
 
@@ -101,6 +104,16 @@ object SyncNotifications {
      */
     fun who(childName: String, family: String?): String =
         if (family.isNullOrBlank()) childName else "$childName · $family"
+
+    /**
+     * [childName], or "Ana's Pixel 7" when [device]'s member has more than one device among
+     * [devices]: an alert that "Ana" has gone quiet is no use when Ana has a phone and a tablet.
+     */
+    fun deviceOwner(context: Context, childName: String, device: ChildSnapshot?, devices: List<ChildSnapshot>): String {
+        if (device == null || device.childId.isBlank()) return childName
+        if (devices.count { it.childId == device.childId } < 2) return childName
+        return context.getString(R.string.device_of, childName, dev.walcott.ui.parent.deviceLabel(context, device))
+    }
 
     /**
      * Alert when a child device has been silent for a long time (see [Staleness]).
@@ -282,15 +295,48 @@ object SyncNotifications {
     )
 
     /**
+     * A phone of the family reported that the hosted relay is refusing it until [untilMs] — its
+     * daily allowance, which every phone behind the home connection shares, is spent. Urgent,
+     * like this phone's own refusal: until then that phone neither hears rules nor sends requests.
+     */
+    fun notifyFamilyRelayRefused(context: Context, family: String?, untilMs: Long) = post(
+        context, URGENT_CHANNEL, R.string.urgent_channel_name,
+        title = family?.let { context.getString(R.string.relay_family_refused_title_family, it) }
+            ?: context.getString(R.string.relay_family_refused_title),
+        text = context.getString(
+            R.string.relay_family_refused_text,
+            android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(untilMs)),
+        ),
+        notifId = RELAY_QUOTA_NOTIF_ID,
+        dest = DEST_APP_SETTINGS,
+    )
+
+    /** The family has spent most of the hosted relay's daily allowance ([sent] messages so far). */
+    fun notifyRelayNearLimit(context: Context, family: String?, sent: Int) = post(
+        context, STATUS_CHANNEL, R.string.status_channel_name,
+        title = family?.let { context.getString(R.string.relay_near_limit_title_family, it) }
+            ?: context.getString(R.string.relay_near_limit_title),
+        text = context.getString(R.string.relay_near_limit_text, sent, FamilyQuota.HOSTED_DAILY_LIMIT),
+        notifId = RELAY_QUOTA_NOTIF_ID,
+        dest = DEST_APP_SETTINGS,
+    )
+
+    /**
      * This family's rules have grown past what one relay message carries for the phones it has:
      * rule changes stop reaching them until the rules shrink — or, on the hosted relay, until
      * every phone runs a build that reads larger messages (see ParentFit.messageCeiling).
      */
-    fun notifyPolicyTooLarge(context: Context, family: String?) = post(
+    fun notifyPolicyTooLarge(context: Context, family: String?, holdouts: List<String> = emptyList()) = post(
         context, URGENT_CHANNEL, R.string.urgent_channel_name,
         title = family?.let { context.getString(R.string.policy_too_large_title_family, it) }
             ?: context.getString(R.string.policy_too_large_title),
-        text = context.getString(R.string.policy_too_large_text),
+        // [holdouts]: the phones too old to take larger rules, by name, when updating them is what
+        // would let these through.
+        text = if (holdouts.isEmpty()) {
+            context.getString(R.string.policy_too_large_text)
+        } else {
+            context.getString(R.string.policy_too_large_holdouts, holdouts.joinToString(", "))
+        },
         notifId = POLICY_TOO_LARGE_NOTIF_ID,
     )
 
