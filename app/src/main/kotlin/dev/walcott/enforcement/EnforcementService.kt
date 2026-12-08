@@ -878,7 +878,10 @@ class EnforcementService : LifecycleService() {
                 // Read before anything is decided, so a poke that lands while the alarm is being
                 // armed still ends the park (see EnforcementWakeAlarm.pokeCount).
                 val pokedBefore = EnforcementWakeAlarm.pokeCount.value
-                armWakeForAppsDueBack(config, lastAppliedBlocked.orEmpty(), managed, lastFailingClosed)
+                armWakeForAppsDueBack(
+                    config, lastAppliedBlocked.orEmpty(), managed, lastFailingClosed,
+                    rescueEndsAtMs = app.syncManager.rescueDeadlines.value.first.takeIf { app.syncManager.rescueOpenNow() },
+                )
                 val parkStart = SystemClock.elapsedRealtime()
                 // Parked until the screen comes on, or until something is due back: the alarm at
                 // the minute the rules open an app, or a rule, a pause or a grant changing.
@@ -1399,7 +1402,17 @@ class EnforcementService : LifecycleService() {
         blocked: Set<String>,
         managed: Set<String>,
         failingClosed: Boolean,
+        /**
+         * When a rescue code running now runs out (wall clock), or null. While it runs nothing
+         * closes, whatever the rules would say — walking them would find "the next minute" for
+         * the whole hour — so the one moment worth waking for is its end.
+         */
+        rescueEndsAtMs: Long? = null,
     ) {
+        if (rescueEndsAtMs != null) {
+            EnforcementWakeAlarm.arm(this, rescueEndsAtMs)
+            return
+        }
         val due = if (failingClosed) {
             null
         } else {
