@@ -1328,6 +1328,7 @@
     <string name="restriction_gap_child">Algunas protecciones están encendidas pero no en vigor en este móvil: %1$s</string>
     <string name="restriction_gap_mobile_data">Ese móvil tiene los datos móviles apagados, y bloquear los ajustes de red le quitaría la pantalla donde se vuelven a encender, así que se ha dejado sin bloquear. Enciende ahí los datos móviles y esto se aplica solo.</string>
     <string name="restriction_gap_location">Si la ubicación está desactivada en ese móvil, actívala allí: en Android 10 Walcott no puede hacerlo por sí mismo, así que deja el ajuste sin bloquear antes que bloquearlo apagado.</string>
+    <string name="restriction_unavailable">No disponible en Android %1$s</string>
     <plurals name="enforcement_gap_child">
         <item quantity="one">Auto-test fallido: %d app que debería estar bloqueada no lo estaba realmente en el dispositivo. Walcott reaplica el bloqueo en cada check-in.</item>
         <item quantity="other">Auto-test fallido: %d apps que deberían estar bloqueadas no lo estaban realmente en el dispositivo. Walcott reaplica el bloqueo en cada check-in.</item>
@@ -1400,6 +1401,8 @@
     <string name="diag_database_rebuilt">Empezados de cero: se perdieron los contadores de hoy</string>
     <string name="diag_battery_charging">%1$d%% (cargando)</string>
     <string name="diag_version">Versión de la app</string>
+    <string name="diag_android">Android</string>
+    <string name="diag_android_value">%1$s (API %2$d) · parche de seguridad %3$s</string>
     <string name="diag_version_value">%1$s (%2$d)</string>
     <string name="diag_update_error">Última actualización</string>
     <string name="diag_suspend_failures">Rechazó bloquear</string>
@@ -1783,6 +1786,7 @@
     <string name="ringer_state_silent">Ahora mismo este móvil está en silencio.</string>
     <string name="ringer_dnd_blocked">Tiene el modo No molestar y ese móvil no ha dado permiso a Walcott para quitarlo. Walcott lo pide en el propio móvil; cuando lo tenga, esto se arregla solo.</string>
     <string name="ringer_dnd_stuck">Ahora mismo el modo No molestar está filtrando las llamadas en ese móvil y Walcott no ha conseguido quitarlo. Tiene el permiso, así que hay algo en el propio móvil que lo mantiene: mira No molestar en sus ajustes.</string>
+    <string name="ringer_dnd_mode">Ese móvil tiene activado un modo No molestar, y Android ya no deja que las apps lo quiten. En el móvil, abre ese modo en Ajustes › Modos y permite las llamadas de contactos destacados y las llamadas repetidas, para que la familia pueda seguir llamando.</string>
     <plurals name="ringer_restores">
         <item quantity="one">Restablecido una vez desde que se configuró.</item>
         <item quantity="other">Restablecido %1$d veces desde que se configuró.</item>

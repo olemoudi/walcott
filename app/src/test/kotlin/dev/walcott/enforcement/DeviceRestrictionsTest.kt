@@ -133,4 +133,15 @@ class DeviceRestrictionsTest {
         assertFalse(DeviceRestrictions.locksLocationOff(sdkInt = 30, locationOn = false))
         assertFalse(DeviceRestrictions.locksLocationOff(sdkInt = 36, locationOn = false))
     }
+
+    @Test
+    fun `the locks an older Android cannot honour are named, and nothing else`() {
+        assertEquals(
+            setOf(DeviceRestrictions.KEY_DEFAULT_APPS, DeviceRestrictions.KEY_WIFI),
+            DeviceRestrictions.unavailableKeys(29),
+        )
+        assertEquals(setOf(DeviceRestrictions.KEY_DEFAULT_APPS), DeviceRestrictions.unavailableKeys(33))
+        assertEquals(emptySet<String>(), DeviceRestrictions.unavailableKeys(34))
+        assertEquals(emptySet<String>(), DeviceRestrictions.unavailableKeys(36))
+    }
 }

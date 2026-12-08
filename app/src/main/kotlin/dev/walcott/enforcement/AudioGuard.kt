@@ -136,10 +136,23 @@ object AudioGuard {
     }.getOrDefault(false)
 
     /**
+     * Whether an app can switch off a Do Not Disturb the person turned on, on Android [sdkInt].
+     *
+     * Not from Android 15 (API 35, which this app targets): there `setInterruptionFilter` from an
+     * app only switches the app's own implicit mode on or off — it never touches a mode the person
+     * or another app started. Calling it anyway would add a "Walcott" mode to the phone's
+     * settings and lift nothing.
+     */
+    fun canLiftDoNotDisturb(sdkInt: Int): Boolean = sdkInt < ANDROID_15
+
+    private const val ANDROID_15 = 35
+
+    /**
      * Lifts Do Not Disturb when the phone's owner has granted notification-policy access. Silent
      * no-op otherwise, which is what [dndSilencing] then reports.
      */
     fun liftDoNotDisturb(context: Context) {
+        if (!canLiftDoNotDisturb(android.os.Build.VERSION.SDK_INT)) return
         runCatching {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             if (!nm.isNotificationPolicyAccessGranted) return

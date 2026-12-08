@@ -1093,6 +1093,19 @@ data class ChildSnapshot(
     /** The child app's build (BuildConfig versionCode/Name); 0/"" = unknown/legacy. */
     val appVersionCode: Int = 0,
     val appVersionName: String = "",
+    /**
+     * The phone's Android: its API level and its release name ("16"). 0/"" from a child before
+     * 170 — unknown, never "old". What the parent says a switch cannot do on this phone, and the
+     * ringer card's account of Do Not Disturb, depend on it.
+     */
+    val sdkInt: Int = 0,
+    val androidRelease: String = "",
+    /**
+     * Device-protection keys (from `DeviceRestrictions`) this phone's Android cannot honour in
+     * full — the default-apps lock before Android 14, the Wi-Fi on/off half before 13 — so the
+     * parent's switch can say so instead of looking like it works. Empty from a child before 170.
+     */
+    val unavailableKeys: List<String> = emptyList(),
     /** Active enforcement backend on this device: "device_owner" | "accessibility" | "none". */
     val enforcement: String = EnforcementStatus.UNKNOWN,
     /** Cumulative wrong parent-PIN attempts on this device, and the last one's wall-clock time. */
@@ -1565,6 +1578,10 @@ data class DiagPayload(
     val storageFreeBytes: Long = -1,
     val appVersionCode: Int = 0,
     val appVersionName: String = "",
+    /** The phone's Android: API level, release ("16") and security patch date; 0/"" before 170. */
+    val sdkInt: Int = 0,
+    val androidRelease: String = "",
+    val securityPatch: String = "",
     /** Tail of the child's debug log, oldest first, trimmed to fit the message cap. */
     val logLines: List<String> = emptyList(),
 )

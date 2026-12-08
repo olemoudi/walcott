@@ -4976,6 +4976,9 @@ class SyncManager(
                     usageAccessOn = UsageAccess.granted(context),
                     appVersionCode = BuildConfig.VERSION_CODE,
                     appVersionName = BuildConfig.VERSION_NAME,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    androidRelease = Build.VERSION.RELEASE.orEmpty(),
+                    unavailableKeys = dev.walcott.enforcement.DeviceRestrictions.unavailableKeys(Build.VERSION.SDK_INT).toList(),
                     enforcement = EnforcementBackends.status(context),
                     pinWrongTotal = s.pinWrongTotal,
                     lastWrongPinMs = s.lastWrongPinMs,
@@ -5224,6 +5227,9 @@ class SyncManager(
             storageFreeBytes = storageFreeBytes(),
             appVersionCode = BuildConfig.VERSION_CODE,
             appVersionName = BuildConfig.VERSION_NAME,
+            sdkInt = Build.VERSION.SDK_INT,
+            androidRelease = Build.VERSION.RELEASE.orEmpty(),
+            securityPatch = Build.VERSION.SECURITY_PATCH.orEmpty(),
             logLines = dev.walcott.debug.DebugLog.tail(DIAG_LOG_LINES),
         )
         val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(id.familyKeyB64))

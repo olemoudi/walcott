@@ -261,6 +261,18 @@ private fun ReportRows(stored: StoredDiag, appLabels: Map<String, String>) {
             ok = !stored.versionWasBehind(),
         )
     }
+    if (report.sdkInt > 0) {
+        DiagRow(
+            label = stringResource(R.string.diag_android),
+            value = stringResource(
+                R.string.diag_android_value,
+                report.androidRelease.ifBlank { "?" },
+                report.sdkInt,
+                report.securityPatch.ifBlank { "?" },
+            ),
+            ok = true,
+        )
+    }
     if (report.updateError.isNotBlank()) {
         DiagRow(
             label = stringResource(R.string.diag_update_error),

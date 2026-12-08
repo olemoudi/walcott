@@ -194,6 +194,17 @@ object DeviceRestrictions {
         Feature(KEY_DEFAULT_APPS, defaultAppsRestrictions(), Group.APPS),
     )
 
+    /**
+     * The features this Android cannot honour in full, which the parent's switches say so about
+     * (see ChildSnapshot.unavailableKeys): the default-apps lock does not exist before Android 14,
+     * and before 13 the Wi-Fi lock covers the networks but not the on/off switch. Mirrors the
+     * version gates in [wifiRestrictions] and [defaultAppsRestrictions].
+     */
+    fun unavailableKeys(sdkInt: Int): Set<String> = buildSet {
+        if (sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(KEY_DEFAULT_APPS)
+        if (sdkInt < Build.VERSION_CODES.TIRAMISU) add(KEY_WIFI)
+    }
+
     private fun wifiRestrictions(): List<String> = buildList {
         add(UserManager.DISALLOW_CONFIG_WIFI)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(UserManager.DISALLOW_CHANGE_WIFI_STATE)

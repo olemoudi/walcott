@@ -3,6 +3,7 @@ package dev.walcott.setup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -50,6 +51,7 @@ object DeviceSetupProbe {
             backgroundRestricted = backgroundRestricted(context),
             ringerGuardWanted = settings?.keepRingerAudible == true,
             dndAccessGranted = dndAccessGranted(context),
+            dndLiftable = dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(Build.VERSION.SDK_INT),
             // The policy stored here is already this member's (see SyncManager: a child saves
             // resolveForChild of what the parent sent), so the rules asked about are theirs.
             assistedWithoutRules = settings != null &&

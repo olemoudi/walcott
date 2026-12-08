@@ -83,6 +83,9 @@ enum class DeviceRequirement(
      * the phone's owner has let in and a Device Owner cannot let itself in. Until it was asked for
      * here, the guard's "lift DND" step could never run on any phone. Not critical: the guard works
      * without it until the day somebody turns DND on.
+     *
+     * Not asked from Android 15 (see [DeviceFacts.dndLiftable]): there the access no longer lets an
+     * app switch off a mode the person turned on, and a card promising that would be untrue.
      */
     DND_ACCESS(
         critical = false,
@@ -174,6 +177,12 @@ data class DeviceFacts(
     /** The phone's owner has let Walcott change Do Not Disturb. */
     val dndAccessGranted: Boolean = true,
     /**
+     * An app with Do Not Disturb access can switch off what the person turned on: below Android
+     * 15. From Android 15 an app targeting it that sets the filter only changes its own implicit
+     * mode, never the user's, so the access buys the ringer guard nothing (see AudioGuard).
+     */
+    val dndLiftable: Boolean = true,
+    /**
      * This phone belongs to an adult being helped ([dev.walcott.data.MemberKind.ADULT]) and no
      * rule on it can block an app (see [dev.walcott.rules.FamilyConfig.hasAnyRule]).
      *
@@ -235,7 +244,7 @@ object DeviceSetup {
             // never be shown a card offering to let this app read their messages.
             if (facts.notificationLogWanted) applicable += DeviceRequirement.NOTIFICATION_ACCESS
             // Likewise only where the ringer guard is on: it is the guard's permission, not the phone's.
-            if (facts.ringerGuardWanted) applicable += DeviceRequirement.DND_ACCESS
+            if (facts.ringerGuardWanted && facts.dndLiftable) applicable += DeviceRequirement.DND_ACCESS
             if (facts.locationWanted) {
                 // A Device Owner force-grants the permission (see LocationPolicy), so asking the
                 // child for it there would be a card nobody can act on and nobody needs to.

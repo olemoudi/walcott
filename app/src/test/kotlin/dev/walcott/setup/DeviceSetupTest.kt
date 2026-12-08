@@ -62,6 +62,15 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun `do not disturb access is not asked where Android no longer lets it lift anything`() {
+        // Android 15+: an app's filter only switches its own mode, never the person's.
+        val modes = healthy().copy(ringerGuardWanted = true, dndAccessGranted = false, dndLiftable = false)
+        assertFalse(DeviceRequirement.DND_ACCESS in DeviceSetup.unmet(modes))
+        assertTrue(dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(34))
+        assertFalse(dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(35))
+    }
+
+    @Test
     fun `do not disturb access is never asked of a parent phone`() {
         val parent = healthy(enforcingChild = false, deviceOwner = false)
             .copy(ringerGuardWanted = true, dndAccessGranted = false)

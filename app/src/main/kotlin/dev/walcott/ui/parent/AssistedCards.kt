@@ -321,10 +321,17 @@ fun RingerCard(
                     // reports the FACT (it is filtering calls right now); which of the two it is
                     // comes from what else it says it is missing — with the guard on and the
                     // permission not granted, the phone already lists DND_ACCESS as unmet.
+                    // And from Android 15 neither applies: no app may switch off a mode the person
+                    // turned on, so the useful sentence is how to let the family through it.
                     val noAccess = dev.walcott.setup.DeviceRequirement.DND_ACCESS.key in snapshot.setupUnmet
+                    val modes = snapshot.sdkInt > 0 && !dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(snapshot.sdkInt)
                     Text(
                         stringResource(
-                            if (noAccess) R.string.ringer_dnd_blocked else R.string.ringer_dnd_stuck,
+                            when {
+                                modes -> R.string.ringer_dnd_mode
+                                noAccess -> R.string.ringer_dnd_blocked
+                                else -> R.string.ringer_dnd_stuck
+                            },
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
