@@ -89,6 +89,8 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
         super.onCreate()
         DebugLog.init(this)
         dev.walcott.debug.CrashCounter.init(this)
+        // Before the enforcement loop can write it again (see AliveMark).
+        dev.walcott.setup.AliveMark.init(this)
         dev.walcott.sync.PublishLedger.init(this)
         dev.walcott.sync.RelayHealthBook.init(this)
         installCrashLogger()

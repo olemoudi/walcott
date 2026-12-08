@@ -1317,6 +1317,8 @@ class EnforcementService : LifecycleService() {
             }
             // The decision for this moment is on the phone: whoever woke it for this can let it sleep.
             EnforcementWakeAlarm.passDone()
+            // Seen running (see AliveMark): what the downtime check measures from.
+            dev.walcott.setup.AliveMark.touch()
 
             // Flush accrued idle into earned time about once a minute (batched to spare DataStore).
             if (idleCfg != null && idleAccumSeconds > 0 &&

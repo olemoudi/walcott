@@ -22,11 +22,14 @@ object DowntimeCheck {
         val now = System.currentTimeMillis()
         val installedAt = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime }
             .getOrDefault(now)
+        // Safe mode stops enforcement on purpose, and the parent already hears about it.
+        if (dev.walcott.debug.CrashBreaker.active) return
         val from = Downtime.windowStart(
             bootWallMs = now - SystemClock.elapsedRealtime(),
+            lastAliveMs = AliveMark.atStartMs,
             lastExitMs = lastExitMs(app),
             installedAtMs = installedAt,
-        )
+        ) ?: return
         if (from >= now) return
         val minutes = Downtime.reportableMinutes(Downtime.interactiveMs(screenEvents(app, from, now), from, now)) ?: return
         DebugLog.w(TAG, "the phone was in use for $minutes min while Walcott was not running")
@@ -36,7 +39,7 @@ object DowntimeCheck {
         if (OemPowerSettings.thisPhone() != null) DeviceSetupStore(app).markOemBackgroundVisited(0)
     }
 
-    /** When this app's main process last ended, or 0 when the platform keeps no record (Android 10). */
+    /** When this app's main process last ended, or 0 when the platform keeps no record (Android 10). Used only when newer than the alive mark. */
     private fun lastExitMs(context: Context): Long {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
         return runCatching {
