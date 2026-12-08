@@ -94,9 +94,16 @@ class CrashBreakerTest {
     @Test
     fun `the start before the phone is opened already tries to update`() {
         // A build that dies in Application.onCreate is otherwise a build nothing can replace.
-        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState(1, 170, 0)))
-        assertTrue(CrashBreakerRules.startsUnsafely(BreakerState(2, 170, 0)))
-        assertTrue(CrashBreakerRules.startsUnsafely(BreakerState(0, 170, 1_000)))
-        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState.CLEAN))
+        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState(1, 170, 0), deviceOwner = true))
+        assertTrue(CrashBreakerRules.startsUnsafely(BreakerState(2, 170, 0), deviceOwner = true))
+        assertTrue(CrashBreakerRules.startsUnsafely(BreakerState(0, 170, 1_000), deviceOwner = true))
+        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState.CLEAN, deviceOwner = true))
+    }
+
+    @Test
+    fun `a phone that is not a Device Owner never starts unsafely, and a survivor wipes the count`() {
+        // Nothing resets the count on a parent (no enforcement), so it used to stick for a build.
+        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState(4, 170, 0), deviceOwner = false))
+        assertEquals(0, CrashBreakerRules.afterSurvived(BreakerState(2, 170, 0)).earlyCrashes)
     }
 }

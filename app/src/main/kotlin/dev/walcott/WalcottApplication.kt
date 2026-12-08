@@ -99,6 +99,12 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
         dev.walcott.debug.CrashBreaker.onProcessStart(this)
         // Debug builds only: the harness's crash-loop drill (see CrashBreaker.crashDrill).
         if (BuildConfig.DEBUG) dev.walcott.debug.CrashBreaker.crashDrill(this)
+        // A process that lives this long proves the starts before it were not a loop. delay()
+        // stops in deep sleep, which only makes it later — never wrong.
+        appScope.launch {
+            kotlinx.coroutines.delay(dev.walcott.debug.CrashBreakerRules.SURVIVED_MS)
+            dev.walcott.debug.CrashBreaker.markSurvived()
+        }
         if (!dev.walcott.debug.CrashBreaker.startsUnsafely) {
             startUp()
             return
