@@ -62,7 +62,10 @@ class AssistedScenarioTest : DeviceScenario() {
             )
             assertTrue(parent.awaitAck(ack).ok, "the device did not answer a request for its log")
             val page = parent.awaitNotifications(after = seenPages)
-            if (page.entries.isNotEmpty()) return page
+            // The page that carries what was posted, not merely the first non-empty one: an AVD
+            // without Play services gets "Enable Google Play services" from Messages over and
+            // over, and a page of only that let the assertion below race the post.
+            if (page.entries.any { it.title == title || it.text.contains(text) }) return page
         }
         throw AssertionError("the device never recorded a notification it received within ${timeoutMs}ms")
     }
