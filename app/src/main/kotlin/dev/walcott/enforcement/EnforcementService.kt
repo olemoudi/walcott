@@ -171,6 +171,16 @@ class EnforcementService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        // A start-up that failed (see WalcottApplication.startedUp) left the family's stores
+        // unbuilt, and everything below reads them. Crashing here took the process down within
+        // milliseconds, before the rescue update it was kept alive for could finish. The
+        // foreground promise startForegroundService made is kept, then the service goes.
+        if (!(application as WalcottApplication).startedUp) {
+            DebugLog.w(TAG, "start-up did not complete: not starting enforcement")
+            runCatching { startForegroundCompat() }
+            stopSelf()
+            return
+        }
         enforcer = Enforcer(this)
         sampler = UsageSampler(this)
         power = getSystemService(PowerManager::class.java)
@@ -291,9 +301,7 @@ class EnforcementService : LifecycleService() {
                     // Waiting for the canary or for Wi-Fi is not a failure, but the parent should
                     // see WHY the child is behind; and a refusal the installer reported outlives
                     // the quieter checks after it (see reportedUpdateError).
-                    app.syncManager.recordUpdateError(
-                        reportedUpdateError(outcome, app.syncManager.currentUpdateError()),
-                    )
+                    app.syncManager.recordUpdateError { previous -> reportedUpdateError(outcome, previous) }
                 }.onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
                     DebugLog.e(TAG, "update check failed", it)
@@ -1317,6 +1325,8 @@ class EnforcementService : LifecycleService() {
             }
             // The decision for this moment is on the phone: whoever woke it for this can let it sleep.
             EnforcementWakeAlarm.passDone()
+            // Seen running (see AliveMark): what the downtime check measures from.
+            dev.walcott.setup.AliveMark.touch()
 
             // Flush accrued idle into earned time about once a minute (batched to spare DataStore).
             if (idleCfg != null && idleAccumSeconds > 0 &&

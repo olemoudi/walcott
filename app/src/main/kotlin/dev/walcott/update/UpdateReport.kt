@@ -29,6 +29,23 @@ object UpdateErrors {
         return if (detail.isEmpty()) "$INSTALL_REFUSED:$status" else "$INSTALL_REFUSED:$status:$detail"
     }
 
+    /**
+     * [code] as a parent running [parentVersionCode] can read it. Parents before
+     * [dev.walcott.sync.RemoteAction.UPDATE_CODES_MIN_PARENT_VERSION] painted "installing" as a
+     * failure and the rest as "the child was notified", so they get what they always got: nothing
+     * while an install is on its way or waiting for a tap, "download_failed" for the waits and a
+     * server out of reach, "install_failed" for a refusal. 0 (never heard) counts as old.
+     */
+    fun forParent(code: String, parentVersionCode: Int): String {
+        if (parentVersionCode >= dev.walcott.sync.RemoteAction.UPDATE_CODES_MIN_PARENT_VERSION) return code
+        return when {
+            code == INSTALLING || code == PENDING_CONFIRMATION -> ""
+            code == BACKING_OFF || code == UNREACHABLE -> DOWNLOAD_FAILED
+            isInstallRefused(code) -> INSTALL_FAILED
+            else -> code
+        }
+    }
+
     fun isInstallRefused(code: String): Boolean = code == INSTALL_REFUSED || code.startsWith("$INSTALL_REFUSED:")
 
     /** What to show for a refusal: the platform's message when it gave one, else its status number. */
@@ -46,7 +63,8 @@ object UpdateErrors {
  *
  * A refusal the installer reported ([UpdateErrors.installRefused]) is the most useful thing a
  * parent can be told, and the checks that follow it say less: the wait after a failed install,
- * a check that stood aside for another, or the next attempt being committed. Those keep it until
+ * a check that stood aside for another, the next attempt being committed, or a network that
+ * failed on the way. Those keep it until
  * something conclusive replaces it — a success (the new build reports up to date) or another
  * verdict. A pending confirmation is kept by a fresh commit the same way: the receiver and the
  * check that committed the session report in no fixed order.
@@ -58,8 +76,9 @@ fun reportedUpdateError(outcome: UpdateCheckOutcome, previous: String): String {
         UpdateCheckOutcome.INSTALL_STARTED ->
             if (refused || previous == UpdateErrors.PENDING_CONFIRMATION) previous else UpdateErrors.INSTALLING
         UpdateCheckOutcome.BACKING_OFF -> if (refused) previous else UpdateErrors.BACKING_OFF
-        UpdateCheckOutcome.UNREACHABLE -> UpdateErrors.UNREACHABLE
-        UpdateCheckOutcome.TRANSIENT_FAILURE -> UpdateErrors.DOWNLOAD_FAILED
+        // A flaky network says less than a refusal the installer reported, so it does not replace one.
+        UpdateCheckOutcome.UNREACHABLE -> if (refused) previous else UpdateErrors.UNREACHABLE
+        UpdateCheckOutcome.TRANSIENT_FAILURE -> if (refused) previous else UpdateErrors.DOWNLOAD_FAILED
         UpdateCheckOutcome.INSTALL_FAILURE -> UpdateErrors.INSTALL_FAILED
         UpdateCheckOutcome.NO_SPACE -> UpdateErrors.NO_SPACE
         UpdateCheckOutcome.WAITING_FOR_PARENT -> UpdateErrors.WAITING_PARENT

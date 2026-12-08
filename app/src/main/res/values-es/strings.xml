@@ -1261,13 +1261,13 @@
     <string name="unauthorized_app_title">App sin aprobar en el móvil de %1$s</string>
     <string name="unauthorized_app_text">Se instaló «%1$s» sin aprobación. Está bloqueada y se está eliminando.</string>
     <string name="unauthorized_app_text_held">Se instaló «%1$s» sin aprobación. Queda en pausa en su móvil hasta que decidas; si no, se quitará el %2$s.</string>
-    <string name="unauthorized_app_text_component">Se instaló «%1$s» sin aprobación, desde una tienda y sin icono propio: seguramente algo que el móvil necesita. Queda en pausa en su móvil hasta que decidas, y nunca se quita sola.</string>
+    <string name="unauthorized_app_text_component">Se instaló «%1$s» sin aprobación. No tiene icono propio y llegó desde una tienda. Queda en pausa en su móvil hasta que decidas, y no se quita automáticamente.</string>
     <string name="unauthorized_app_remove">Eliminar</string>
     <string name="unauthorized_app_allow">Dejarla</string>
     <string name="unauthorized_app_card_title">Se instaló «%1$s» sin aprobación</string>
     <string name="unauthorized_app_card_state">Está bloqueada en su móvil y se está eliminando.</string>
     <string name="unauthorized_app_card_state_held">En pausa en su móvil hasta que decidas. Si no, se quitará el %1$s.</string>
-    <string name="unauthorized_app_card_state_component">Sin icono propio e instalada por una tienda: seguramente algo que el móvil necesita. En pausa hasta que decidas, y nunca se quita sola.</string>
+    <string name="unauthorized_app_card_state_component">Sin icono propio, instalada desde una tienda. En pausa en su móvil hasta que decidas; no se quita automáticamente.</string>
     <string name="unauthorized_app_card_state_unsuspended">Su móvil no ha podido bloquearla — elimínala desde aquí.</string>
     <string name="unauthorized_app_card_stuck">Su móvil ha intentado eliminarla %1$d veces y sigue ahí. Continúa bloqueada y no se puede usar, pero solo se puede desinstalar desde ese móvil.</string>
     <string name="remote_result_removing">eliminándola</string>
@@ -1330,7 +1330,7 @@
     </plurals>
     <string name="restriction_gap_child">Algunas protecciones están encendidas pero no en vigor en este móvil: %1$s</string>
     <string name="restriction_gap_mobile_data">Ese móvil tiene los datos móviles apagados, y bloquear los ajustes de red le quitaría la pantalla donde se vuelven a encender, así que se ha dejado sin bloquear. Enciende ahí los datos móviles y esto se aplica solo.</string>
-    <string name="restriction_gap_location">Si la ubicación está desactivada en ese móvil, actívala allí: en Android 10 Walcott no puede hacerlo por sí mismo, así que deja el ajuste sin bloquear antes que bloquearlo apagado.</string>
+    <string name="restriction_gap_location">Si la ubicación está desactivada en ese móvil, actívala allí: Walcott deja el ajuste sin bloquear antes que bloquearlo apagado, y lo bloquea en cuanto la ubicación esté activada.</string>
     <string name="restriction_unavailable">No disponible en Android %1$s</string>
     <plurals name="downtime_child">
         <item quantity="one">Walcott no estuvo funcionando en este móvil durante %1$d minuto mientras se usaba (%2$s), así que no se aplicó ninguna regla. Puede que el fabricante lo esté cerrando: en el móvil, deja que Walcott se inicie automáticamente; su lista de configuración indica dónde.</item>

@@ -334,7 +334,8 @@ object InstallGuard {
 
     /**
      * The ledger after a reconciliation: open cases that are still installed, plus the new
-     * ones, newest last, capped at [MAX_QUARANTINE] — by holding the NEW ones out.
+     * ones, newest last, capped at [MAX_QUARANTINE] — by holding the NEW ones out — plus up to
+     * [MAX_COMPONENTS] store components, which do not count towards it.
      *
      * An entry disappears exactly when its app does. That is what makes the removal retryable:
      * a uninstall the OS refused, or one interrupted by a reboot, leaves the case open and the
@@ -345,10 +346,32 @@ object InstallGuard {
         current: List<UnauthorizedApp>,
         fresh: List<UnauthorizedApp>,
         installed: Set<String>,
-    ): List<UnauthorizedApp> {
+    ): List<UnauthorizedApp> = ledger(current, fresh, installed).first
+
+    /**
+     * Store components the ledger keeps as such, outside [MAX_QUARANTINE]. They are never removed
+     * on a timer (see [dueForRemoval]), so inside the cap they were a door: five no-launcher apps
+     * from Play — live wallpapers, a home-screen-only launcher — filled it, and the game installed
+     * sixth went unsuspended and unreported. Past this many, a no-launcher app is judged like any
+     * other app: held, then removed, and counted.
+     */
+    const val MAX_COMPONENTS = 3
+
+    /** The ledger and what its caps leave out (see [nextQuarantine], [overflow]). */
+    private fun ledger(
+        current: List<UnauthorizedApp>,
+        fresh: List<UnauthorizedApp>,
+        installed: Set<String>,
+    ): Pair<List<UnauthorizedApp>, List<UnauthorizedApp>> {
         val open = current.filter { it.pkg in installed }
         val openPackages = open.map { it.pkg }.toSet()
-        return (open + fresh.filterNot { it.pkg in openPackages }).take(MAX_QUARANTINE)
+        var components = 0
+        val all = (open + fresh.filterNot { it.pkg in openPackages }).map {
+            if (it.systemComponent && components++ >= MAX_COMPONENTS) it.copy(systemComponent = false) else it
+        }
+        val kept = all.filterNot { it.systemComponent }.take(MAX_QUARANTINE).map { it.pkg }.toSet()
+        return all.filter { it.systemComponent || it.pkg in kept } to
+            all.filter { !it.systemComponent && it.pkg !in kept }
     }
 
     /**
@@ -366,10 +389,5 @@ object InstallGuard {
         current: List<UnauthorizedApp>,
         fresh: List<UnauthorizedApp>,
         installed: Set<String>,
-    ): List<UnauthorizedApp> {
-        val open = current.filter { it.pkg in installed }
-        val openPackages = open.map { it.pkg }.toSet()
-        val all = open + fresh.filterNot { it.pkg in openPackages }
-        return all.drop(MAX_QUARANTINE)
-    }
+    ): List<UnauthorizedApp> = ledger(current, fresh, installed).second
 }

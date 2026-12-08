@@ -29,12 +29,15 @@ class UpdateReportTest {
         assertEquals(refused, reportedUpdateError(UpdateCheckOutcome.BACKING_OFF, refused))
         assertEquals(refused, reportedUpdateError(UpdateCheckOutcome.INSTALL_STARTED, refused))
         assertEquals(refused, reportedUpdateError(UpdateCheckOutcome.BUSY, refused))
+        assertEquals(refused, reportedUpdateError(UpdateCheckOutcome.UNREACHABLE, refused))
+        assertEquals(refused, reportedUpdateError(UpdateCheckOutcome.TRANSIENT_FAILURE, refused))
     }
 
     @Test
     fun `and is replaced by anything conclusive`() {
         assertEquals("", reportedUpdateError(UpdateCheckOutcome.UP_TO_DATE, refused))
         assertEquals(UpdateErrors.NO_SPACE, reportedUpdateError(UpdateCheckOutcome.NO_SPACE, refused))
+        assertEquals(UpdateErrors.INSTALL_FAILED, reportedUpdateError(UpdateCheckOutcome.INSTALL_FAILURE, refused))
         assertEquals(UpdateErrors.WAITING_PARENT, reportedUpdateError(UpdateCheckOutcome.WAITING_FOR_PARENT, refused))
     }
 
@@ -62,5 +65,19 @@ class UpdateReportTest {
         val code = UpdateErrors.installRefused(1, "x".repeat(500) + "\nsecond line")
         assertTrue(code.length < 200)
         assertFalse(code.contains('\n'))
+    }
+
+    @Test
+    fun `an older parent is sent the codes it already has words for`() {
+        val old = 169
+        assertEquals("", UpdateErrors.forParent(UpdateErrors.INSTALLING, old))
+        assertEquals("", UpdateErrors.forParent(UpdateErrors.PENDING_CONFIRMATION, old))
+        assertEquals(UpdateErrors.DOWNLOAD_FAILED, UpdateErrors.forParent(UpdateErrors.BACKING_OFF, old))
+        assertEquals(UpdateErrors.DOWNLOAD_FAILED, UpdateErrors.forParent(UpdateErrors.UNREACHABLE, 0))
+        assertEquals(UpdateErrors.INSTALL_FAILED, UpdateErrors.forParent(refused, old))
+        assertEquals(UpdateErrors.WAITING_WIFI, UpdateErrors.forParent(UpdateErrors.WAITING_WIFI, old))
+        // From 170 every code goes as it is.
+        assertEquals(refused, UpdateErrors.forParent(refused, 170))
+        assertEquals(UpdateErrors.INSTALLING, UpdateErrors.forParent(UpdateErrors.INSTALLING, 171))
     }
 }

@@ -27,14 +27,19 @@ object Downtime {
     const val SHOWN_FOR_MS = 7 * 24 * 60 * 60_000L
 
     /**
-     * Where the window of "not running" opens: the latest of this boot and of this build's
-     * install or update ([installedAtMs]), each plus the grace a start-up takes, and the moment
-     * the previous process of this app ended ([lastExitMs], 0 when unknown — Android 10 keeps no
-     * record, so there only a late start after boot is seen). Without the install, the first
-     * start on a phone that had been in use all day reported the whole day.
+     * Where the window of "not running" opens, or null when it cannot be told.
+     *
+     * The latest of: when Walcott was last seen running ([lastAliveMs], see AliveMark), when its
+     * previous process ended ([lastExitMs], Android 11+, 0 when unknown), and this boot and this
+     * build's install or update ([installedAtMs]), each plus the grace a start-up takes. Null
+     * without [lastAliveMs] — a phone that has never recorded one says nothing rather than
+     * measure from the boot, which on Android 10 turned an ordinary restart days later into
+     * hundreds of minutes of "not running".
      */
-    fun windowStart(bootWallMs: Long, lastExitMs: Long, installedAtMs: Long = 0): Long =
-        maxOf(maxOf(bootWallMs, installedAtMs) + BOOT_GRACE_MS, lastExitMs)
+    fun windowStart(bootWallMs: Long, lastAliveMs: Long, lastExitMs: Long = 0, installedAtMs: Long = 0): Long? {
+        if (lastAliveMs <= 0) return null
+        return maxOf(maxOf(bootWallMs, installedAtMs) + BOOT_GRACE_MS, lastAliveMs, lastExitMs)
+    }
 
     /**
      * Screen-on time inside [fromMs]..[toMs] given the screen transitions in it. The state at

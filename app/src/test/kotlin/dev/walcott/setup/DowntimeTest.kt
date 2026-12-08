@@ -12,17 +12,28 @@ class DowntimeTest {
     private val min = 60_000L
 
     @Test
-    fun `the window opens after the boot's grace, or when the last process ended`() {
-        assertEquals(1_000L + Downtime.BOOT_GRACE_MS, Downtime.windowStart(bootWallMs = 1_000L, lastExitMs = 0))
-        // Killed in the middle of the day: the window opens at the kill.
-        assertEquals(50 * min, Downtime.windowStart(bootWallMs = 0, lastExitMs = 50 * min))
-        // A death from before this boot does not reach back past it.
-        assertEquals(100 * min + Downtime.BOOT_GRACE_MS, Downtime.windowStart(100 * min, lastExitMs = 10 * min))
+    fun `the window opens at the last sign of life, never before the boot's grace`() {
+        // Last seen running before this boot: a late start after boot is measured from the grace.
+        assertEquals(100 * min + Downtime.BOOT_GRACE_MS, Downtime.windowStart(100 * min, lastAliveMs = 10 * min))
+        // Killed mid-day: the newer of the last pass and the recorded exit opens it.
+        assertEquals(50 * min, Downtime.windowStart(bootWallMs = 0, lastAliveMs = 49 * min, lastExitMs = 50 * min))
         // Installed (or updated) mid-day: a phone in use all morning has nothing to report.
         assertEquals(
             300 * min + Downtime.BOOT_GRACE_MS,
-            Downtime.windowStart(bootWallMs = 0, lastExitMs = 0, installedAtMs = 300 * min),
+            Downtime.windowStart(bootWallMs = 0, lastAliveMs = 10 * min, installedAtMs = 300 * min),
         )
+    }
+
+    @Test
+    fun `android 10, restarted days after boot, measures from the last pass and not from the boot`() {
+        // No exit records below Android 11. Booted at 0, seen running a minute ago, restarted now.
+        val day = 24 * 60 * min
+        assertEquals(3 * day - min, Downtime.windowStart(bootWallMs = 0, lastAliveMs = 3 * day - min, lastExitMs = 0))
+    }
+
+    @Test
+    fun `no sign of life on record says nothing at all`() {
+        assertNull(Downtime.windowStart(bootWallMs = 0, lastAliveMs = 0, lastExitMs = 50 * min))
     }
 
     @Test

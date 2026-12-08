@@ -1019,6 +1019,13 @@ object RemoteAction {
 
     /** Whether a child reporting [childAppVersionCode] can remove one of its other spaces on request. */
     fun canRemoveSpaces(childAppVersionCode: Int): Boolean = childAppVersionCode >= SPACES_MIN_CHILD_VERSION
+
+    /**
+     * The first parent build with words for a child's newer update states (installing, waiting
+     * for confirmation, refused, backing off, unreachable). An older parent is sent the closest
+     * code it already renders (see the app's UpdateErrors.forParent).
+     */
+    const val UPDATE_CODES_MIN_PARENT_VERSION = 170
 }
 
 /**
@@ -1159,9 +1166,9 @@ data class ChildSnapshot(
     val sdkInt: Int = 0,
     val androidRelease: String = "",
     /**
-     * Device-protection keys (from `DeviceRestrictions`) this phone's Android cannot honour in
-     * full — the default-apps lock before Android 14, the Wi-Fi on/off half before 13 — so the
-     * parent's switch can say so instead of looking like it works. Empty from a child before 170.
+     * Device-protection keys (from `DeviceRestrictions`) this phone's Android cannot honour at
+     * all — the default-apps lock before Android 14 — so the parent's switch can say so instead
+     * of looking like it works. Empty from a child before 170.
      */
     val unavailableKeys: List<String> = emptyList(),
     /**
@@ -1383,7 +1390,8 @@ data class ChildSnapshot(
     /**
      * Apps that appeared here without approval, quarantined and awaiting the parent's answer
      * (see [UnauthorizedApp]). Empty on a healthy device and on every legacy child, so it costs
-     * nothing on the wire until it matters. Capped by [InstallGuard.MAX_QUARANTINE].
+     * nothing on the wire until it matters. Capped by [InstallGuard.MAX_QUARANTINE] (plus
+     * [InstallGuard.MAX_COMPONENTS] store components).
      */
     val unauthorized: List<UnauthorizedApp> = emptyList(),
     /**

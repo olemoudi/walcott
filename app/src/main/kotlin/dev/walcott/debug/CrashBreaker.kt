@@ -43,9 +43,19 @@ object CrashBreakerRules {
      */
     const val STARTS_UNSAFELY_AFTER = 2
 
-    /** See [CrashBreaker.startsUnsafely]. */
-    fun startsUnsafely(state: BreakerState): Boolean =
-        state.safeModeSinceMs > 0 || state.earlyCrashes >= STARTS_UNSAFELY_AFTER
+    /**
+     * See [CrashBreaker.startsUnsafely]. Only on a Device Owner, the one phone a crash loop
+     * freezes in its rules: elsewhere nothing resets the count (no enforcement to prove the
+     * build starts), and a parent with two background crashes stayed "unsafe" for a whole build.
+     */
+    fun startsUnsafely(state: BreakerState, deviceOwner: Boolean): Boolean =
+        deviceOwner && (state.safeModeSinceMs > 0 || state.earlyCrashes >= STARTS_UNSAFELY_AFTER)
+
+    /** How long a process must live for the crashes before it to stop counting as a run. */
+    const val SURVIVED_MS = 10 * 60 * 1000L
+
+    /** The process lived [SURVIVED_MS]: whatever came before was not a loop. */
+    fun afterSurvived(state: BreakerState): BreakerState = state.copy(earlyCrashes = 0)
 
     /** And for at least this long: see [CrashBreaker.recordLoopFailure]. */
     const val LOOP_FAILURE_MIN_SPAN_MS = 10 * 60 * 1000L
@@ -156,7 +166,20 @@ object CrashBreaker {
      * a build that dies there is otherwise a build nothing can replace remotely, because every
      * path to the updater went through what was dying.
      */
-    val startsUnsafely: Boolean get() = CrashBreakerRules.startsUnsafely(state)
+    val startsUnsafely: Boolean get() = CrashBreakerRules.startsUnsafely(state, ownerAtStart)
+
+    /** Whether this phone was a Device Owner when the process started (see [onProcessStart]). */
+    @Volatile private var ownerAtStart = false
+
+    /**
+     * The process has lived [CrashBreakerRules.SURVIVED_MS] (called from a timer in the
+     * application): the starts that died before it were not a loop, whatever kind of phone.
+     */
+    fun markSurvived() {
+        if (state.earlyCrashes != 0 && !active) {
+            runCatching { write(CrashBreakerRules.afterSurvived(state).also { state = it }) }
+        }
+    }
 
     /** When the phone was opened, for the parent; 0 when it has not been. */
     val safeModeSinceMs: Long get() = state.safeModeSinceMs
@@ -173,6 +196,7 @@ object CrashBreaker {
             file = f
             val stored = BreakerStateFormat.parse(f.takeIf { it.exists() }?.readText())
             val owner = isDeviceOwner(context)
+            ownerAtStart = owner
             val next = CrashBreakerRules.atStart(stored, BuildConfig.VERSION_CODE, owner, System.currentTimeMillis())
             if (next != stored) write(next)
             state = next
@@ -181,6 +205,9 @@ object CrashBreaker {
             }
             if (active) openPhone(context)
         }.onFailure { DebugLog.e(TAG, "the crash breaker could not start", it) }
+        // A rescue update that died mid-install with the install block lifted by hand: nothing
+        // else would put it back on a phone that cannot read its rules (see Updater).
+        dev.walcott.update.Updater.restoreRawInstallBlock(context)
     }
 
     /**

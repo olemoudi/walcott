@@ -435,4 +435,35 @@ class InstallGuardTest {
         assertEquals("AppGallery", InstallGuard.storeName("com.huawei.appmarket"))
         assertEquals(null, InstallGuard.storeName("com.example.sideloader"))
     }
+
+    @Test
+    fun `five no-launcher decoys never let the sixth app through unjudged`() {
+        val now = 1_000_000L
+        val decoys = (1..5).map { UnauthorizedApp("com.wallpaper$it", atMs = now, systemComponent = true) }
+        val game = UnauthorizedApp("com.game", atMs = now)
+        val installed = (decoys + game).map { it.pkg }.toSet()
+        val ledger = InstallGuard.nextQuarantine(emptyList(), decoys + game, installed)
+        // The game is in the ledger — suspended and reported — and nothing is left out.
+        assertTrue(ledger.any { it.pkg == "com.game" })
+        assertTrue(InstallGuard.overflow(emptyList(), decoys + game, installed).isEmpty())
+        // Only MAX_COMPONENTS keep the "never removed on a timer" treatment; the rest are judged.
+        assertEquals(InstallGuard.MAX_COMPONENTS, ledger.count { it.systemComponent })
+        val judged = ledger.filter { it.pkg.startsWith("com.wallpaper") && !it.systemComponent }
+        assertEquals(2, judged.size)
+        assertTrue(judged.all { InstallGuard.dueForRemoval(it, now) })
+    }
+
+    @Test
+    fun `components do not take the slots of apps the ledger can remove`() {
+        val now = 1_000_000L
+        val components = (1..InstallGuard.MAX_COMPONENTS).map { UnauthorizedApp("com.module$it", atMs = now, systemComponent = true) }
+        val apps = (1..InstallGuard.MAX_QUARANTINE).map { UnauthorizedApp("com.app$it", atMs = now) }
+        val installed = (components + apps).map { it.pkg }.toSet()
+        val ledger = InstallGuard.nextQuarantine(emptyList(), components + apps, installed)
+        assertEquals(InstallGuard.MAX_COMPONENTS + InstallGuard.MAX_QUARANTINE, ledger.size)
+        // One more ordinary app is held out by the ordinary cap — and makeRoom can free a slot for it.
+        val extra = UnauthorizedApp("com.extra", atMs = now)
+        val left = InstallGuard.overflow(ledger, listOf(extra), installed + extra.pkg)
+        assertEquals(listOf("com.extra"), left.map { it.pkg })
+    }
 }
