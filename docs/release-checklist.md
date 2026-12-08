@@ -20,7 +20,15 @@ parental-control app must never break.
 5. `./gradlew :parent-sim:e2eReleaseTest` — green, **twice in a row**. Each scenario gives up
    Device Owner and puts it back; a red one is the scenario's fault until proven otherwise (see
    the four questions in `parent-sim/README.md`).
+   When a change touches version-gated platform code (`Build.VERSION.SDK_INT` branches: location,
+   time, restrictions, foreground-service types, Do Not Disturb), also run one `e2eTest` pass on an
+   **API 29** and an **API 36** AVD — the oldest Android the app supports and the newest family
+   phones run. The API 36 `google_apis` image is under `~/Android/Sdk/system-images`; API 29 has to
+   be fetched first (`sdkmanager "system-images;android-29;google_apis;x86_64"`).
 6. Shut the emulator down (`adb -s <serial> emu kill`).
 7. Bump `versionCode` and `versionName` in `app/build.gradle.kts`; write the What's New entry.
 8. Commit, tag `vX.Y.Z-beta`, push the tag. CI builds the APK, signs it with the key in the
    `SIGNING_*` secrets plus the lineage, and publishes it with its `sha256` in `version.json`.
+   `scripts/sign-apk.sh` ends by running `scripts/verify-apk.sh` (v3 signature, current key,
+   the enrollment QR's pinned certificate, 16 KB alignment); run it by hand on any APK signed
+   some other way before it reaches a phone.
