@@ -120,6 +120,7 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
     private fun startUp() {
         themeStore = ThemeStore(this)
         dev.walcott.ui.format.DurationUnits.load(this)
+        dev.walcott.ui.format.ClockFormat.init(this)
         // The database is opened — and, if it cannot be, thrown away and rebuilt — off the main
         // thread, now, before anything asks for it. `get` is idempotent and serialized, so a
         // reader that arrives first simply does the open itself; what this buys is that the

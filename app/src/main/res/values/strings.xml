@@ -693,7 +693,6 @@
     <string name="update_window_title">Let apps update at night</string>
     <string name="update_window_desc">The block lifts for a while so Play can update what is already installed. Without this, a blocked phone stops getting security fixes.</string>
     <string name="update_window_at">Starting at</string>
-    <string name="update_window_hour_fmt">%1$02d:00</string>
     <string name="update_window_length">For</string>
     <string name="update_window_range_fmt">From %1$s to %2$s</string>
     <string name="update_window_bedtime">While they sleep</string>

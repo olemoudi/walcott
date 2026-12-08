@@ -690,7 +690,6 @@
     <string name="update_window_title">Dejar que las apps se actualicen de noche</string>
     <string name="update_window_desc">El bloqueo se levanta un rato para que Play actualice lo que ya está instalado. Sin esto, un móvil bloqueado deja de recibir parches de seguridad.</string>
     <string name="update_window_at">A partir de las</string>
-    <string name="update_window_hour_fmt">%1$02d:00</string>
     <string name="update_window_length">Durante</string>
     <string name="update_window_range_fmt">De %1$s a %2$s</string>
     <string name="update_window_bedtime">Mientras duermen</string>

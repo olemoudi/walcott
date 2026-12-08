@@ -3,6 +3,7 @@ package dev.walcott.ui.format
 import java.time.Duration
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * The unit abbreviations every duration on every screen is printed with, read from the string
@@ -39,9 +40,48 @@ fun Duration.humanize(): String {
     }
 }
 
-private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+/**
+ * The phone's clock, for the times of day every screen and the permanent notification print.
+ *
+ * Read at the moment of formatting rather than loaded once: whether the person reads 24-hour or
+ * 12-hour time is a system setting that changes without any configuration change reaching the
+ * app, and `DateFormat.is24HourFormat` is a cached settings read. Held here for the same reason
+ * as [DurationUnits]: [hhmm] has no context and dozens of call sites.
+ */
+object ClockFormat {
+    @Volatile private var appContext: android.content.Context? = null
+    @Volatile private var cached: Pair<Pair<Boolean, Locale>, DateTimeFormatter>? = null
 
-fun LocalTime.hhmm(): String = format(hhmm)
+    fun init(context: android.content.Context) {
+        appContext = context.applicationContext
+    }
+
+    /** Whether the phone shows 24-hour time; true until [init] (and so in JVM tests). */
+    fun is24Hour(): Boolean = appContext?.let { android.text.format.DateFormat.is24HourFormat(it) } ?: true
+
+    /** The app's language, which may be its own rather than the phone's (per-app language). */
+    fun locale(): Locale = appContext?.resources?.configuration?.locales?.get(0) ?: Locale.getDefault()
+
+    internal fun formatter(): DateTimeFormatter {
+        val key = is24Hour() to locale()
+        cached?.let { (cachedKey, formatter) -> if (cachedKey == key) return formatter }
+        return clockFormatter(key.first, key.second).also { cached = key to it }
+    }
+}
+
+/**
+ * The pattern for a time of day: "21:30" on a 24-hour phone, "9:30 PM" on a 12-hour one.
+ *
+ * Two fixed patterns rather than the locale's SHORT style, because the locale's style has its own
+ * idea of 12 or 24 hours (US English 12, Spanish 24) and the person's setting must win over it.
+ */
+fun clockPattern(is24Hour: Boolean): String = if (is24Hour) "HH:mm" else "h:mm a"
+
+fun clockFormatter(is24Hour: Boolean, locale: Locale): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(clockPattern(is24Hour), locale)
+
+/** Hour and minute as the phone shows them (see [ClockFormat]). */
+fun LocalTime.hhmm(): String = format(ClockFormat.formatter())
 
 /**
  * The reference instant to age [atMs] against, given a [nowMs] that may be a tick behind.

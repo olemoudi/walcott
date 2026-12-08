@@ -120,7 +120,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 @Composable
 fun ChildStatusScreen(
@@ -1365,9 +1364,12 @@ private fun JoinFamilyCard(onLink: () -> Unit) {
 private fun Header(identity: FamilyIdentity, familyName: String, onOpenParent: () -> Unit) {
     val spacing = Tokens.spacing
     val today = LocalDate.now()
-    val dateText = remember(today) {
-        today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()))
-            .replaceFirstChar { it.uppercase() }
+    // Keyed on the language too: the activity handles a language change itself, so keyed on the
+    // day alone the header went on reading in the old language until midnight.
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val dateText = remember(today, locale) {
+        today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+            .replaceFirstChar { it.uppercase(locale) }
     }
     val enrolled = identity.role == Role.CHILD
     Row(
