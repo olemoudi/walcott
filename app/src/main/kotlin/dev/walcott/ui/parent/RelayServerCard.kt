@@ -99,9 +99,8 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
             if (dev.walcott.sync.RelayServer.keepsLargeMessages(server)) {
                 val day = dev.walcott.sync.LedgerDay.utcDayOf(System.currentTimeMillis())
                 val own = ledger.on(System.currentTimeMillis()).sent
-                val theirs = children.filter { it.publishesUtcDay == day }.sumOf { it.publishesToday }
                 Text(
-                    stringResource(R.string.relay_sent_today, own + theirs, own),
+                    stringResource(R.string.relay_sent_today, dev.walcott.sync.FamilyQuota.familySentToday(own, children, day), own),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = spacing.sm),

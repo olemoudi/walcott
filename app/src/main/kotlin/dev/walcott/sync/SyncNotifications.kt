@@ -53,6 +53,9 @@ object SyncNotifications {
     /** Fixed too: one outage, one line in the shade. */
     private const val RELAY_REFUSING_NOTIF_ID = 8802
 
+    /** Fixed: the family's relay allowance, warned of or spent, is one line in the shade. */
+    private const val RELAY_QUOTA_NOTIF_ID = 8805
+
     /** Fixed: one outage of the relay, one notice while it lasts. */
     private const val RELAY_OUTAGE_NOTIF_ID = 8804
 
@@ -279,6 +282,33 @@ object SyncNotifications {
             if (rateLimited) R.string.relay_refusing_rate_limited else R.string.relay_refusing_text,
         ),
         notifId = RELAY_REFUSING_NOTIF_ID,
+    )
+
+    /**
+     * A phone of the family reported that the hosted relay is refusing it until [untilMs] — its
+     * daily allowance, which every phone behind the home connection shares, is spent. Urgent,
+     * like this phone's own refusal: until then that phone neither hears rules nor sends requests.
+     */
+    fun notifyFamilyRelayRefused(context: Context, family: String?, untilMs: Long) = post(
+        context, URGENT_CHANNEL, R.string.urgent_channel_name,
+        title = family?.let { context.getString(R.string.relay_family_refused_title_family, it) }
+            ?: context.getString(R.string.relay_family_refused_title),
+        text = context.getString(
+            R.string.relay_family_refused_text,
+            android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(untilMs)),
+        ),
+        notifId = RELAY_QUOTA_NOTIF_ID,
+        dest = DEST_APP_SETTINGS,
+    )
+
+    /** The family has spent most of the hosted relay's daily allowance ([sent] messages so far). */
+    fun notifyRelayNearLimit(context: Context, family: String?, sent: Int) = post(
+        context, STATUS_CHANNEL, R.string.status_channel_name,
+        title = family?.let { context.getString(R.string.relay_near_limit_title_family, it) }
+            ?: context.getString(R.string.relay_near_limit_title),
+        text = context.getString(R.string.relay_near_limit_text, sent, FamilyQuota.HOSTED_DAILY_LIMIT),
+        notifId = RELAY_QUOTA_NOTIF_ID,
+        dest = DEST_APP_SETTINGS,
     )
 
     /**

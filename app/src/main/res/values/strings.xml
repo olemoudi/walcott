@@ -2383,4 +2383,10 @@
     <string name="device_unnamed">Device %1$s</string>
     <string name="device_last_heard">Last heard: %1$s</string>
     <string name="device_never_heard">Never heard from</string>
+    <string name="relay_family_refused_title">The relay is refusing your family\'s phones</string>
+    <string name="relay_family_refused_title_family">%1$s: the relay is refusing your phones</string>
+    <string name="relay_family_refused_text">Phones on your home connection have used up the public relay\'s daily messages. Until %1$s they can\'t get rule changes or send requests. A relay server of your own removes the limit — see settings.</string>
+    <string name="relay_near_limit_title">Your family is close to the relay\'s daily limit</string>
+    <string name="relay_near_limit_title_family">%1$s: close to the relay\'s daily limit</string>
+    <string name="relay_near_limit_text">Your phones have sent about %1$d of the %2$d messages a day the public relay allows each home connection. If they reach it, nothing gets through until the relay\'s day ends. A relay server of your own removes the limit — see settings.</string>
 </resources>

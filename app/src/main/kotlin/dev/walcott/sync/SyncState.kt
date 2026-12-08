@@ -406,6 +406,8 @@ data class SyncState(
      * change it is not echoed (see [SyncEngine.echoesAdoption]). 0 = none yet, or a legacy parent.
      */
     val appliedPolicyStamp: Long = 0,
+    /** How many phones the parent says share the relay (see [ParentSnapshot.familyDevices]); 0 = not told. */
+    val familyDevices: Int = 0,
     /**
      * The family [appliedParentVersion] belongs to, by topic. Pairing writes the identity and
      * this baseline to two separate stores, and a process death between the two left a phone in
@@ -637,6 +639,13 @@ data class SyncState(
      * current rules. 0 = not stamped yet, and a takeover resets it so it is stamped afresh.
      */
     val policyVersion: Long = 0,
+    /**
+     * Parent: the end of the latest relay refusal a child reported and this phone said out loud,
+     * and the relay day it last warned of the family's allowance running low (see
+     * `SyncManager.noteFamilyRelayQuota`).
+     */
+    val relayQuotaNotifiedUntilMs: Long = 0,
+    val relayNearLimitWarnedDay: Long = 0,
     /**
      * True when this family's rules no longer fit in one relay message even stripped of
      * everything else (see [ParentFit]). Every publish is then refused, so no child hears any

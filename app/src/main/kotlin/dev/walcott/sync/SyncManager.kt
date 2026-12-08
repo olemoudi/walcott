@@ -574,6 +574,37 @@ class SyncManager(
         }
     }
 
+    /**
+     * Parent: says when the hosted relay's daily allowance — one for every phone behind the home
+     * connection — is nearly spent, or already refusing one of the family's phones.
+     *
+     * Each phone counts only itself, so until now only the phone that hit the wall knew, and a
+     * child's refusal reached nobody: [ChildSnapshot.relayQuotaUntilMs] travelled in every
+     * check-in and was read by no one. Run on every child report; each alert is said once — the
+     * refusal once per refusal, the warning once per relay day.
+     */
+    private suspend fun noteFamilyRelayQuota() {
+        val id = identityStore.current()
+        if (!RelayServer.keepsLargeMessages(id.ntfyServer)) return
+        val state = syncStore.current()
+        val now = System.currentTimeMillis()
+        val current = SyncEngine.currentDevices(state.children, state.lastSeen, now)
+        // Never past the relay's midnight, which is when its count starts again: child messages are
+        // not signed, and a forged figure must not hold an alert up for longer than a real one.
+        val refusedUntil = minOf(FamilyQuota.refusedUntil(current, now), LedgerDay.nextUtcMidnight(now))
+        if (refusedUntil > now && refusedUntil > state.relayQuotaNotifiedUntilMs) {
+            syncStore.update { it.copy(relayQuotaNotifiedUntilMs = refusedUntil) }
+            SyncNotifications.notifyFamilyRelayRefused(context, familyLabel(), refusedUntil)
+            return
+        }
+        val day = LedgerDay.utcDayOf(now)
+        if (state.relayNearLimitWarnedDay == day) return
+        val sent = FamilyQuota.familySentToday(PublishLedger.today(id.ntfyServer).on(now).sent, current, day)
+        if (!FamilyQuota.nearLimit(sent)) return
+        syncStore.update { it.copy(relayNearLimitWarnedDay = day) }
+        SyncNotifications.notifyRelayNearLimit(context, familyLabel(), sent)
+    }
+
     /** When the parent last republished for each child it saw was behind (see [republishIfBehind]). */
     private val behindRepublishedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -4257,9 +4288,16 @@ class SyncManager(
      * throttle keeps awake periods from double-publishing.
      */
     suspend fun publishHeartbeatIfStale(minIntervalMs: Long) {
+        // Every routine caller passes the routine floor or more; that floor stretches with the
+        // number of phones sharing the relay's daily allowance (see FamilyQuota).
+        val floor = if (minIntervalMs >= ROUTINE_PUBLISH_MIN_MS) {
+            maxOf(minIntervalMs, FamilyQuota.routineFloorMs(ROUTINE_PUBLISH_MIN_MS, syncStore.current().familyDevices))
+        } else {
+            minIntervalMs
+        }
         // A range, not "less than": a stamp in the future is a clock moved back since, and read as
         // "just published" it kept every heartbeat quiet for as long as the jump.
-        if (System.currentTimeMillis() - lastPublishAtMs in 0 until minIntervalMs) return
+        if (System.currentTimeMillis() - lastPublishAtMs in 0 until floor) return
         if (routineHeldByQuota()) return
         publishSelf()
     }
@@ -4715,6 +4753,7 @@ class SyncManager(
                 val snapshot = ParentSnapshot(
                     version = state.parentVersion,
                     policyVersion = policyVersion,
+                    familyDevices = FamilyQuota.familyDevices(state.children, state.lastSeen, nowMs),
                     policyJson = policyJson,
                     // What travels is only what a child could still apply; the parent goes on
                     // REMEMBERING answers for much longer, so its own screens can still say who
@@ -5807,6 +5846,10 @@ class SyncManager(
             // needs a token is useless to a phone that does not have the token yet. Only from a
             // snapshot that passes the replay gate, and only a newer edition (see RelayPlan).
             adoptRelayPlan(snapshot.relayPlan)
+            // How many phones share the relay's allowance, for the routine floor (see FamilyQuota).
+            if (snapshot.familyDevices > 0 && snapshot.familyDevices != s.familyDevices) {
+                syncStore.update { it.copy(familyDevices = snapshot.familyDevices) }
+            }
         }
 
         // Track the parent app's build for the update canary. Monotonic max, so a replayed
@@ -6578,6 +6621,7 @@ class SyncManager(
         // missed a ring has nothing to catch up on (see SyncEngine.rulesVersion).
         val rulesVersion = SyncEngine.rulesVersion(before.parentVersion, before.policyVersion)
         republishIfBehind(snapshot, rulesVersion)
+        noteFamilyRelayQuota()
 
         // The child has caught up with the parent's rules. Recorded so the detail screen can say
         // "up to date, confirmed at X" instead of leaving the parent to read meaning into the

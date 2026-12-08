@@ -2374,4 +2374,10 @@
     <string name="device_unnamed">Dispositivo %1$s</string>
     <string name="device_last_heard">Última señal: %1$s</string>
     <string name="device_never_heard">Nunca ha dado señales</string>
+    <string name="relay_family_refused_title">El relay está rechazando los móviles de tu familia</string>
+    <string name="relay_family_refused_title_family">%1$s: el relay está rechazando tus móviles</string>
+    <string name="relay_family_refused_text">Los móviles de tu conexión de casa han gastado los mensajes diarios del relay público. Hasta las %1$s no recibirán cambios de reglas ni podrán enviar peticiones. Un servidor de relay propio quita el límite: mira los ajustes.</string>
+    <string name="relay_near_limit_title">Tu familia está cerca del límite diario del relay</string>
+    <string name="relay_near_limit_title_family">%1$s: cerca del límite diario del relay</string>
+    <string name="relay_near_limit_text">Tus móviles han enviado unos %1$d de los %2$d mensajes al día que el relay público permite a cada conexión de casa. Si llegan al límite, no pasará nada más hasta que acabe el día del relay. Un servidor de relay propio quita el límite: mira los ajustes.</string>
 </resources>

@@ -1419,6 +1419,12 @@ data class ParentSnapshot(
      * the field, whose children echo every adoption as they always did.
      */
     val policyVersion: Long = 0,
+    /**
+     * How many phones the family has (see [FamilyQuota.familyDevices]), so each child can slow its
+     * routine check-ins in step ([FamilyQuota.routineFloorMs]): on the hosted relay they all share
+     * one daily allowance. 0 from a parent build older than the field.
+     */
+    val familyDevices: Int = 0,
 )
 
 /** One app icon, compressed small (WebP) and base64'd, sent child→parent on request. */
