@@ -89,6 +89,10 @@ data class RelayHealth(
     val lastRefusedMs: Long = 0,
     /** The last publish the relay took. */
     val lastPublishedMs: Long = 0,
+    /** The first refusal since the relay last took a publish; 0 while it takes them. */
+    val refusingSinceMs: Long = 0,
+    /** How many refusals since the relay last took a publish. */
+    val refusalsSincePublish: Int = 0,
 ) {
     /** The relay refused the family more recently than it last took a publish. */
     val refusingPublishes: Boolean get() = lastRefusedMs > lastPublishedMs
@@ -102,7 +106,8 @@ data class RelayHealth(
     )
 
     /** A publish taken: proof of life, and the end of any refusal. */
-    fun published(nowMs: Long): RelayHealth = proven(nowMs).copy(lastPublishedMs = nowMs)
+    fun published(nowMs: Long): RelayHealth =
+        proven(nowMs).copy(lastPublishedMs = nowMs, refusingSinceMs = 0, refusalsSincePublish = 0)
 
     /** One failure of [kind]. [RelayFailure.NO_NETWORK] is not the relay's, and changes nothing but [firstSeenMs]. */
     fun failed(kind: RelayFailure, nowMs: Long): RelayHealth {
@@ -116,6 +121,8 @@ data class RelayHealth(
             firstSeenMs = seen,
             authRefusalsInRow = if (kind == RelayFailure.AUTH) authRefusalsInRow + 1 else authRefusalsInRow,
             lastRefusedMs = if (refused) nowMs else lastRefusedMs,
+            refusingSinceMs = if (refused && !refusingPublishes) nowMs else refusingSinceMs,
+            refusalsSincePublish = if (refused) refusalsSincePublish + 1 else refusalsSincePublish,
         )
     }
 }

@@ -55,6 +55,7 @@ object ParentPoll {
         family.syncManager.tickPrimaryQuiet()
         runCatching { family.syncManager.checkRelaySwitchPrompt() }.onFailure { DebugLog.w(TAG, "relay prompt check failed", it) }
         runCatching { family.syncManager.advanceRelaySwitch() }.onFailure { DebugLog.w(TAG, "relay switch step failed", it) }
+        runCatching { family.syncManager.publishIfQuiet() }.onFailure { DebugLog.w(TAG, "quiet publish failed", it) }
     }
 
     /** One poll of [topic] on [server] from [since], with what it says about the relay written down. */

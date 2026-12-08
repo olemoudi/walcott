@@ -2479,4 +2479,8 @@
         <item quantity="one">%1$d of %2$d phone has moved. The order is sent again every hour until every phone has followed.</item>
         <item quantity="other">%1$d of %2$d phones have moved. The order is sent again every hour until every phone has followed.</item>
     </plurals>
+    <string name="relay_switch_expired_title">The move to %1$s has ended</string>
+    <string name="relay_switch_expired_desc">A week has passed, so the order is no longer being sent. The phones below never moved; each one moves as soon as you show it the re-connection code.</string>
+    <string name="relay_switch_never_moved">Never moved</string>
+    <string name="relay_remove_token">Remove the access token</string>
 </resources>

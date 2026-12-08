@@ -36,7 +36,9 @@ class RelaySwitchScenarioTest : DeviceScenario() {
         val destination = "http://127.0.0.1:${newRelay.port}"
 
         // The family's backup, known to the child while its relay still worked.
-        parent.setRelayPlan(RelayPlan(version = 1, relays = listOf(RelaySpec(destination))))
+        // Plan versions are the parent's clock: an order older than a move's window is not followed.
+        val planAt = System.currentTimeMillis()
+        parent.setRelayPlan(RelayPlan(version = planAt, relays = listOf(RelaySpec(destination))))
         parent.pushPolicy(PolicyJson.build(version = 2, restrictions = setOf("installs")))
         awaitDevice("the install block armed") { device.installBlocked() }
 
@@ -44,7 +46,7 @@ class RelaySwitchScenarioTest : DeviceScenario() {
         // publishes the order on the relay it chose.
         val moved = parent.sameFamilyOn(newRelay.localUrl, newRelay.loopbackUrl).start()
         movedParent = moved
-        moved.setRelayPlan(RelayPlan(version = 2, relays = listOf(RelaySpec(destination)), primary = destination))
+        moved.setRelayPlan(RelayPlan(version = planAt + 1, relays = listOf(RelaySpec(destination)), primary = destination))
         val commandId = moved.sendCommand(deviceId, RemoteAction.SET_RELAY, arg = destination)
 
         // The child looks for it — on its backup, the mirrors, everywhere it knows — and follows.

@@ -40,7 +40,12 @@ class IdentityStore(context: Context, familyId: String = FamilyIds.DEFAULT) {
     suspend fun update(transform: (FamilyIdentity) -> FamilyIdentity): FamilyIdentity {
         var written = FamilyIdentity()
         dataStore.edit { prefs ->
-            written = transform(decode(prefs[key]))
+            val raw = prefs[key]
+            // Never over a blob this build cannot read: decoded, it is a blank identity, and
+            // written back it turns a paired phone into an unpaired one for good.
+            val current = if (raw == null) FamilyIdentity() else runCatching { json.decodeFromString(serializer, raw) }.getOrNull()
+                ?: throw IdentityUnreadableException()
+            written = transform(current)
             prefs[key] = json.encodeToString(serializer, written)
         }
         return written
@@ -50,3 +55,6 @@ class IdentityStore(context: Context, familyId: String = FamilyIds.DEFAULT) {
         const val FILE = "walcott_identity"
     }
 }
+
+/** The stored identity could not be read, so an edit of it was refused (see [IdentityStore.update]). */
+class IdentityUnreadableException : IllegalStateException("the stored identity is unreadable; not editing it")

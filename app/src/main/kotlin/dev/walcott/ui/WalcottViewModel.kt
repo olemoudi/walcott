@@ -530,8 +530,18 @@ class WalcottViewModel(
     /** Opens the switch screen and probes the candidates — the only time the mirrors hear from us outside a switch. */
     fun openRelaySwitch() {
         relaySwitchOpenFlow.value = true
+        if (!switchBusyFlow.value) switchOutcomeFlow.value = null
         refreshSwitchCandidates()
     }
+
+    private val switchBusyFlow = MutableStateFlow(false)
+    private val switchOutcomeFlow = MutableStateFlow<dev.walcott.sync.SyncManager.SwitchOutcome?>(null)
+
+    /** Whether a switch is being made right now (probe, order, move). */
+    val switchBusy: StateFlow<Boolean> = switchBusyFlow.asStateFlow()
+
+    /** Why the last switch did not happen; null when it did, or none was tried. */
+    val switchOutcome: StateFlow<dev.walcott.sync.SyncManager.SwitchOutcome?> = switchOutcomeFlow.asStateFlow()
 
     fun refreshSwitchCandidates() {
         switchCandidatesFlow.value = null
@@ -545,9 +555,24 @@ class WalcottViewModel(
         relaySwitchOpenFlow.value = false
     }
 
-    /** Switches the family to [spec]; the probe's verdict, OK when the order is out. */
-    suspend fun switchRelay(spec: dev.walcott.sync.RelaySpec): dev.walcott.sync.SyncManager.RelayProbe =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { sync.switchRelay(spec) }
+    /**
+     * Switches the family to [spec], in the ViewModel's scope rather than the screen's: the screen
+     * that asked changes as soon as the switch is recorded, and a move cut short there would leave
+     * the children told to go where this phone never went. One at a time.
+     */
+    fun switchRelay(spec: dev.walcott.sync.RelaySpec) {
+        if (!switchBusyFlow.compareAndSet(false, true)) return
+        switchOutcomeFlow.value = null
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val outcome = runCatching { sync.switchRelay(spec) }
+                .getOrDefault(dev.walcott.sync.SyncManager.SwitchOutcome.NotPossible)
+            switchOutcomeFlow.value = outcome.takeUnless { it is dev.walcott.sync.SyncManager.SwitchOutcome.Switched }
+            switchBusyFlow.value = false
+        }
+    }
+
+    /** The current relay's token taken out of the plan (see [dev.walcott.sync.SyncManager.clearRelayToken]). */
+    suspend fun clearRelayToken(): dev.walcott.sync.SyncManager.RelayChangeResult = sync.clearRelayToken()
 
     fun ignoreForSwitch(deviceId: String) = viewModelScope.launch { sync.ignoreForSwitch(deviceId) }
 

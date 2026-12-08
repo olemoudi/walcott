@@ -111,7 +111,7 @@ object RelayHealthBook {
         val before = health(relay)
         if (before.failure != RelayFailure.AUTH) return
         update {
-            it.copy(relays = it.relays + (key(relay) to before.copy(failure = RelayFailure.NONE, failuresInRow = 0, authRefusalsInRow = 0, lastRefusedMs = 0)))
+            it.copy(relays = it.relays + (key(relay) to before.copy(failure = RelayFailure.NONE, failuresInRow = 0, authRefusalsInRow = 0, lastRefusedMs = 0, refusingSinceMs = 0, refusalsSincePublish = 0)))
         }
     }
 
