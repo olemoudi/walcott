@@ -28,8 +28,8 @@ import dev.walcott.sync.LastGasp
 import dev.walcott.sync.LiveTracking
 import dev.walcott.ui.format.hhmm
 import dev.walcott.ui.format.humanize
-import dev.walcott.update.UpdateCheckOutcome
 import dev.walcott.update.Updater
+import dev.walcott.update.reportedUpdateError
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -288,20 +288,11 @@ class EnforcementService : LifecycleService() {
                 // and an uncaught throw from a service coroutine takes the child's process down.
                 runCatching {
                     val outcome = Updater(applicationContext).checkAndUpdate()
+                    // Waiting for the canary or for Wi-Fi is not a failure, but the parent should
+                    // see WHY the child is behind; and a refusal the installer reported outlives
+                    // the quieter checks after it (see reportedUpdateError).
                     app.syncManager.recordUpdateError(
-                        when (outcome) {
-                            UpdateCheckOutcome.TRANSIENT_FAILURE -> "download_failed"
-                            UpdateCheckOutcome.INSTALL_FAILURE -> "install_failed"
-                            UpdateCheckOutcome.NO_SPACE -> "no_space"
-                            // Not a failure, but the parent should see WHY the child is
-                            // behind: it is deliberately waiting for the canary.
-                            UpdateCheckOutcome.WAITING_FOR_PARENT -> "waiting_parent"
-                            // Nor is this one: the family asked for Wi-Fi-only updates and
-                            // this phone has not seen Wi-Fi. Without it the child reports
-                            // nothing at all and sits months behind looking perfectly well.
-                            UpdateCheckOutcome.WAITING_FOR_WIFI -> "waiting_wifi"
-                            else -> ""
-                        },
+                        reportedUpdateError(outcome, app.syncManager.currentUpdateError()),
                     )
                 }.onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
@@ -1600,9 +1591,23 @@ class EnforcementService : LifecycleService() {
             locationTypeHeld = claimed != special
         } else {
             startForeground(NOTIF_ID, notification)
-            locationTypeHeld = true
+            // Android 11-13 grant while-in-use location to a foreground service only when it is
+            // started with the app in front, or by a device owner (exempt). Started from the
+            // background — boot, an alarm, the watchdog — on a phone without Device Owner, the
+            // manifest's type is there and location is not; counted as held, nothing ever claimed
+            // it again and the child never reported a position. Unproven, the recheck claims it
+            // again — and the one that runs when the app is opened (MainActivity) succeeds.
+            locationTypeHeld = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+                Enforcer(this).isDeviceOwner() || appInFront()
         }
     }
+
+    /** Whether one of this app's screens is in front right now (process importance FOREGROUND). */
+    private fun appInFront(): Boolean = runCatching {
+        val info = android.app.ActivityManager.RunningAppProcessInfo()
+        android.app.ActivityManager.getMyMemoryState(info)
+        info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }.getOrDefault(false)
 
     /**
      * Whether this service actually holds the `location` foreground-service type.

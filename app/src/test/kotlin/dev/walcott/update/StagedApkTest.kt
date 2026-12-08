@@ -55,6 +55,13 @@ class StagedApkTest {
     }
 
     @Test
+    fun `on a Device Owner nothing is kept, so a blocked install waits like any failure`() {
+        // There was no dialog to decline; a kept APK was re-committed on every check, forever.
+        assertFalse(keepsApkAfterFailure(PackageInstaller.STATUS_FAILURE_BLOCKED, deviceOwner = true))
+        assertFalse(keepsApkAfterFailure(PackageInstaller.STATUS_FAILURE_ABORTED, deviceOwner = true))
+    }
+
+    @Test
     fun `a real failure discards it`() {
         assertFalse(keepsApkAfterFailure(PackageInstaller.STATUS_FAILURE))
         assertFalse(keepsApkAfterFailure(PackageInstaller.STATUS_FAILURE_INVALID))

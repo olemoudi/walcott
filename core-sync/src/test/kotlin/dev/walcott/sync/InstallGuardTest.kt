@@ -394,4 +394,45 @@ class InstallGuardTest {
         val seeded = InstallGuard.seedArchived(emptySet(), archived = setOf("com.sneaky"), openCases = setOf("com.sneaky"))
         assertFalse("com.sneaky" in seeded)
     }
+
+    @Test
+    fun `a store's own component is asked about but never removed on a timer`() {
+        val now = 1_000_000L
+        // Google's SafetyCore, Samsung's and Xiaomi's stores fetching a module: no icon, by a store.
+        assertTrue(InstallGuard.isSystemComponent("com.android.vending", hasLauncher = false))
+        assertTrue(InstallGuard.isSystemComponent("com.sec.android.app.samsungapps", hasLauncher = false))
+        assertFalse(InstallGuard.isSystemComponent("com.android.vending", hasLauncher = true))
+        assertFalse(InstallGuard.isSystemComponent("", hasLauncher = false))
+        assertFalse(InstallGuard.isSystemComponent("com.example.sideloader", hasLauncher = false))
+
+        val component = UnauthorizedApp("com.google.android.safetycore", atMs = now, systemComponent = true)
+        // Hold run out, or the strict mode that never holds: still not removed.
+        assertFalse(InstallGuard.dueForRemoval(component, now))
+        val strict = InstallGuard.heldUnder(listOf(component), emptySet(), guarded = false, nowMs = now)
+        assertFalse(InstallGuard.dueForRemoval(strict.single(), now))
+        // The parent's "Remove" is the first attempt, and from there it is retried like any other.
+        assertTrue(InstallGuard.dueForRemoval(component.copy(removalAttempts = 1), now))
+    }
+
+    @Test
+    fun `making room never picks a component it would not remove`() {
+        val now = 1_000_000L
+        val hold = now + InstallGuard.HOLD_MS
+        val entries = listOf(
+            UnauthorizedApp("com.module", atMs = 1, holdUntilMs = hold, systemComponent = true),
+            UnauthorizedApp("com.game", atMs = 2, holdUntilMs = hold),
+        )
+        val roomy = InstallGuard.makeRoom(entries, waiting = 1, nowMs = now)
+        assertTrue(InstallGuard.dueForRemoval(roomy.first { it.pkg == "com.game" }, now))
+        assertFalse(InstallGuard.dueForRemoval(roomy.first { it.pkg == "com.module" }, now))
+    }
+
+    @Test
+    fun `stores are named as the family knows them`() {
+        assertEquals("Galaxy Store", InstallGuard.storeName("com.sec.android.app.samsungapps"))
+        assertEquals("GetApps", InstallGuard.storeName("com.xiaomi.mipicks"))
+        assertEquals("App Market", InstallGuard.storeName("com.heytap.market"))
+        assertEquals("AppGallery", InstallGuard.storeName("com.huawei.appmarket"))
+        assertEquals(null, InstallGuard.storeName("com.example.sideloader"))
+    }
 }

@@ -48,32 +48,49 @@ object OemPowerSettings {
         makerOf(android.os.Build.MANUFACTURER.orEmpty(), android.os.Build.BRAND.orEmpty())
 
     /**
-     * The dedicated screens to try on [maker], most specific first. Empty where the app's own
-     * page already holds both switches — MIUI/HyperOS ("Autostart", "Battery saver"), ColorOS
+     * The dedicated screens to try on [maker] (package to activity), most specific first. Empty
+     * where the app's own page already holds both switches — MIUI/HyperOS ("Autostart", "Battery saver"), ColorOS
      * ("Battery usage": auto launch and background activity) and One UI ("Battery":
      * Unrestricted) — which is also the fallback everywhere else.
      */
-    internal fun screensFor(maker: Maker): List<ComponentName> = when (maker) {
+    internal fun screensFor(maker: Maker): List<Pair<String, String>> = when (maker) {
+        // Honor's MagicOS first: since the split its manager is its own package, and an Honor
+        // phone has no com.huawei.systemmanager at all. On a Huawei these simply do not start.
         Maker.HUAWEI -> listOf(
-            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
-            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"),
-            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+            "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            "com.hihonor.systemmanager" to "com.hihonor.systemmanager.optimize.process.ProtectActivity",
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity",
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.optimize.process.ProtectActivity",
         )
         Maker.VIVO -> listOf(
-            ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
-            ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
+            "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+            "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
         )
         Maker.XIAOMI, Maker.OPPO, Maker.SAMSUNG -> emptyList()
     }
 
-    /** Opens the best screen this phone has for it. Never throws; answers whether anything opened. */
-    fun open(context: Context, maker: Maker? = thisPhone()): Boolean {
-        val dedicated = maker?.let { screensFor(it) }.orEmpty().map { Intent().setComponent(it) }
+    /**
+     * Opens the best screen this phone has for it, and [then] on top of it when given. Never
+     * throws; answers whether anything opened.
+     */
+    fun open(context: Context, maker: Maker? = thisPhone(), then: Intent? = null): Boolean {
+        val dedicated = maker?.let { screensFor(it) }.orEmpty()
+            .map { (pkg, activity) -> Intent().setComponent(ComponentName(pkg, activity)) }
         val appPage = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-        return (dedicated + appPage).any { intent ->
+        val opened = (dedicated + appPage).any { intent ->
             // Started and caught rather than resolved first: several of these exist on a phone and
             // still refuse a start from another app, which only the start itself finds out.
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         }
+        if (opened && then != null) runCatching { context.startActivity(then.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return opened
     }
+
+    /**
+     * Whether this phone's OEM step should also open the parent's help-call channel: on Xiaomi,
+     * MIUI and HyperOS start a sideloaded app with floating and lock-screen notifications off, so
+     * the call for help a parent's phone exists to ring arrives as a silent line in the shade.
+     */
+    fun opensHelpChannel(maker: Maker?, parent: Boolean): Boolean = parent && maker == Maker.XIAOMI
 }

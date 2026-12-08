@@ -25,4 +25,18 @@ class OemPowerSettingsTest {
         assertNull(OemPowerSettings.makerOf("HMD Global", "Nokia"))
         assertNull(OemPowerSettings.makerOf("unknown", "generic"))
     }
+
+    @Test
+    fun `an Honor phone is sent to Honor's own manager first`() {
+        // MagicOS has no com.huawei.systemmanager since the split.
+        val first = OemPowerSettings.screensFor(OemPowerSettings.Maker.HUAWEI).first()
+        assertEquals("com.hihonor.systemmanager", first.first)
+    }
+
+    @Test
+    fun `only a Xiaomi parent is also sent to the help channel`() {
+        assertEquals(true, OemPowerSettings.opensHelpChannel(OemPowerSettings.Maker.XIAOMI, parent = true))
+        assertEquals(false, OemPowerSettings.opensHelpChannel(OemPowerSettings.Maker.XIAOMI, parent = false))
+        assertEquals(false, OemPowerSettings.opensHelpChannel(OemPowerSettings.Maker.SAMSUNG, parent = true))
+    }
 }

@@ -26,6 +26,10 @@ object DeviceOwnerProvisioning {
             put("android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM", signingChecksum(context))
             put("android.app.extra.PROVISIONING_SKIP_ENCRYPTION", true)
             put("android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED", true)
+            // Lets the setup wizard download the APK over mobile data (Android 11+; an unknown key
+            // is ignored before that). Without it a phone with a SIM and no Wi-Fi in reach was
+            // sent to a Wi-Fi picker it could not get past.
+            put("android.app.extra.PROVISIONING_USE_MOBILE_DATA", true)
         }.toString()
     }
 

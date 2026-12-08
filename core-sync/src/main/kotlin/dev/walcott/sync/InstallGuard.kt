@@ -257,8 +257,37 @@ object InstallGuard {
     /** Whether [entry] is kept for an answer at [nowMs] rather than being removed. */
     fun held(entry: UnauthorizedApp, nowMs: Long): Boolean = entry.holdUntilMs > nowMs
 
-    /** Whether to try removing [entry]'s app on this pass. */
-    fun dueForRemoval(entry: UnauthorizedApp, nowMs: Long): Boolean = !held(entry, nowMs)
+    /**
+     * Whether to try removing [entry]'s app on this pass: its hold is over — unless it is a
+     * [UnauthorizedApp.systemComponent] nobody has asked to remove yet. Those stay suspended and
+     * asked about for as long as it takes; the parent's "Remove" counts as the first attempt
+     * (see SyncManager.removeAppNow), and from then on they are retried like anything else.
+     */
+    fun dueForRemoval(entry: UnauthorizedApp, nowMs: Long): Boolean =
+        !held(entry, nowMs) && !(entry.systemComponent && entry.removalAttempts == 0)
+
+    /** Play and the makers' own stores, as the installer field names them. */
+    private val STORES = mapOf(
+        "com.android.vending" to "Google Play",
+        "com.sec.android.app.samsungapps" to "Galaxy Store",
+        "com.xiaomi.mipicks" to "GetApps",
+        "com.xiaomi.market" to "GetApps",
+        "com.heytap.market" to "App Market",
+        "com.oppo.market" to "App Market",
+        "com.huawei.appmarket" to "AppGallery",
+    )
+
+    /** The store's own name for an installer package, or null when it is not a store this knows. */
+    fun storeName(installer: String): String? = STORES[installer]
+
+    /**
+     * An app the store installed on its own account rather than a child installing something:
+     * no icon in the launcher, and it came from Play or a maker's store. Those stores fetch
+     * components silently — a service a preinstalled app needs, a system module — and to the
+     * guard they looked exactly like a child sneaking in a game, removed when the hold ran out.
+     */
+    fun isSystemComponent(installer: String, hasLauncher: Boolean): Boolean =
+        !hasLauncher && installer in STORES
 
     /**
      * The ledger under the family's current mode: in "watched" mode a new case is held for
@@ -284,7 +313,9 @@ object InstallGuard {
      */
     fun makeRoom(entries: List<UnauthorizedApp>, waiting: Int, nowMs: Long): List<UnauthorizedApp> {
         if (waiting <= 0) return entries
-        val toRemove = entries.filter { held(it, nowMs) }.sortedBy { it.atMs }.take(waiting).map { it.pkg }.toSet()
+        // Not a store's component: releasing its hold would not make room, since it is not removed.
+        val toRemove = entries.filter { held(it, nowMs) && !it.systemComponent }
+            .sortedBy { it.atMs }.take(waiting).map { it.pkg }.toSet()
         return entries.map { if (it.pkg in toRemove) it.copy(holdUntilMs = 0) else it }
     }
 

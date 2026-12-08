@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
 import dev.walcott.debug.DebugLog
+import dev.walcott.runHeld
 
 /**
  * Receives PackageInstaller status callbacks. On a Device Owner device the install is silent
@@ -28,6 +29,9 @@ class InstallReceiver : BroadcastReceiver() {
                 UpdateNotifications.notifyConfirmationNeeded(context, Intent(confirm))
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { context.startActivity(confirm) }
+                // A child without Device Owner: the update waits for whoever holds the phone,
+                // and the parent should know that is what it is waiting for.
+                reportToParent(context, UpdateErrors.PENDING_CONFIRMATION)
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 // Self-update: the process is normally restarted before this runs; tidy up if not.
@@ -38,23 +42,37 @@ class InstallReceiver : BroadcastReceiver() {
             else -> {
                 val detail = message?.let { ": $it" } ?: ""
                 UpdateCenter.report(UpdateUiState.Failed("install status $status$detail"))
-                if (keepsApkAfterFailure(status)) {
+                // The verdict on the session, which nothing else ever learns: the check that
+                // committed it reported "installing" and the next one only sees a build that
+                // did not install. On a child this is the parent's only way to hear of it.
+                reportToParent(context, UpdateErrors.installRefused(status, message))
+                val deviceOwner = isDeviceOwner(context)
+                if (keepsApkAfterFailure(status, deviceOwner)) {
                     // Somebody said no. The APK is fine, so it stays and the shade does not go
                     // quiet on it: the notification turns into the way back, and the button in
                     // settings installs what is already on disk without touching the network.
                     // Losing an update to one reflexive "Cancel" is not a thing this should do.
                     //
-                    // Not on a Device Owner child, though: there was no dialog to decline there,
-                    // so a blocked install is our own restriction misfiring, and the person who
-                    // can act on it is the parent — who hears about it through the child's
-                    // reported update error, not through a notification on the child's phone.
+                    // Not on a Device Owner child, though (see keepsApkAfterFailure): there was
+                    // no dialog to decline there, so a blocked install is our own restriction
+                    // misfiring, and the person who can act on it is the parent — who hears about
+                    // it through the refusal reported above, not through a notification here.
                     UpdateNotifications.cancel(context)
-                    if (!isDeviceOwner(context)) UpdateNotifications.notifyInstallDeclined(context)
+                    UpdateNotifications.notifyInstallDeclined(context)
                 } else {
                     UpdateNotifications.cancel(context)
                     discardApk(context)
                 }
             }
+        }
+    }
+
+    /** Records [code] as this child's update state and publishes it; nothing on a parent. */
+    private fun reportToParent(context: Context, code: String) {
+        val app = context.applicationContext as? dev.walcott.WalcottApplication ?: return
+        runHeld {
+            if (app.identityStore.current().role != dev.walcott.sync.Role.CHILD) return@runHeld
+            app.syncManager.recordUpdateError(code)
         }
     }
 

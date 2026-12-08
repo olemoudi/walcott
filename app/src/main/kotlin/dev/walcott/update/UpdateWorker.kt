@@ -28,7 +28,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             updater.checkAndUpdate(force = inputData.getBoolean(KEY_FORCE, false))
         }
         return when (outcome) {
-            UpdateCheckOutcome.TRANSIENT_FAILURE ->
+            UpdateCheckOutcome.TRANSIENT_FAILURE, UpdateCheckOutcome.UNREACHABLE ->
                 if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
             else -> Result.success()
         }

@@ -57,6 +57,30 @@ class PlayLinkTest {
     }
 
     @Test
+    fun `parses the app pages of the makers' own stores`() {
+        // Phones without Google services share from their maker's store instead.
+        assertEquals("com.duolingo", PlayLink.parsePackage("https://app.mi.com/details?id=com.duolingo&ref=share"))
+        assertEquals(
+            "com.whatsapp",
+            PlayLink.parsePackage("WhatsApp\nhttps://appgallery.huawei.com/app/detail?id=com.whatsapp"),
+        )
+        assertEquals("com.whatsapp", PlayLink.parsePackage("https://galaxystore.samsung.com/detail/com.whatsapp?session=x"))
+    }
+
+    @Test
+    fun `a store link that names no package is still rejected`() {
+        // AppGallery's own numeric ids, and a Galaxy Store page with nothing after /detail/.
+        assertNull(PlayLink.parsePackage("https://appgallery.huawei.com/app/C100126795"))
+        assertNull(PlayLink.parsePackage("https://galaxystore.samsung.com/detail/"))
+    }
+
+    @Test
+    fun `a link that only mentions play in its path is not a play page`() {
+        assertNull(PlayLink.parsePackage("https://example.com/play.google.com/details?id=com.spotify.music"))
+        assertNull(PlayLink.parsePackage("https://play.google.com.example.com/details?id=com.spotify.music"))
+    }
+
+    @Test
     fun `rejects free text with no package`() {
         assertNull(PlayLink.parsePackage("check out this cool app"))
         assertNull(PlayLink.parsePackage("nopackage"))

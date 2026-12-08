@@ -3,6 +3,7 @@ package dev.walcott.setup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -50,11 +51,15 @@ object DeviceSetupProbe {
             backgroundRestricted = backgroundRestricted(context),
             ringerGuardWanted = settings?.keepRingerAudible == true,
             dndAccessGranted = dndAccessGranted(context),
+            dndLiftable = dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(Build.VERSION.SDK_INT),
             // The policy stored here is already this member's (see SyncManager: a child saves
             // resolveForChild of what the parent sent), so the rules asked about are theirs.
             assistedWithoutRules = settings != null &&
                 settings.isAssistedMember(identity?.childId) &&
                 !settings.toFamilyConfig(emptySet()).hasAnyRule,
+            parent = identity?.effectiveMode == dev.walcott.sync.DeviceMode.PARENT,
+            unusedAppPauseOn = unusedAppPauseOn(context),
+            unknownAppsAllowed = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(true),
             oemKillsApps = OemPowerSettings.thisPhone() != null,
             oemBackgroundVisited = runCatching { DeviceSetupStore(context).oemBackgroundVisitedAt.first() > 0L }
                 .getOrDefault(true),
@@ -76,6 +81,24 @@ object DeviceSetupProbe {
                 ?.appStandbyBucket == android.app.usage.UsageStatsManager.STANDBY_BUCKET_RESTRICTED
         restrictedByUser || restrictedBucket
     }.getOrDefault(false)
+
+    /**
+     * Whether Android will pause this app when it goes unopened for months. Asked of androidx,
+     * which also knows the Play-services backport on Android 6-10; false when it cannot say.
+     */
+    suspend fun unusedAppPauseOn(context: Context): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val status = androidx.core.content.PackageManagerCompat.getUnusedAppRestrictionsStatus(context)
+                .get(2, java.util.concurrent.TimeUnit.SECONDS)
+            status in UNUSED_PAUSE_ENABLED
+        }.getOrDefault(false)
+    }
+
+    private val UNUSED_PAUSE_ENABLED = setOf(
+        androidx.core.content.UnusedAppRestrictionsConstants.API_30_BACKPORT,
+        androidx.core.content.UnusedAppRestrictionsConstants.API_30,
+        androidx.core.content.UnusedAppRestrictionsConstants.API_31,
+    )
 
     /** Whether the phone's owner has let Walcott change Do Not Disturb (see AudioGuard.liftDoNotDisturb). */
     fun dndAccessGranted(context: Context): Boolean = runCatching {
@@ -128,6 +151,15 @@ object DeviceSetupProbe {
             // The list of apps with Do Not Disturb access; like the listener list, there is no
             // per-app page to link to.
             DeviceRequirement.DND_ACCESS -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            // This app's own switch in "Install unknown apps".
+            // androidx's own answer to "where is that switch" on this version (the app's page from
+            // Android 12, the permission controller's screen before); it throws where the feature
+            // does not exist, which is never a phone this is unmet on, but a throw here is a crash.
+            DeviceRequirement.UNUSED_APP_PAUSE -> runCatching {
+                androidx.core.content.IntentCompat.createManageUnusedAppRestrictionsIntent(context, context.packageName)
+            }.getOrElse { appDetails(context) }
+            DeviceRequirement.INSTALL_UNKNOWN_APPS ->
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             DeviceRequirement.BATTERY_OPTIMIZATION ->
                 // The list, not the permission-gated direct prompt: no extra permission needed.
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)

@@ -62,6 +62,37 @@ class DeviceSetupTest {
     }
 
     @Test
+    fun `do not disturb access is not asked where Android no longer lets it lift anything`() {
+        // Android 15+: an app's filter only switches its own mode, never the person's.
+        val modes = healthy().copy(ringerGuardWanted = true, dndAccessGranted = false, dndLiftable = false)
+        assertFalse(DeviceRequirement.DND_ACCESS in DeviceSetup.unmet(modes))
+        assertTrue(dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(34))
+        assertFalse(dev.walcott.enforcement.AudioGuard.canLiftDoNotDisturb(35))
+    }
+
+    @Test
+    fun `a child without Device Owner is asked to let Walcott install its updates`() {
+        // Without it every update waited at a settings screen nobody had been told about.
+        val simple = healthy(deviceOwner = false).copy(unknownAppsAllowed = false)
+        assertTrue(DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.unmet(simple))
+        assertTrue(DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.reportable(DeviceSetup.unmet(simple)))
+        // A Device Owner installs silently, and a parent confirms its own updates in person.
+        assertFalse(
+            DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.applicable(healthy().copy(unknownAppsAllowed = false)),
+        )
+        val parent = healthy(enforcingChild = false, deviceOwner = false).copy(unknownAppsAllowed = false)
+        assertFalse(DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.applicable(parent))
+    }
+
+    @Test
+    fun `only a parent phone is asked to keep Android from pausing it`() {
+        val parent = healthy(enforcingChild = false, deviceOwner = false).copy(parent = true, unusedAppPauseOn = true)
+        assertTrue(DeviceRequirement.UNUSED_APP_PAUSE in DeviceSetup.unmet(parent))
+        assertFalse(DeviceRequirement.UNUSED_APP_PAUSE in DeviceSetup.unmet(parent.copy(unusedAppPauseOn = false)))
+        assertFalse(DeviceRequirement.UNUSED_APP_PAUSE in DeviceSetup.applicable(healthy().copy(unusedAppPauseOn = true)))
+    }
+
+    @Test
     fun `do not disturb access is never asked of a parent phone`() {
         val parent = healthy(enforcingChild = false, deviceOwner = false)
             .copy(ringerGuardWanted = true, dndAccessGranted = false)
@@ -282,6 +313,7 @@ class DeviceSetupTest {
             healthy(),
             healthy(deviceOwner = false),
             healthy(enforcingChild = false, deviceOwner = false),
+            healthy(enforcingChild = false, deviceOwner = false).copy(parent = true),
             healthy().copy(locationWanted = true, webFilterWanted = true),
             healthy(deviceOwner = false).copy(locationWanted = true, webFilterWanted = true),
         )
@@ -295,6 +327,8 @@ class DeviceSetupTest {
                 ignoringBatteryOptimizations = false,
                 webFilterRunning = false,
                 backgroundRestricted = true,
+                unknownAppsAllowed = false,
+                unusedAppPauseOn = true,
             )
             assertEquals(DeviceSetup.applicable(facts), DeviceSetup.applicable(broken))
             // And with everything broken, "unmet" is exactly "applicable".

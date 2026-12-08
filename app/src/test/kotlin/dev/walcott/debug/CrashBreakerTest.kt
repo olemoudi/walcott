@@ -90,4 +90,13 @@ class CrashBreakerTest {
         assertEquals(BreakerState.CLEAN, BreakerStateFormat.parse("x 168 0"))
         assertEquals(BreakerState.CLEAN, BreakerStateFormat.parse("-1 168 0"))
     }
+
+    @Test
+    fun `the start before the phone is opened already tries to update`() {
+        // A build that dies in Application.onCreate is otherwise a build nothing can replace.
+        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState(1, 170, 0)))
+        assertTrue(CrashBreakerRules.startsUnsafely(BreakerState(2, 170, 0)))
+        assertTrue(CrashBreakerRules.startsUnsafely(BreakerState(0, 170, 1_000)))
+        assertFalse(CrashBreakerRules.startsUnsafely(BreakerState.CLEAN))
+    }
 }

@@ -2440,11 +2440,15 @@ class SyncManager(
     private fun silentUninstall(pkg: String) {
         val dpm = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
         if (dpm?.isDeviceOwnerApp(context.packageName) != true) return
-        val sender = android.app.PendingIntent.getBroadcast(
+        // Mutable, like the updater's: PackageInstaller reports by filling EXTRA_STATUS into this
+        // intent, and an immutable one drops the fill-in — every result read as status -1. Safe
+        // because the intent is explicit (it names the receiver), so nothing can redirect it.
+        val sender = androidx.core.app.PendingIntentCompat.getBroadcast(
             context, pkg.hashCode(),
             android.content.Intent(context, UninstallResultReceiver::class.java),
-            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-        ).intentSender
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            true,
+        )!!.intentSender
         // Locked uninstalls are a rule for the person holding the phone — the adult being helped
         // who cannot delete the app they call their family on (see DeviceRestrictions.KEY_UNINSTALL)
         // — and the platform applies it to this app's own removals too ("User is restricted:
@@ -2608,11 +2612,13 @@ class SyncManager(
         val fresh = InstallGuard
             .fresh(installed, s.knownPackages, approved, s.unauthorizedApps.map { it.pkg }.toSet())
             .map {
+                val installer = repository.inventory.installerOf(it).orEmpty()
                 UnauthorizedApp(
                     pkg = it,
                     label = repository.inventory.label(it) ?: it,
                     atMs = now,
-                    installer = repository.inventory.installerOf(it).orEmpty(),
+                    installer = installer,
+                    systemComponent = InstallGuard.isSystemComponent(installer, repository.inventory.hasLauncher(it)),
                 )
             }
         val dropped = InstallGuard.overflow(s.unauthorizedApps, fresh, installed).map { it.pkg }.toSet()
@@ -3120,6 +3126,15 @@ class SyncManager(
         }
         publishSelf()
     }
+
+    /** Records a stretch of use with Walcott not running (see dev.walcott.setup.Downtime) and tells the parent. */
+    suspend fun recordDowntime(minutes: Int, atMs: Long) {
+        syncStore.update { it.copy(downtimeMinutes = minutes, downtimeAtMs = atMs, childVersion = it.childVersion + 1) }
+        runCatching { publishSelf() }
+    }
+
+    /** What [recordUpdateError] last recorded (see [dev.walcott.update.reportedUpdateError]). */
+    suspend fun currentUpdateError(): String = syncStore.current().updateError
 
     /** Records how the last self-update went, so the parent can see why a child is stuck. */
     suspend fun recordUpdateError(error: String) {
@@ -4973,6 +4988,11 @@ class SyncManager(
                     usageAccessOn = UsageAccess.granted(context),
                     appVersionCode = BuildConfig.VERSION_CODE,
                     appVersionName = BuildConfig.VERSION_NAME,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    androidRelease = Build.VERSION.RELEASE.orEmpty(),
+                    unavailableKeys = dev.walcott.enforcement.DeviceRestrictions.unavailableKeys(Build.VERSION.SDK_INT).toList(),
+                    downtimeMinutes = s.downtimeMinutes,
+                    downtimeAtMs = s.downtimeAtMs,
                     enforcement = EnforcementBackends.status(context),
                     pinWrongTotal = s.pinWrongTotal,
                     lastWrongPinMs = s.lastWrongPinMs,
@@ -5221,6 +5241,9 @@ class SyncManager(
             storageFreeBytes = storageFreeBytes(),
             appVersionCode = BuildConfig.VERSION_CODE,
             appVersionName = BuildConfig.VERSION_NAME,
+            sdkInt = Build.VERSION.SDK_INT,
+            androidRelease = Build.VERSION.RELEASE.orEmpty(),
+            securityPatch = Build.VERSION.SECURITY_PATCH.orEmpty(),
             logLines = dev.walcott.debug.DebugLog.tail(DIAG_LOG_LINES),
         )
         val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(id.familyKeyB64))
@@ -6434,6 +6457,7 @@ class SyncManager(
                     context, who, name, entry.pkg, snapshot.deviceId, snapshot.childId,
                     installer = entry.installer,
                     holdUntilMs = entry.holdUntilMs,
+                    systemComponent = entry.systemComponent,
                     // The same gate the extra-time answers use: a family that turned the app
                     // lock on asked for a gate in front of decisions, and "let it stay" is one.
                     quickAnswer = !identityStore.current().appLock,

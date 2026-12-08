@@ -417,6 +417,9 @@ class RemoteCommandRunner(
             UpdateCheckOutcome.UP_TO_DATE -> true to "up_to_date"
             UpdateCheckOutcome.INSTALL_STARTED -> true to "installing"
             UpdateCheckOutcome.TRANSIENT_FAILURE -> false to "download_failed"
+            UpdateCheckOutcome.UNREACHABLE -> false to dev.walcott.update.UpdateErrors.UNREACHABLE
+            // A forced update overrides the wait, so this is for completeness.
+            UpdateCheckOutcome.BACKING_OFF -> false to dev.walcott.update.UpdateErrors.BACKING_OFF
             UpdateCheckOutcome.INSTALL_FAILURE -> false to "install_failed"
             UpdateCheckOutcome.NO_SPACE -> false to "no_space"
             UpdateCheckOutcome.WAITING_FOR_PARENT -> true to "waiting_parent"

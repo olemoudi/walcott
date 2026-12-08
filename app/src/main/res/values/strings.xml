@@ -307,6 +307,7 @@
     <string name="enroll_mode_fallback">Simple install</string>
     <string name="enroll_do_title">1 · Set up with full protection</string>
     <string name="enroll_do_instructions">Best option: erase the child\'s phone (factory reset). On the first welcome screen, tap the screen 6 times to open the code scanner and scan this code. Walcott installs itself with protection the child can\'t remove.</string>
+    <string name="enroll_do_troubleshoot">If the phone says “Can\'t set up device”, reset it and try again. The six taps only work on phones with Google\'s setup screens: on one without Google services, use “Simple install” (or adb from a computer). A child\'s supervised Google account (Family Link) may be refused on a managed phone: add it after setup, or use a teen or adult account.</string>
     <string name="pairing_step_download">1 · Install the app</string>
     <string name="pairing_step_link">2 · Link the device</string>
     <string name="enroll_next">Next</string>
@@ -814,12 +815,14 @@
     <string name="req_web_filter_body">The blocked sites are loading normally. Another VPN app may have taken over — only one can run at a time.</string>
     <string name="req_location_permission_title">Allow location</string>
     <string name="req_location_permission_body">Your family asked to be able to find this phone, and right now it can\'t be located.</string>
+    <string name="location_precise_needed">Walcott needs the exact location, not an approximate one. In Permissions › Location, switch on “Use precise location”.</string>
     <string name="req_location_service_title">Turn on location</string>
     <string name="req_location_service_body">Location is switched off for the whole phone, so this device can\'t be found.</string>
     <string name="req_battery_title">Let Walcott run in the background</string>
     <string name="req_battery_body">Battery optimisation delays check-ins by hours while the app is closed — overnight, that means messages nobody sees until morning.</string>
     <string name="req_oem_background_title">Let Walcott start by itself</string>
     <string name="req_oem_background_body">This phone\'s maker closes apps in the background on its own and can stop Walcott from coming back. Tap Turn on and, on the screen that opens, allow Walcott to start automatically (\"Autostart\" or \"Auto launch\") and set its battery use to \"Unrestricted\".</string>
+    <string name="oem_help_channel_hint">For calls for help, also switch on “Floating notifications” and “Lock screen notifications”.</string>
     <string name="setup_action_turn_on">Turn on</string>
     <string name="setup_action_not_now">Not now</string>
     <string name="setup_dismiss_title">Hide this reminder?</string>
@@ -1261,11 +1264,13 @@
     <string name="unauthorized_app_title">Unapproved app on %1$s\'s phone</string>
     <string name="unauthorized_app_text">"%1$s" was installed without approval. It\'s blocked and is being removed.</string>
     <string name="unauthorized_app_text_held">"%1$s" was installed without approval. It\'s paused on their phone until you decide — removed on %2$s if you don\'t.</string>
+    <string name="unauthorized_app_text_component">"%1$s" was installed without approval, by a store and with no icon of its own — probably something the phone needs. It\'s paused on their phone until you decide, and is never removed by itself.</string>
     <string name="unauthorized_app_remove">Remove</string>
     <string name="unauthorized_app_allow">Let it stay</string>
     <string name="unauthorized_app_card_title">"%1$s" was installed without approval</string>
     <string name="unauthorized_app_card_state">It\'s blocked on their phone and is being removed.</string>
     <string name="unauthorized_app_card_state_held">Paused on their phone until you decide. Removed on %1$s if you don\'t.</string>
+    <string name="unauthorized_app_card_state_component">No icon of its own and installed by a store: probably something the phone needs. Paused until you decide, and never removed by itself.</string>
     <string name="unauthorized_app_card_state_unsuspended">Their phone couldn\'t block it — remove it from here.</string>
     <string name="unauthorized_app_card_stuck">Their phone has tried %1$d times to remove it and it is still there. It stays blocked and unusable, but it can only be uninstalled from that phone.</string>
     <string name="remote_result_removing">removing it</string>
@@ -1328,6 +1333,12 @@
     </plurals>
     <string name="restriction_gap_child">Some protections are switched on but not in force on this phone: %1$s</string>
     <string name="restriction_gap_mobile_data">Mobile data is off on that phone, and locking the mobile settings would take away the screen where anybody turns it back on — so it has been left unlocked. Switch mobile data on there and this applies itself.</string>
+    <string name="restriction_gap_location">If location is switched off on that phone, switch it on there: on Android 10 Walcott cannot do it itself, so it leaves the setting unlocked rather than lock it off.</string>
+    <string name="restriction_unavailable">Not available on Android %1$s</string>
+    <plurals name="downtime_child">
+        <item quantity="one">Walcott wasn\'t running on this phone for %1$d minute while it was in use (%2$s), so no rule applied. The phone\'s maker may be closing it: on the phone, let Walcott start automatically — its setup list shows where.</item>
+        <item quantity="other">Walcott wasn\'t running on this phone for %1$d minutes while it was in use (%2$s), so no rule applied. The phone\'s maker may be closing it: on the phone, let Walcott start automatically — its setup list shows where.</item>
+    </plurals>
     <plurals name="enforcement_gap_child">
         <item quantity="one">Self-test failed: %d app that should be blocked was not actually blocked on the device. Walcott re-applies the block on every check-in.</item>
         <item quantity="other">Self-test failed: %d apps that should be blocked were not actually blocked on the device. Walcott re-applies the block on every check-in.</item>
@@ -1400,6 +1411,8 @@
     <string name="diag_database_rebuilt">Started over: today\'s counters were lost</string>
     <string name="diag_battery_charging">%1$d%% (charging)</string>
     <string name="diag_version">App version</string>
+    <string name="diag_android">Android</string>
+    <string name="diag_android_value">%1$s (API %2$d) · security patch %3$s</string>
     <string name="diag_version_value">%1$s (%2$d)</string>
     <string name="diag_update_error">Last update</string>
     <string name="diag_suspend_failures">Refused to block</string>
@@ -1413,6 +1426,10 @@
     <string name="remote_result_waiting_parent">waiting for your phone to update first</string>
     <string name="remote_result_waiting_wifi">waiting for Wi-Fi to download it</string>
     <string name="remote_result_busy">busy with another update check — try again in a moment</string>
+    <string name="remote_result_backing_off">the last try did not install; it will try again later</string>
+    <string name="remote_result_unreachable">it could not reach the update server (no internet?)</string>
+    <string name="remote_result_pending_confirmation">waiting for whoever has the phone to tap Install</string>
+    <string name="remote_result_install_refused">Android refused to install it (%1$s)</string>
     <!-- Family backup / restore -->
     <string name="backup_card_title">Family backup</string>
     <string name="backup_card_desc">An encrypted file with the family\'s keys and rules. If this phone is lost or broken, restore it on a new one and the children keep obeying — no re-enrollment.</string>
@@ -1782,6 +1799,7 @@
     <string name="ringer_state_silent">This phone is on silent right now.</string>
     <string name="ringer_dnd_blocked">Do Not Disturb is on, and that phone hasn\'t let Walcott switch it off. Walcott asks for that on the phone itself; once allowed, this puts itself right.</string>
     <string name="ringer_dnd_stuck">Do Not Disturb is filtering calls on that phone right now, and Walcott has not been able to switch it off. It has the permission, so something on the phone itself is holding it — check Do Not Disturb in its Settings.</string>
+    <string name="ringer_dnd_mode">That phone has a Do Not Disturb mode on, and Android no longer lets apps switch it off. On the phone, open that mode in Settings › Modes and allow calls from starred contacts and repeat callers, so the family still gets through.</string>
     <plurals name="ringer_restores">
         <item quantity="one">Put back once since it was set up.</item>
         <item quantity="other">Put back %1$d times since it was set up.</item>
@@ -1844,6 +1862,10 @@
     <string name="req_notification_access_body">Your family asked to keep a log of what arrives on this phone, so they can answer \"did it arrive?\" without you having to read your screen to them. Nobody but you can grant this. If Android says the setting is restricted, open Walcott\'s App info, tap ⋮, choose “Allow restricted settings” and try again.</string>
     <string name="req_dnd_access_title">Let Walcott switch off Do Not Disturb</string>
     <string name="req_dnd_access_body">Your family asked for this phone to keep ringing, so they can always reach you. Do Not Disturb silences calls anyway, and only you can let Walcott switch it off. If Android says the setting is restricted, open Walcott\'s App info, tap ⋮, choose “Allow restricted settings” and try again.</string>
+    <string name="req_install_unknown_title">Let Walcott update itself</string>
+    <string name="req_install_unknown_body">Walcott\'s updates don\'t come from an app store, so Android asks you to allow them once: switch on “Allow from this source”. Until then, every update waits.</string>
+    <string name="req_unused_pause_title">Don\'t let Android pause Walcott</string>
+    <string name="req_unused_pause_body">If Walcott goes a few months without being opened, Android pauses it: it loses its permissions and stops alerting you when somebody asks for help, for an app, or for an emergency release. Switch off “Pause app activity if unused”.</string>
 
     <!-- Device protection, grouped: tampering, settings changed by accident, apps. -->
     <string name="restriction_group_tamper">Tampering</string>

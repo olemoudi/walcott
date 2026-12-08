@@ -446,6 +446,9 @@ data class SyncState(
     val lastCommandAck: CommandAck? = null,
     /** Why the last self-update attempt failed ("" = the last check was clean). */
     val updateError: String = "",
+    /** The last time this phone was in use while Walcott was not running (see ChildSnapshot.downtimeMinutes). */
+    val downtimeMinutes: Int = 0,
+    val downtimeAtMs: Long = 0,
     /** Blocked-but-not-suspended packages from the last heartbeat self-test (capped; [] = passed). */
     val enforcementGaps: List<String> = emptyList(),
     /** Device-protection keys the phone refused (see ChildSnapshot.restrictionGaps). */

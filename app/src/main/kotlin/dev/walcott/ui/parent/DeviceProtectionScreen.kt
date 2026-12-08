@@ -123,6 +123,9 @@ fun DeviceProtectionScreen(
     } else {
         overrides?.deviceRestrictions ?: settings.deviceRestrictions
     }
+    // The phones these switches reach: this member's, or the whole family's.
+    val snapshots by viewModel.children.collectAsStateWithLifecycle()
+    val phones = remember(snapshots, childId) { snapshots.filter { childId == null || it.childId == childId } }
 
     Column(Modifier.fillMaxSize()) {
         WalcottTopBar(stringResource(R.string.nav_protection_title), onBack)
@@ -156,9 +159,12 @@ fun DeviceProtectionScreen(
                 item(key = "rows-${group.name}") {
                     CardGroup {
                         rows.forEachIndexed { index, restriction ->
+                            val releases = unavailableReleases(restriction.key, phones)
                             RestrictionRow(
                                 title = stringResource(restriction.titleRes),
                                 description = stringResource(restriction.descRes),
+                                unavailable = releases.takeIf { it.isNotEmpty() }
+                                    ?.let { stringResource(R.string.restriction_unavailable, it.joinToString()) },
                                 checked = restriction.key in enabledKeys,
                                 enabled = editable,
                                 position = cardPosition(index, rows.size),
@@ -218,6 +224,16 @@ fun DeviceProtectionScreen(
     }
 }
 
+/**
+ * The Android releases, among [phones], that cannot honour [key] (ChildSnapshot.unavailableKeys),
+ * lowest first; empty when every phone can — or none has said.
+ */
+internal fun unavailableReleases(key: String, phones: List<dev.walcott.sync.ChildSnapshot>): List<String> =
+    phones.filter { key in it.unavailableKeys }
+        .sortedBy { it.sdkInt }
+        .map { it.androidRelease.ifBlank { it.sdkInt.toString() } }
+        .distinct()
+
 @Composable
 private fun RestrictionRow(
     title: String,
@@ -226,6 +242,8 @@ private fun RestrictionRow(
     onToggle: (Boolean) -> Unit,
     enabled: Boolean = true,
     position: CardPosition = CardPosition.Single,
+    /** What this switch cannot do on some phone it reaches ("Not available on Android 12"), if anything. */
+    unavailable: String? = null,
 ) {
     val spacing = Tokens.spacing
     WalcottCard(position = position) {
@@ -237,6 +255,14 @@ private fun RestrictionRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (unavailable != null) {
+                    Text(
+                        unavailable,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(top = spacing.xs),
+                    )
+                }
             }
             Spacer(Modifier.width(spacing.md))
             Switch(checked = checked, enabled = enabled, onCheckedChange = onToggle)

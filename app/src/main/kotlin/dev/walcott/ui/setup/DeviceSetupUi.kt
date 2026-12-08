@@ -17,8 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Timer
@@ -321,8 +323,20 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onFixed() else DeviceSetupProbe.openFix(context, DeviceRequirement.NOTIFICATIONS)
     }
-    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onFixed() else DeviceSetupProbe.openFix(context, DeviceRequirement.LOCATION_PERMISSION)
+    // Fine and coarse together: from Android 12 a request for fine alone is ignored outright, and
+    // the dialog lets the person pick "Approximate", which is not enough to find a phone.
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        when {
+            grants[Manifest.permission.ACCESS_FINE_LOCATION] == true -> onFixed()
+            else -> {
+                if (grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+                    android.widget.Toast.makeText(
+                        context, context.getString(R.string.location_precise_needed), android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                DeviceSetupProbe.openFix(context, DeviceRequirement.LOCATION_PERMISSION)
+            }
+        }
     }
     // Consent for the DNS tunnel: prepare() returns an intent when the user must agree, and null
     // when they already have (which is always the case on a Device Owner child).
@@ -343,7 +357,7 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
             }
         }
         DeviceRequirement.LOCATION_PERMISSION -> {
-            { location.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+            { location.launch(LOCATION_PERMISSIONS) }
         }
         DeviceRequirement.WEB_FILTER -> {
             {
@@ -365,8 +379,24 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
                 // Counted as done once the screen has been opened: what is switched there cannot
                 // be read back (see OemPowerSettings), and a card that could never clear would
                 // teach people to ignore the ones that can.
-                if (dev.walcott.setup.OemPowerSettings.open(context)) {
-                    scope.launch {
+                scope.launch {
+                    // A Xiaomi parent also gets the help-call channel, whose pop-ups MIUI starts off.
+                    val app = context.applicationContext as? dev.walcott.WalcottApplication
+                    val parent = runCatching {
+                        app?.identityStore?.current()?.effectiveMode == dev.walcott.sync.DeviceMode.PARENT
+                    }.getOrDefault(false)
+                    val maker = dev.walcott.setup.OemPowerSettings.thisPhone()
+                    val channel = if (dev.walcott.setup.OemPowerSettings.opensHelpChannel(maker, parent)) {
+                        dev.walcott.sync.SyncNotifications.helpChannelSettings(context)
+                    } else {
+                        null
+                    }
+                    if (dev.walcott.setup.OemPowerSettings.open(context, maker, then = channel)) {
+                        if (channel != null) {
+                            android.widget.Toast.makeText(
+                                context, context.getString(R.string.oem_help_channel_hint), android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
                         runCatching { dev.walcott.setup.DeviceSetupStore(context.applicationContext).markOemBackgroundVisited() }
                         onFixed()
                     }
@@ -378,6 +408,12 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
         }
     }
 }
+
+/** What asking for location means since Android 12: both, or the request is ignored. */
+internal val LOCATION_PERMISSIONS = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
 
 private fun startWebFilter(context: Context) {
     runCatching { dev.walcott.net.VpnController.apply(context, true) }
@@ -391,6 +427,8 @@ internal fun iconFor(requirement: DeviceRequirement): ImageVector = when (requir
     DeviceRequirement.WEB_FILTER -> Icons.Outlined.Language
     DeviceRequirement.LOCATION_PERMISSION, DeviceRequirement.LOCATION_SERVICE -> Icons.Outlined.LocationOff
     DeviceRequirement.DND_ACCESS -> Icons.Outlined.DoNotDisturbOn
+    DeviceRequirement.INSTALL_UNKNOWN_APPS -> Icons.Outlined.SystemUpdate
+    DeviceRequirement.UNUSED_APP_PAUSE -> Icons.Outlined.HourglassBottom
     DeviceRequirement.BATTERY_OPTIMIZATION -> Icons.Outlined.BatteryAlert
     DeviceRequirement.BACKGROUND_RESTRICTION -> Icons.Outlined.BatteryAlert
     DeviceRequirement.OEM_BACKGROUND -> Icons.Outlined.RestartAlt

@@ -23,8 +23,19 @@ enum class UpdateCheckOutcome {
     UP_TO_DATE,
     /** An install session was committed (silent on owners; confirmation elsewhere). */
     INSTALL_STARTED,
-    /** Transient problem (network fetch/download) — worth retrying with backoff. */
+    /** Transient problem (the download) — worth retrying with backoff. */
     TRANSIENT_FAILURE,
+    /**
+     * version.json could not be fetched at all: no network, or none that reaches GitHub. Its own
+     * outcome because "could not download the update" sent a parent looking at a download that
+     * never started. Retried like [TRANSIENT_FAILURE].
+     */
+    UNREACHABLE,
+    /**
+     * The newer build was tried recently and did not install, so this check left it alone (see
+     * [retryDelayAfter]). Nothing failed THIS time; reporting it as a download failure did.
+     */
+    BACKING_OFF,
     /** The install session itself failed — retrying immediately won't help. */
     INSTALL_FAILURE,
     /** Canary gate: a newer build exists but the parent isn't running it yet (see [waitsForParent]). */
@@ -77,13 +88,14 @@ class Updater(private val context: Context) {
      * concurrent run would abort the other's half-written session, and both would download
      * the full APK. A second caller reports [UpdateCheckOutcome.BUSY] and lets the first finish.
      */
-    suspend fun checkAndUpdate(force: Boolean = false): UpdateCheckOutcome {
+    suspend fun checkAndUpdate(force: Boolean = false, rescue: Boolean = false): UpdateCheckOutcome {
         if (!updateMutex.tryLock()) {
             DebugLog.i(TAG, "update check already in flight; skipping")
             return UpdateCheckOutcome.BUSY
         }
         try {
-            return doCheckAndUpdate(force)
+            // Any check in a process whose start-ups keep dying is a rescue, whoever asked for it.
+            return doCheckAndUpdate(force, rescue || dev.walcott.debug.CrashBreaker.startsUnsafely)
         } finally {
             updateMutex.unlock()
         }
@@ -155,8 +167,12 @@ class Updater(private val context: Context) {
      */
     private suspend fun childWaitsForParent(info: UpdateInfo): Boolean {
         val app = context.applicationContext as? WalcottApplication ?: return false
-        if (app.identityStore.current().role != dev.walcott.sync.Role.CHILD) return false
-        return waitsForParent(info.versionCode, app.syncManager.parentAppVersionCode(), app.syncManager.parentUnheardMs())
+        // Guarded: the family's stores are what a start-up that crashed may not have brought up,
+        // and a check that throws here is an update that never happens. No answer, no canary.
+        return runCatching {
+            if (app.identityStore.current().role != dev.walcott.sync.Role.CHILD) return@runCatching false
+            waitsForParent(info.versionCode, app.syncManager.parentAppVersionCode(), app.syncManager.parentUnheardMs())
+        }.getOrDefault(false)
     }
 
     /** True when the policy restricts updates to Wi-Fi and the active connection is metered. */
@@ -165,7 +181,9 @@ class Updater(private val context: Context) {
         // The switch says "child devices", and the parent is the family's update canary: children
         // only ever follow up to the parent's own build, so a parent held back by Wi-Fi holds the
         // whole family back with it.
-        if (app.identityStore.current().effectiveMode == dev.walcott.sync.DeviceMode.PARENT) return false
+        val parent = runCatching { app.identityStore.current().effectiveMode == dev.walcott.sync.DeviceMode.PARENT }
+            .getOrDefault(false)
+        if (parent) return false
         val wifiOnly = runCatching { app.repository.settingsFlow.first().updateWifiOnly }.getOrDefault(false)
         if (!wifiOnly) return false
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
@@ -173,14 +191,20 @@ class Updater(private val context: Context) {
         return runCatching { cm.isActiveNetworkMetered }.getOrDefault(false)
     }
 
-    private suspend fun doCheckAndUpdate(force: Boolean): UpdateCheckOutcome = withContext(Dispatchers.IO) {
-        DebugLog.i(TAG, "checking for update")
+    /**
+     * [rescue]: start-ups keep dying (see CrashBreaker.startsUnsafely), so this build may be what
+     * is broken. The canary and Wi-Fi-only gates are skipped — both are policy, both read the
+     * family's stores, and a crash-looping child waiting for Wi-Fi or for its parent is a child
+     * that stays broken — while every gate that is a fact still holds.
+     */
+    private suspend fun doCheckAndUpdate(force: Boolean, rescue: Boolean = false): UpdateCheckOutcome = withContext(Dispatchers.IO) {
+        DebugLog.i(TAG, if (rescue) "checking for update (rescue: start-ups keep failing)" else "checking for update")
         UpdateCenter.report(UpdateUiState.Checking)
         val info = runCatching { fetchInfo() }.onFailure { DebugLog.w(TAG, "fetch failed", it) }.getOrNull()
         if (info == null) {
             DebugLog.w(TAG, "no version info")
             UpdateCenter.report(UpdateUiState.Failed("fetch"))
-            return@withContext UpdateCheckOutcome.TRANSIENT_FAILURE
+            return@withContext UpdateCheckOutcome.UNREACHABLE
         }
         val current = currentVersionCode()
         DebugLog.i(TAG, "installed=$current latest=${info.versionCode}")
@@ -193,10 +217,10 @@ class Updater(private val context: Context) {
         val staged = stagedUpdate()
         val step = nextUpdateStep(
             isNewer = info.isNewerThan(current),
-            parentIsBehind = childWaitsForParent(info),
+            parentIsBehind = !rescue && childWaitsForParent(info),
             hasStagedApk = staged != null,
             trustedUrl = trustedApkUrl(info.apk),
-            metered = wifiOnlyBlocks(),
+            metered = !rescue && wifiOnlyBlocks(),
             enoughSpace = context.cacheDir.usableSpace >= REQUIRED_FREE_BYTES,
             force = force,
             backingOff = attempts().backingOff(info.versionCode, System.currentTimeMillis()),
@@ -231,7 +255,7 @@ class Updater(private val context: Context) {
                 val tried = attempts()
                 DebugLog.w(TAG, "leaving ${info.versionName} alone: tried ${tried.attempts} time(s) without installing")
                 UpdateCenter.report(UpdateUiState.Failed("did not install; trying again later"))
-                return@withContext UpdateCheckOutcome.TRANSIENT_FAILURE
+                return@withContext UpdateCheckOutcome.BACKING_OFF
             }
             UpdateStep.UNTRUSTED_URL -> {
                 DebugLog.e(TAG, "refusing an APK url outside the release host: ${info.apk}")
@@ -297,7 +321,11 @@ class Updater(private val context: Context) {
             .onFailure { DebugLog.e(TAG, "install failed", it) }
             .exceptionOrNull()
         // Whatever happened, close the window now rather than letting it time out.
-        if (lifted) reArmInstallBlock()
+        when (lifted) {
+            Lift.POLICY -> reArmInstallBlock()
+            Lift.RAW -> putRawInstallBlockBack()
+            Lift.NONE -> Unit
+        }
         if (installError != null) {
             UpdateCenter.report(UpdateUiState.Failed("install: ${installError.javaClass.simpleName}"))
             return UpdateCheckOutcome.INSTALL_FAILURE
@@ -315,11 +343,16 @@ class Updater(private val context: Context) {
      * stored exemption, so it can't be observed as an open window and can't cut short a
      * legitimate one the parent or child opened.
      */
-    private suspend fun liftInstallBlockIfNeeded(): Boolean {
-        if (!isDeviceOwner()) return false
-        val app = context.applicationContext as? WalcottApplication ?: return false
-        val keys = runCatching { app.repository.settingsFlow.first().restrictionKeysToApply() }.getOrNull() ?: return false
-        if (DeviceRestrictions.KEY_INSTALLS !in keys) return false
+    private suspend fun liftInstallBlockIfNeeded(): Lift {
+        if (!isDeviceOwner()) return Lift.NONE
+        val app = context.applicationContext as? WalcottApplication ?: return Lift.NONE
+        val read = runCatching { app.repository.settingsFlow.first().restrictionKeysToApply() }
+        // The family's rules could not be read at all — a start-up that crashed before bringing
+        // them up (see CrashBreaker.startsUnsafely). The block is still in force, so it is lifted
+        // as itself, by what the system says rather than by the rules.
+        if (read.isFailure) return liftRawInstallBlock()
+        val keys = read.getOrNull() ?: return Lift.NONE
+        if (DeviceRestrictions.KEY_INSTALLS !in keys) return Lift.NONE
         DebugLog.i(TAG, "install blocked by DISALLOW_INSTALL_APPS; lifting it for this commit")
         val until = System.currentTimeMillis() + COMMIT_WINDOW_MS
         return runCatching {
@@ -330,7 +363,31 @@ class Updater(private val context: Context) {
             // Without it the block stayed off until the next watchdog pass, a quarter of an
             // hour of open sideloading on a phone whose parent believes installs are blocked.
             dev.walcott.enforcement.InstallBlockAlarm.arm(context, until)
-        }.onFailure { DebugLog.e(TAG, "failed to lift install block", it) }.isSuccess
+        }.onFailure { DebugLog.e(TAG, "failed to lift install block", it) }
+            .fold(onSuccess = { Lift.POLICY }, onFailure = { Lift.NONE })
+    }
+
+    /** How the install block was lifted around a commit, which decides how it goes back. */
+    private enum class Lift { NONE, POLICY, RAW }
+
+    /** Lifts DISALLOW_INSTALL_APPS directly, when it is in force; see [liftInstallBlockIfNeeded]. */
+    private fun liftRawInstallBlock(): Lift = runCatching {
+        val dpm = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+        val admin = dev.walcott.WalcottAdminReceiver.componentName(context)
+        if (!dpm.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_INSTALL_APPS)) return Lift.NONE
+        DebugLog.w(TAG, "the rules are unreadable; lifting the install block itself for this commit")
+        dpm.clearUserRestriction(admin, android.os.UserManager.DISALLOW_INSTALL_APPS)
+        Lift.RAW
+    }.getOrDefault(Lift.NONE)
+
+    private fun putRawInstallBlockBack() {
+        runCatching {
+            val dpm = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+            dpm.addUserRestriction(
+                dev.walcott.WalcottAdminReceiver.componentName(context),
+                android.os.UserManager.DISALLOW_INSTALL_APPS,
+            )
+        }.onFailure { DebugLog.e(TAG, "failed to put the install block back", it) }
     }
 
     /**

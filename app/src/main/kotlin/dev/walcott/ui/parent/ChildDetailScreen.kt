@@ -533,6 +533,10 @@ fun ChildDetailScreen(
             if (snapshot != null && snapshot.restrictionGaps.isNotEmpty()) {
                 item { RestrictionGapCard(snapshot.restrictionGaps) }
             }
+            // --- Used while Walcott was not running: a maker's killer, or autostart switched off ---
+            if (snapshot != null && dev.walcott.setup.Downtime.shown(snapshot.downtimeAtMs, System.currentTimeMillis())) {
+                item { DowntimeCard(snapshot.downtimeMinutes, snapshot.downtimeAtMs) }
+            }
             // --- A second user or cloned apps: a phone inside the phone with no rules in it ---
             if (snapshot != null) {
                 items(snapshot.otherSpaces, key = { "space${it.serial}${it.kind}" }) { space ->
@@ -1492,6 +1496,12 @@ private fun EnrollInstallStep(mode: EnrollMode) {
         Text(stringResource(R.string.enroll_do_instructions), style = MaterialTheme.typography.bodyMedium)
         val payload = remember(context) { DeviceOwnerProvisioning.qrPayload(context) }
         QrCard(rememberQrBitmap(payload, size = 200.dp))
+        // What goes wrong on real phones, under the code so the first read stays three steps.
+        Text(
+            stringResource(R.string.enroll_do_troubleshoot),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     } else {
         Text(stringResource(R.string.pairing_step_download), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.qr_instructions), style = MaterialTheme.typography.bodyMedium)
@@ -1881,8 +1891,10 @@ private fun UnauthorizedAppCard(
                         when {
                             entry.installer == dev.walcott.sync.SyncNotifications.PLAY_STORE ->
                                 stringResource(R.string.unauthorized_app_installer_play)
-                            entry.installer.isNotBlank() ->
-                                stringResource(R.string.unauthorized_app_installer_other, entry.installer)
+                            entry.installer.isNotBlank() -> stringResource(
+                                R.string.unauthorized_app_installer_other,
+                                dev.walcott.sync.InstallGuard.storeName(entry.installer) ?: entry.installer,
+                            )
                             else -> stringResource(R.string.unauthorized_app_installer_unknown)
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -1906,6 +1918,9 @@ private fun UnauthorizedAppCard(
             Text(
                 when {
                     stuck -> stringResource(R.string.unauthorized_app_card_stuck, entry.removalAttempts)
+                    // A store's own component: never removed on a timer (see InstallGuard.dueForRemoval).
+                    entry.systemComponent && entry.removalAttempts == 0 && entry.suspended ->
+                        stringResource(R.string.unauthorized_app_card_state_component)
                     heldUntil != null && entry.suspended -> stringResource(R.string.unauthorized_app_card_state_held, heldUntil)
                     // Suspension is the promise being made on this screen, so a device that
                     // could not deliver it says so instead of implying the app is harmless now.
@@ -1956,6 +1971,35 @@ private fun EnforcementGapCard(count: Int) {
 }
 
 /**
+ * The phone was used for a while with Walcott not running (see dev.walcott.setup.Downtime): no
+ * rule applied for those minutes. Usually the maker's app killer or its "autostart" switch, which
+ * the phone's own setup list has just put back in front of whoever holds it.
+ */
+@Composable
+private fun DowntimeCard(minutes: Int, atMs: Long) {
+    val spacing = Tokens.spacing
+    val color = MaterialTheme.colorScheme.error
+    val context = LocalContext.current
+    val at = remember(atMs) {
+        android.text.format.DateUtils.formatDateTime(
+            context, atMs,
+            android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_SHOW_TIME,
+        )
+    }
+    WalcottCard(color = color.copy(alpha = 0.12f)) {
+        Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(spacing.md))
+            Text(
+                pluralStringResource(R.plurals.downtime_child, minutes, minutes, at),
+                style = MaterialTheme.typography.bodyMedium,
+                color = color,
+            )
+        }
+    }
+}
+
+/**
  * Protections that are switched on and not in force on that phone.
  *
  * Two different reasons wear this card, and one of them is fixable in a way worth naming: the
@@ -1983,6 +2027,16 @@ private fun RestrictionGapCard(keys: List<String>) {
                 if (dev.walcott.enforcement.DeviceRestrictions.KEY_MOBILE_NETWORKS in keys) {
                     Text(
                         stringResource(R.string.restriction_gap_mobile_data),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = color,
+                        modifier = Modifier.padding(top = spacing.xs),
+                    )
+                }
+                // The other lock held back on purpose: Android 10 cannot switch location on past
+                // it (see DeviceRestrictions.locksLocationOff).
+                if (dev.walcott.enforcement.DeviceRestrictions.KEY_LOCATION in keys) {
+                    Text(
+                        stringResource(R.string.restriction_gap_location),
                         style = MaterialTheme.typography.bodySmall,
                         color = color,
                         modifier = Modifier.padding(top = spacing.xs),
@@ -2150,7 +2204,8 @@ private fun RemoteFixCard(
             )
 
             // A child that couldn't self-update is the case "Update now" exists for; say why.
-            if (snapshot.updateError.isNotBlank()) {
+            // An install under way needs no line: the version shown changes when it lands.
+            if (snapshot.updateError.isNotBlank() && snapshot.updateError != dev.walcott.update.UpdateErrors.INSTALLING) {
                 Text(
                     if (waitingForParent) {
                         stringResource(R.string.child_update_waiting_parent)
@@ -2315,7 +2370,13 @@ private fun RemoteFixRow(title: String, description: String, emphasized: Boolean
  * family's own Wi-Fi-only policy. Shared with the diagnostics screen so one list decides what
  * counts as a problem there and what gets painted red here.
  */
-internal val UPDATE_WAITS_ON_PURPOSE = setOf("waiting_parent", "waiting_wifi")
+internal val UPDATE_WAITS_ON_PURPOSE = setOf(
+    "waiting_parent",
+    "waiting_wifi",
+    // Not stuck either: on its way in, or waiting for the person holding the phone to confirm.
+    dev.walcott.update.UpdateErrors.INSTALLING,
+    dev.walcott.update.UpdateErrors.PENDING_CONFIRMATION,
+)
 
 internal fun remoteResultLabel(context: android.content.Context, detail: String): String = when (detail) {
     "up_to_date" -> context.getString(R.string.remote_result_up_to_date)
@@ -2342,9 +2403,20 @@ internal fun remoteResultLabel(context: android.content.Context, detail: String)
     "waiting_parent" -> context.getString(R.string.remote_result_waiting_parent)
     "waiting_wifi" -> context.getString(R.string.remote_result_waiting_wifi)
     "busy" -> context.getString(R.string.remote_result_busy)
+    dev.walcott.update.UpdateErrors.BACKING_OFF -> context.getString(R.string.remote_result_backing_off)
+    dev.walcott.update.UpdateErrors.UNREACHABLE -> context.getString(R.string.remote_result_unreachable)
+    dev.walcott.update.UpdateErrors.PENDING_CONFIRMATION ->
+        context.getString(R.string.remote_result_pending_confirmation)
     "diag_sent" -> context.getString(R.string.remote_result_diag_sent)
     "expired" -> context.getString(R.string.remote_result_expired)
-    else -> if (detail.contains('_')) context.getString(R.string.remote_result_notified) else detail
+    else -> when {
+        dev.walcott.update.UpdateErrors.isInstallRefused(detail) -> context.getString(
+            R.string.remote_result_install_refused,
+            dev.walcott.update.UpdateErrors.refusalDetail(detail),
+        )
+        detail.contains('_') -> context.getString(R.string.remote_result_notified)
+        else -> detail
+    }
 }
 
 /**

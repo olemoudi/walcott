@@ -1013,6 +1013,13 @@ data class UnauthorizedApp(
      * before this field reads and writes, and they remove — which is what they always did.
      */
     val holdUntilMs: Long = 0,
+    /**
+     * No launcher icon, and installed by Play or a maker's store: a component the store fetched
+     * on its own account (see [InstallGuard.isSystemComponent]). Still suspended and asked about,
+     * but never removed unless the parent says so — removing what the store will put back, or
+     * what another app needs, is not something to do on a timer.
+     */
+    val systemComponent: Boolean = false,
 )
 
 /** How a child device says a [RemoteCommand] went, echoed back in its snapshot. */
@@ -1093,6 +1100,26 @@ data class ChildSnapshot(
     /** The child app's build (BuildConfig versionCode/Name); 0/"" = unknown/legacy. */
     val appVersionCode: Int = 0,
     val appVersionName: String = "",
+    /**
+     * The phone's Android: its API level and its release name ("16"). 0/"" from a child before
+     * 170 — unknown, never "old". What the parent says a switch cannot do on this phone, and the
+     * ringer card's account of Do Not Disturb, depend on it.
+     */
+    val sdkInt: Int = 0,
+    val androidRelease: String = "",
+    /**
+     * Device-protection keys (from `DeviceRestrictions`) this phone's Android cannot honour in
+     * full — the default-apps lock before Android 14, the Wi-Fi on/off half before 13 — so the
+     * parent's switch can say so instead of looking like it works. Empty from a child before 170.
+     */
+    val unavailableKeys: List<String> = emptyList(),
+    /**
+     * Screen-on minutes during which Walcott was not running on this phone, last time it happened,
+     * and when that was measured (0 = never): what a maker's app killer, or an "autostart" switch
+     * turned off, leaves behind (see `Downtime` in the app). From 170.
+     */
+    val downtimeMinutes: Int = 0,
+    val downtimeAtMs: Long = 0,
     /** Active enforcement backend on this device: "device_owner" | "accessibility" | "none". */
     val enforcement: String = EnforcementStatus.UNKNOWN,
     /** Cumulative wrong parent-PIN attempts on this device, and the last one's wall-clock time. */
@@ -1565,6 +1592,10 @@ data class DiagPayload(
     val storageFreeBytes: Long = -1,
     val appVersionCode: Int = 0,
     val appVersionName: String = "",
+    /** The phone's Android: API level, release ("16") and security patch date; 0/"" before 170. */
+    val sdkInt: Int = 0,
+    val androidRelease: String = "",
+    val securityPatch: String = "",
     /** Tail of the child's debug log, oldest first, trimmed to fit the message cap. */
     val logLines: List<String> = emptyList(),
 )

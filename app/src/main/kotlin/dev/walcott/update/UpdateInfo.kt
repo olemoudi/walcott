@@ -82,9 +82,15 @@ fun apkIsInstallable(
  * check. Anything else means the file, the storage or the device is the problem, and keeping
  * fifty megabytes of it helps nobody.
  */
-fun keepsApkAfterFailure(status: Int): Boolean =
-    status == android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED ||
-        status == android.content.pm.PackageInstaller.STATUS_FAILURE_BLOCKED
+fun keepsApkAfterFailure(status: Int, deviceOwner: Boolean = false): Boolean =
+    // Not on a Device Owner: there is no dialog to cancel there, and a kept APK is installed
+    // again by every check (a staged APK outranks the wait after a failed install, see
+    // [nextUpdateStep]) — a blocked install re-committed every half hour, forever. Thrown away,
+    // the build goes through the [retryDelayAfter] wait like any other failure.
+    !deviceOwner && (
+        status == android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED ||
+            status == android.content.pm.PackageInstaller.STATUS_FAILURE_BLOCKED
+        )
 
 /**
  * The builds this phone has tried to install and not yet got past: which one, how many times, and

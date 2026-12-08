@@ -37,6 +37,16 @@ object CrashBreakerRules {
      */
     const val LOOP_FAILURES_TO_TRIP = 5
 
+    /**
+     * Early crashes in a row after which a start is treated as unsafe ([CrashBreaker.startsUnsafely]):
+     * one short of tripping, so the start before the phone is opened already tries to update.
+     */
+    const val STARTS_UNSAFELY_AFTER = 2
+
+    /** See [CrashBreaker.startsUnsafely]. */
+    fun startsUnsafely(state: BreakerState): Boolean =
+        state.safeModeSinceMs > 0 || state.earlyCrashes >= STARTS_UNSAFELY_AFTER
+
     /** And for at least this long: see [CrashBreaker.recordLoopFailure]. */
     const val LOOP_FAILURE_MIN_SPAN_MS = 10 * 60 * 1000L
 
@@ -138,6 +148,15 @@ object CrashBreaker {
 
     /** Whether the phone is open because this app cannot run on it: nothing may enforce. */
     val active: Boolean get() = state.safeModeSinceMs > 0
+
+    /**
+     * Whether this start follows a run of start-ups that died: the phone is open ([active]), or
+     * [CrashBreakerRules.STARTS_UNSAFELY_AFTER] starts in a row died early. Start-up then guards
+     * itself and runs an update check that needs nothing else (see WalcottApplication.onCreate):
+     * a build that dies there is otherwise a build nothing can replace remotely, because every
+     * path to the updater went through what was dying.
+     */
+    val startsUnsafely: Boolean get() = CrashBreakerRules.startsUnsafely(state)
 
     /** When the phone was opened, for the parent; 0 when it has not been. */
     val safeModeSinceMs: Long get() = state.safeModeSinceMs
