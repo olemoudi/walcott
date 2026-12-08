@@ -305,6 +305,9 @@ class ChildDevice(
     /** Rebuilds the relay connection now — catch-up, then socket — as coverage coming back would. */
     fun reconnect() = seed("--es", "reconnect", "now")
 
+    /** Feeds [code] to the child as if scanned from its home (see `SyncManager.acceptRepointCode`). */
+    fun scanRepoint(code: String) = seed("--es", "repoint", code)
+
     /**
      * Writes down [earlyCrashes] start-ups in a row that died before enforcing and kills the app,
      * so its next start decides whether to open the phone (see the app's CrashBreaker). 0 forgets.
