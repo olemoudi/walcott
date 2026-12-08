@@ -287,9 +287,13 @@ private fun AppAssignRow(
                     // makes the first half a decision rather than a guess.
                     Text(
                         if (usedThisWeek > 0) {
-                            limitLabel + "  ·  " + stringResource(
-                                R.string.apps_used_week,
-                                java.time.Duration.ofSeconds(usedThisWeek).humanize(),
+                            stringResource(
+                                R.string.dot_join,
+                                limitLabel,
+                                stringResource(
+                                    R.string.apps_used_week,
+                                    java.time.Duration.ofSeconds(usedThisWeek).humanize(),
+                                ),
                             )
                         } else {
                             limitLabel

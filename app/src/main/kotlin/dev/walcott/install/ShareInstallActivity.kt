@@ -170,7 +170,7 @@ class ShareInstallActivity : ComponentActivity() {
                 val targets by produceState<List<InstallTarget>?>(initialValue = null, families) {
                     value = app.hub.allChildTargets().map { target ->
                         val name = if (families.isMulti && target.familyName.isNotBlank()) {
-                            "${target.name} · ${target.familyName}"
+                            app.getString(R.string.dot_join, target.name, target.familyName)
                         } else {
                             target.name
                         }

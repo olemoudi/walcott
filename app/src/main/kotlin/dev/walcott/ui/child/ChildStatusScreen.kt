@@ -114,6 +114,7 @@ import dev.walcott.ui.format.humanize
 import dev.walcott.ui.theme.NumberDisplay
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
+import dev.walcott.ui.format.joinList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -1483,7 +1484,7 @@ private fun HeroCard(
                             Text(
                                 stringResource(
                                     R.string.hero_still_open,
-                                    state.openDuringWindow.joinToString(", "),
+                                    joinList(state.openDuringWindow),
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,

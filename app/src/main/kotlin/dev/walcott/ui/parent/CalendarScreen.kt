@@ -3,15 +3,19 @@ package dev.walcott.ui.parent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,11 +62,13 @@ fun CalendarScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
     val undo = stringResource(R.string.action_undo)
     // Resolved here, where there is a composition to resolve it in; the taps below fill the blank.
     val removedFmt = stringResource(R.string.snack_removed)
+    val dateRangeFmt = stringResource(R.string.date_range)
     // Keyed on the language: the activity handles a language change itself, so a formatter built
     // once went on printing dates in the old language.
     val locale = LocalConfiguration.current.locales[0]
     val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     fun fmt(epochDay: Long) = LocalDate.ofEpochDay(epochDay).format(dateFormat)
+    fun fmtRange(vac: VacationDto) = dateRangeFmt.format(fmt(vac.startEpochDay), fmt(vac.endEpochDay))
     var mode by remember { mutableStateOf<PickMode?>(null) }
     var vacationStart by remember { mutableStateOf<Long?>(null) }
     // Which entry's "who does this apply to" is being edited, if any.
@@ -117,8 +123,9 @@ fun CalendarScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
             }
             item {
                 OutlinedButton(onClick = { mode = PickMode.HOLIDAY }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Text("  " + stringResource(R.string.calendar_add_holiday))
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.calendar_add_holiday))
                 }
             }
 
@@ -134,7 +141,7 @@ fun CalendarScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
                 CardGroup {
                     vacations.forEachIndexed { index, vac ->
                         RowItem(
-                            label = "${fmt(vac.startEpochDay)} – ${fmt(vac.endEpochDay)}",
+                            label = fmtRange(vac),
                             scope = scopeLabel(settings.vacationScope(vac), settings.children),
                             position = cardPosition(index, vacations.size),
                             onEditScope = { scoping = Scoping.Period(vac) }.takeIf { manyChildren },
@@ -142,7 +149,7 @@ fun CalendarScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
                                 val scope = settings.vacationScope(vac)
                                 viewModel.removeVacation(vac)
                                 snackbar.show(
-                                    removedFmt.format("${fmt(vac.startEpochDay)} – ${fmt(vac.endEpochDay)}"),
+                                    removedFmt.format(fmtRange(vac)),
                                     undo,
                                 ) { viewModel.addVacation(vac.startEpochDay, vac.endEpochDay, scope) }
                             },
@@ -155,8 +162,9 @@ fun CalendarScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
                     onClick = { vacationStart = null; mode = PickMode.VACATION_START },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Text("  " + stringResource(R.string.calendar_add_vacation))
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.calendar_add_vacation))
                 }
             }
 

@@ -876,7 +876,7 @@ internal fun DailyBudgetCard(
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        subtitle?.let { "$it · $summary" } ?: summary,
+                        subtitle?.let { stringResource(R.string.dot_join, it, summary) } ?: summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

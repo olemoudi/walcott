@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryChargingFull
@@ -150,8 +152,9 @@ internal fun LiveBatteryTag(batteryPercent: Int, charging: Boolean) {
             tint = color,
             modifier = Modifier.size(16.dp),
         )
+        Spacer(Modifier.width(spacing.xs))
         Text(
-            "  " + stringResource(
+            stringResource(
                 if (charging) R.string.child_battery_charging else R.string.child_battery,
                 batteryPercent,
             ),
