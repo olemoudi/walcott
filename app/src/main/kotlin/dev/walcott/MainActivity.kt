@@ -51,7 +51,9 @@ class MainActivity : ComponentActivity() {
         // already running the service (pre-mode versions) gets it stopped here.
         lifecycleScope.launch {
             if (app.identityStore.current().enforcesLocally) {
-                EnforcementService.start(this@MainActivity)
+                // With a recheck: opened, the app is in front, which is the one moment a service
+                // started from the background can be given while-in-use location (Android 11+).
+                EnforcementService.start(this@MainActivity, recheck = true)
                 requestLocationPermissionIfNeeded()
             } else {
                 EnforcementService.stop(this@MainActivity)

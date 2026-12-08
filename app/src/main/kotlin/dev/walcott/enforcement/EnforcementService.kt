@@ -1591,9 +1591,23 @@ class EnforcementService : LifecycleService() {
             locationTypeHeld = claimed != special
         } else {
             startForeground(NOTIF_ID, notification)
-            locationTypeHeld = true
+            // Android 11-13 grant while-in-use location to a foreground service only when it is
+            // started with the app in front, or by a device owner (exempt). Started from the
+            // background — boot, an alarm, the watchdog — on a phone without Device Owner, the
+            // manifest's type is there and location is not; counted as held, nothing ever claimed
+            // it again and the child never reported a position. Unproven, the recheck claims it
+            // again — and the one that runs when the app is opened (MainActivity) succeeds.
+            locationTypeHeld = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+                Enforcer(this).isDeviceOwner() || appInFront()
         }
     }
+
+    /** Whether one of this app's screens is in front right now (process importance FOREGROUND). */
+    private fun appInFront(): Boolean = runCatching {
+        val info = android.app.ActivityManager.RunningAppProcessInfo()
+        android.app.ActivityManager.getMyMemoryState(info)
+        info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }.getOrDefault(false)
 
     /**
      * Whether this service actually holds the `location` foreground-service type.
