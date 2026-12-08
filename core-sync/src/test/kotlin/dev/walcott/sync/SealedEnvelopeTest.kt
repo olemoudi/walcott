@@ -136,6 +136,9 @@ class SealedEnvelopeTest {
         assertFalse(RemoteAction.parentSeals(emptyList()))
         assertFalse(RemoteAction.parentSeals(listOf(170, 169)))
         assertTrue(RemoteAction.parentSeals(listOf(170, 171)))
+        // A second parent phone still on 169 has to read this one's snapshots too.
+        assertFalse(RemoteAction.parentSeals(listOf(170, 171), otherParentVersionCodes = listOf(169)))
+        assertTrue(RemoteAction.parentSeals(listOf(170), otherParentVersionCodes = listOf(170)))
         assertFalse(RemoteAction.childSeals(0))
         assertFalse(RemoteAction.childSeals(169))
         assertTrue(RemoteAction.childSeals(RemoteAction.SEALED_MIN_VERSION))

@@ -706,9 +706,13 @@ object RemoteAction {
      */
     const val SEALED_MIN_VERSION = 170
 
-    /** Parent: whether every current phone of the family reads the sealed envelope. */
-    fun parentSeals(childAppVersionCodes: List<Int>): Boolean =
-        childAppVersionCodes.isNotEmpty() && childAppVersionCodes.all { it >= SEALED_MIN_VERSION }
+    /**
+     * Parent: whether every phone that reads its snapshots opens the sealed envelope — every
+     * current child, and every other parent phone of the family heard lately ([otherParentVersionCodes]).
+     */
+    fun parentSeals(childAppVersionCodes: List<Int>, otherParentVersionCodes: List<Int> = emptyList()): Boolean =
+        childAppVersionCodes.isNotEmpty() &&
+            (childAppVersionCodes + otherParentVersionCodes).all { it >= SEALED_MIN_VERSION }
 
     /** Child: whether the parent's app reads the sealed envelope (0 = never heard, so no). */
     fun childSeals(parentAppVersionCode: Int): Boolean = parentAppVersionCode >= SEALED_MIN_VERSION

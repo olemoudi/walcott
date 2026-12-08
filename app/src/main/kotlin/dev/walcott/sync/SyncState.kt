@@ -826,6 +826,12 @@ data class SyncState(
      * old relay fed for the whole week of the window.
      */
     val relayMoved: Set<String> = emptySet(),
+    /**
+     * Parent: the builds of the family's OTHER parent phones, by their [ParentSnapshot.parentInstanceId],
+     * with when each was last heard — so this one does not start sealing envelopes a second
+     * parent phone on an older build cannot open (see [RemoteAction.parentSeals]).
+     */
+    val otherParentBuilds: Map<String, ParentBuild> = emptyMap(),
     /** Parent: the relay outage last told about, by [RelayOutage.Reason] name; "" while none stands. */
     val relayOutageNotified: String = "",
 ) {
@@ -874,6 +880,10 @@ data class SyncState(
             events.filter { nowMs - it.atMs <= EVENT_RETENTION_MS }.takeLast(EVENT_LOG_MAX)
     }
 }
+
+/** Another parent phone's build, and when it was last heard (see [SyncState.otherParentBuilds]). */
+@Serializable
+data class ParentBuild(val versionCode: Int, val heardAtMs: Long)
 
 /**
  * One family's sync bookkeeping. [familyId] picks the file; a parent holding several families

@@ -1212,13 +1212,13 @@ class SyncManager(
     }
 
     /**
-     * Child: takes [incoming] as this family's relay plan when it is newer than the one held (see
+     * Takes [incoming] as this family's relay plan when it is newer than the one held (see
      * [RelayPlan.supersedes]), and reconnects so every socket uses the relays and credentials it
      * names. A relay whose token changed has its refusals forgotten: the next try is a new one.
      */
     private suspend fun adoptRelayPlan(incoming: RelayPlan?, allOn: Boolean = false): Boolean {
         val id = identityStore.current()
-        if (id.role != Role.CHILD || !RelayPlan.supersedes(incoming, id.relayPlan)) return false
+        if (id.role == Role.UNPAIRED || !RelayPlan.supersedes(incoming, id.relayPlan)) return false
         val plan = incoming!!.sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
         for (spec in plan.relays) {
             if (spec.token != id.relayPlan.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
@@ -4743,7 +4743,12 @@ class SyncManager(
                 // smaller ceiling gets a copy fitted to its own (see below).
                 val extras = extraTargets(id, everywhere)
                 val versions = SyncEngine.currentDevices(state.children, state.lastSeen).map { it.appVersionCode }
-                val sealed = RemoteAction.parentSeals(versions)
+                // Every phone that reads this: the children, and any other parent phone of the
+                // family heard this week (its takeover warning depends on reading ours).
+                val otherParents = state.otherParentBuilds.values
+                    .filter { nowMs - it.heardAtMs in 0..RelayFailover.HEARD_WINDOW_MS }
+                    .map { it.versionCode }
+                val sealed = RemoteAction.parentSeals(versions, otherParents)
                 fun ceilingOf(url: String) = ParentFit.messageCeiling(id.relayPlan.largeMessages(url), versions)
                 val ceiling = ceilingOf(id.ntfyServer)
                 val fitted = ParentFit.encode(snapshot, familyKey, signingKey(id), rotation, maxBytes = ceiling, sealed = sealed)
@@ -5515,7 +5520,15 @@ class SyncManager(
             // A parent hears parent snapshots: its own, echoed back, and its older ones replayed
             // out of the backlog. Almost always nothing to do — and once in a while the thing
             // this family most needs to be told (see noteForeignParent).
-            id.role == Role.PARENT && message is IncomingMessage.FromParent -> noteForeignParent(message.snapshot)
+            id.role == Role.PARENT && message is IncomingMessage.FromParent -> {
+                noteParentBuild(message.snapshot)
+                // Signed by the parent key this family trusts, so its plan is the family's: a
+                // second parent phone learns the backups and the tokens — a primary's included,
+                // without which it would get nothing but 401s. Only a newer edition, so this
+                // phone's own snapshots and older ones out of the backlog change nothing.
+                adoptRelayPlan(message.snapshot.relayPlan)
+                noteForeignParent(message.snapshot)
+            }
             id.role == Role.PARENT && message is IncomingMessage.FromChildIcons -> applyIconPayload(message.payload)
             id.role == Role.PARENT && message is IncomingMessage.FromChildDiag -> applyDiagPayload(message.payload)
             id.role == Role.PARENT && message is IncomingMessage.FromChildNotifications ->
@@ -5555,6 +5568,25 @@ class SyncManager(
      * id rather than by version and still work. What is needed is for somebody to be told, and
      * to be given the one action that fixes it: [takeBackControl].
      */
+    /**
+     * Parent: writes down the build another parent phone of this family runs (see
+     * [SyncState.otherParentBuilds]); this phone's own snapshots coming back are not another phone.
+     */
+    private suspend fun noteParentBuild(snapshot: ParentSnapshot) {
+        val state = syncStore.current()
+        if (snapshot.parentInstanceId.isBlank() || snapshot.parentInstanceId == state.parentInstanceId) return
+        if (snapshot.parentVersionCode <= 0) return
+        val now = System.currentTimeMillis()
+        val known = state.otherParentBuilds[snapshot.parentInstanceId]
+        if (known != null && known.versionCode == snapshot.parentVersionCode && now - known.heardAtMs in 0 until HEARD_WRITE_EVERY_MS) return
+        syncStore.update {
+            it.copy(
+                otherParentBuilds = (it.otherParentBuilds + (snapshot.parentInstanceId to ParentBuild(snapshot.parentVersionCode, now)))
+                    .filterValues { build -> now - build.heardAtMs <= RelayFailover.HEARD_WINDOW_MS },
+            )
+        }
+    }
+
     private suspend fun noteForeignParent(snapshot: ParentSnapshot) {
         val state = syncStore.current()
         if (!SyncEngine.parentSuperseded(state.parentVersion, state.parentInstanceId, snapshot)) return
