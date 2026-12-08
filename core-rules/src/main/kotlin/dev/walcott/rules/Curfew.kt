@@ -112,9 +112,15 @@ object Curfew {
          */
         usageToday: Map<String, java.time.Duration> = emptyMap(),
         extraTime: Map<String, java.time.Duration> = emptyMap(),
+        /** The phone's maps and navigation apps, spared when only the total is spent (see RuleEngine.unmanagedExemptions). */
+        navigation: Set<String> = emptySet(),
     ): Standing {
         val windowOpen = !rescued && RuleEngine.shutForUnmanaged(config, now, usageToday, extraTime) != null
-        val exempt = if (windowOpen) RuleEngine.unmanagedExemptions(config, now, usageToday, extraTime) else emptySet()
+        val exempt = if (windowOpen) {
+            RuleEngine.unmanagedExemptions(config, now, usageToday, extraTime, navigation)
+        } else {
+            emptySet()
+        }
         return Standing(
             windowOpen = windowOpen,
             packages = cutOff(

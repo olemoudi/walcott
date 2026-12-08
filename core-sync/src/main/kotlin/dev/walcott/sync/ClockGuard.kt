@@ -137,16 +137,43 @@ object ClockGuard {
         }.getOrNull()
     }
 
+    /** What the phone believes about its time zone after one look (see [judgeZone]). */
+    data class ZoneVerdict(
+        /** The zone the local clock was last known right in. */
+        val anchorZone: String,
+        /** The zone seen on this look, so the next can tell a change from a standstill. */
+        val lastZone: String,
+        /** How far a hand-picked zone has moved the local clock from the anchor; 0 when it has not. */
+        val shiftMs: Long,
+    )
+
     /**
-     * Whether a zone change is a person moving the clock rather than a phone that travelled.
+     * One look at the time zone: is the local clock where the phone last knew it was right?
      *
-     * A phone setting its own zone from the network ([zoneFromNetwork] — automatic time zone on,
-     * or enforced by the device owner) changes it only because it moved, and travel is not
-     * tampering. A zone picked by hand is the move this exists for; past [TAMPER_THRESHOLD_MS],
-     * like any other move of the clock.
+     * The anchor moves only when the zone CHANGES while the network sets it ([zoneFromNetwork]
+     * on, and [currentZone] differs from [lastZone]) — that is the phone travelling. Automatic
+     * time zone merely being on proves nothing: turned on in airplane mode, on a tablet with no
+     * SIM, it changes nothing, and taking the hand-picked zone in hand as right would clear the
+     * very move it was picked for. Nor does a zone picked by hand ever become the anchor, even
+     * one whose offset happens to match today — its summer-time rules can differ, and the move
+     * would then appear on a date nobody is watching. Coming back to the anchor clears it; so
+     * does the parent's PIN, which re-anchors elsewhere (SyncManager.clearClockVerdict).
+     *
+     * A move under [TAMPER_THRESHOLD_MS] is recorded as none.
      */
-    fun zoneChangeIsTampering(shiftMs: Long, zoneFromNetwork: Boolean): Boolean =
-        !zoneFromNetwork && abs(shiftMs) >= TAMPER_THRESHOLD_MS
+    fun judgeZone(
+        anchorZone: String,
+        lastZone: String,
+        currentZone: String,
+        zoneFromNetwork: Boolean,
+        atMs: Long,
+    ): ZoneVerdict {
+        if (anchorZone.isBlank()) return ZoneVerdict(currentZone, currentZone, 0)
+        val travelled = zoneFromNetwork && lastZone.isNotBlank() && currentZone != lastZone
+        val anchor = if (travelled) currentZone else anchorZone
+        val shift = zoneShiftMs(anchor, currentZone, atMs) ?: 0L
+        return ZoneVerdict(anchor, currentZone, if (abs(shift) >= TAMPER_THRESHOLD_MS) shift else 0L)
+    }
 
     /**
      * The skew the rules should believe: the larger of the one measured against the relay and

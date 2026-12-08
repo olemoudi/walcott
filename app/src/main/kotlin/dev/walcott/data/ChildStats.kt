@@ -71,10 +71,15 @@ object ChildStats {
         tzOffsetMinutes: Int?,
         nowMs: Long,
         parentNow: LocalDateTime,
+        /**
+         * The phone's own count of today (see ChildSnapshot.screenTimeTodaySeconds), which "all
+         * apps" means when the phone said it; -1 sums [usage] as older phones need.
+         */
+        screenTotalSeconds: Long = -1,
     ): Duration? {
         if (!reportsCurrentDay(epochDay, tzOffsetMinutes, nowMs, parentNow)) return null
         val seconds = if (target == ExtraTime.ALL_APPS) {
-            usage.sumOf { it.seconds }
+            if (screenTotalSeconds >= 0) screenTotalSeconds else usage.sumOf { it.seconds }
         } else {
             usage.firstOrNull { it.categoryId == target }?.seconds ?: 0L
         }
@@ -88,6 +93,20 @@ object ChildStats {
      */
     fun limitTodayOn(config: FamilyConfig, target: String, now: LocalDateTime): Duration? =
         if (target == ExtraTime.ALL_APPS) null else config.budgetFor(target, config.calendar.dayTypeOf(now))
+
+    /**
+     * Today's counters as the parent's rule screens should read them: the apps as reported, plus
+     * the correction that makes their total the phone's own ([screenTotalSeconds], see
+     * ChildSnapshot.screenTimeTodaySeconds) — so a day's total judged here agrees with the one the
+     * phone enforces, picture-in-picture and capped lists included. Unchanged for a phone that
+     * does not say (-1).
+     */
+    fun usageForRules(usage: Map<String, Duration>, screenTotalSeconds: Long): Map<String, Duration> {
+        if (screenTotalSeconds < 0) return usage
+        val counted = usage.values.sumOf { it.seconds }
+        if (counted == screenTotalSeconds) return usage
+        return usage + (dev.walcott.rules.ScreenTime.OVERLAP to Duration.ofSeconds(counted - screenTotalSeconds))
+    }
 
     /** Below this much use in a week, a preinstalled app is not worth a line (see [unmanagedPreinstalled]). */
     const val UNMANAGED_HINT_MIN_SECONDS = 10 * 60L

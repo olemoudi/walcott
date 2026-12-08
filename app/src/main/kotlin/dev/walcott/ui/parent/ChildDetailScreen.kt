@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -229,8 +230,13 @@ fun ChildDetailScreen(
     // Its own calendar: a child can have special days the family doesn't (see childHolidays),
     // so the day type the family's rules answer to today is not always the same one.
     val familyDayType = familyConfig.calendar.dayTypeOf(childNow)
+    // With the phone's own count of the day folded in (see ChildStats.usageForRules), so "used
+    // today" and the day's total judged here agree with the phone when two apps shared its screen.
     val usageToday = if (reportedToday) {
-        snapshot!!.usage.associate { it.categoryId to Duration.ofSeconds(it.seconds) }
+        dev.walcott.data.ChildStats.usageForRules(
+            snapshot!!.usage.associate { it.categoryId to Duration.ofSeconds(it.seconds) },
+            snapshot.screenTimeTodaySeconds,
+        )
     } else {
         emptyMap()
     }
@@ -503,11 +509,16 @@ fun ChildDetailScreen(
                         rulesElsewhere = handedOver ||
                             dev.walcott.sync.SyncEngine.childAhead(parentVersion, snapshot.appliedPolicyVersion),
                         rulesConfirmedAtMs = policyConfirmedAt[snapshot.deviceId] ?: 0L,
-                        // All their devices, like the averages beside it (see UsageLedger.combined).
+                        // All their devices, like the averages beside it (see UsageLedger.combined),
+                        // each by the phone's own count of the day when it sends one, so two apps
+                        // sharing a screen are not counted twice (see ChildSnapshot.screenTimeTodaySeconds).
                         usedToday = Duration.ofSeconds(
                             devices.filter {
                                 dev.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, parentNow)
-                            }.sumOf { device -> device.usage.sumOf { it.seconds } },
+                            }.sumOf { device ->
+                                if (device.screenTimeTodaySeconds >= 0) device.screenTimeTodaySeconds
+                                else device.usage.sumOf { it.seconds }
+                            },
                         ),
                         allDevices = devices.size > 1,
                         avg7 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),
@@ -580,7 +591,8 @@ fun ChildDetailScreen(
             }
             // --- A second user or cloned apps: a phone inside the phone with no rules in it ---
             if (snapshot != null) {
-                items(snapshot.otherSpaces, key = { "space${it.serial}${it.kind}" }) { space ->
+                // The index too: a phone that could not name two spaces reports both as -1.
+                itemsIndexed(snapshot.otherSpaces, key = { index, it -> "space${it.serial}${it.kind}$index" }) { _, space ->
                     OtherSpaceCard(
                         name = entry.name,
                         space = space,

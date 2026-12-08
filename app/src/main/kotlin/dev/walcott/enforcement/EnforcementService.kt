@@ -827,6 +827,9 @@ class EnforcementService : LifecycleService() {
         var healingFilter = false
         // Whether the last pass was failing closed, which no minute on the clock ends (see below).
         var lastFailingClosed = false
+        // What shut the whole phone for the unmanaged apps last pass (see shutForUnmanaged), so a
+        // closing can be told to be the whole phone shutting (see PlaybackStop).
+        var lastShutForAll: dev.walcott.rules.BlockReason? = null
         // The first pass runs whatever the screen is doing: a service started with the screen off
         // — after a reboot, by an alarm — must still put the rules in force once, and that first
         // apply is what tells the crash breaker this build starts (see CrashBreaker).
@@ -874,7 +877,10 @@ class EnforcementService : LifecycleService() {
                 // Read before anything is decided, so a poke that lands while the alarm is being
                 // armed still ends the park (see EnforcementWakeAlarm.pokeCount).
                 val pokedBefore = EnforcementWakeAlarm.pokeCount.value
-                armWakeForAppsDueBack(config, lastAppliedBlocked.orEmpty(), managed, lastFailingClosed)
+                armWakeForAppsDueBack(
+                    config, lastAppliedBlocked.orEmpty(), managed, lastFailingClosed,
+                    rescueEndsAtMs = app.syncManager.rescueDeadlines.value.first.takeIf { app.syncManager.rescueOpenNow() },
+                )
                 val parkStart = SystemClock.elapsedRealtime()
                 // Parked until the screen comes on, or until something is due back: the alarm at
                 // the minute the rules open an app, or a rule, a pause or a grant changing.
@@ -1102,7 +1108,8 @@ class EnforcementService : LifecycleService() {
             // A spent day's total shuts what cannot be suspended too, like bedtime (see
             // RuleEngine.shutForUnmanaged); the parent's screen promises every app spends one clock.
             // No window while a rescue runs: it opens everything, browsers included.
-            val curfewWindow = !rescued && RuleEngine.shutForUnmanaged(config, now, usage, extra) != null
+            val shutForAll = if (rescued) null else RuleEngine.shutForUnmanaged(config, now, usage, extra)
+            val curfewWindow = shutForAll != null
             // The same guard the usage counters use: consecutive sightings only, so the slow tick
             // cannot charge one app for time spent in another. `creditedUsage` also carries
             // `in tracked`, which is what keeps the launcher and Walcott itself out of this.
@@ -1125,7 +1132,11 @@ class EnforcementService : LifecycleService() {
                 // homework window allowed lost its DNS after two minutes of being used.
                 spared = dev.walcott.rules.Curfew.spared(
                     config,
-                    if (curfewWindow) RuleEngine.unmanagedExemptions(config, now, usage, extra) else emptySet(),
+                    if (curfewWindow) {
+                        RuleEngine.unmanagedExemptions(config, now, usage, extra, repo.inventory.navigationPackages())
+                    } else {
+                        emptySet()
+                    },
                 ),
             )
             if (cutOff != lastCutOff) {
@@ -1312,8 +1323,17 @@ class EnforcementService : LifecycleService() {
                 // — music, a video's sound — whose suspension does not stop it by itself.
                 val shutBehind = lastAppliedBlocked?.let { blocked - it - onScreen.visible }.orEmpty()
                 enforcer.apply(managed + quarantined, blocked + quarantined, giveBack = reclaimable, fullSweep = fullSweep)
-                if (shutBehind.isNotEmpty() && !failingClosed && PlaybackStop.pauseMedia(this@EnforcementService)) {
-                    DebugLog.i(TAG, "paused the media playing as ${shutBehind.joinToString()} closed")
+                if (shutBehind.isNotEmpty() && !failingClosed) {
+                    // What the closing leaves open, for the blunt fallback: the window's own
+                    // exceptions or the never-limit apps, and whatever the parent marked always
+                    // available (the essentials minus what the phone itself runs on).
+                    val leftOpen = RuleEngine.unmanagedExemptions(config, now, usage, extra, repo.inventory.navigationPackages()) +
+                        (config.essentialPackages - packageName - repo.inventory.alwaysReachablePackages() -
+                            repo.inventory.infrastructurePackages())
+                    val phoneWide = shutForAll != null && lastShutForAll == null
+                    if (PlaybackStop.pauseClosed(this@EnforcementService, shutBehind, phoneWide, leftOpen)) {
+                        DebugLog.i(TAG, "paused the media playing as ${shutBehind.joinToString()} closed")
+                    }
                 }
                 dev.walcott.debug.CrashBreaker.markEnforced()
                 firstPass = false
@@ -1323,6 +1343,7 @@ class EnforcementService : LifecycleService() {
                 lastAppliedQuarantine = quarantined
                 lastApplyAt = nowClock
             }
+            lastShutForAll = shutForAll
             // The decision for this moment is on the phone: whoever woke it for this can let it sleep.
             EnforcementWakeAlarm.passDone()
             // Seen running (see AliveMark): what the downtime check measures from.
@@ -1382,7 +1403,17 @@ class EnforcementService : LifecycleService() {
         blocked: Set<String>,
         managed: Set<String>,
         failingClosed: Boolean,
+        /**
+         * When a rescue code running now runs out (wall clock), or null. While it runs nothing
+         * closes, whatever the rules would say — walking them would find "the next minute" for
+         * the whole hour — so the one moment worth waking for is its end.
+         */
+        rescueEndsAtMs: Long? = null,
     ) {
+        if (rescueEndsAtMs != null) {
+            EnforcementWakeAlarm.arm(this, rescueEndsAtMs)
+            return
+        }
         val due = if (failingClosed) {
             null
         } else {
@@ -1402,14 +1433,19 @@ class EnforcementService : LifecycleService() {
     }
 
     /**
-     * Whether the built-in display is actually lit. Not the same as [screenOn]: the proximity
-     * sensor darkens it during a call without any SCREEN_OFF broadcast. True when the platform
-     * will not say, which is how the loop behaved before it asked.
+     * Whether any screen of the phone is actually lit. Not the same as [screenOn]: the proximity
+     * sensor darkens the main one during a call without any SCREEN_OFF broadcast. ANY screen,
+     * because a foldable runs apps on its cover screen with the main one off (Z Flip); a private
+     * virtual display (a recording, a cast) is nobody looking. True when the platform will not
+     * say, which is how the loop behaved before it asked.
      */
     private fun displayOn(): Boolean = runCatching {
-        getSystemService(android.hardware.display.DisplayManager::class.java)
-            ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
-            ?.state != android.view.Display.STATE_OFF
+        val displays = getSystemService(android.hardware.display.DisplayManager::class.java)?.displays
+        if (displays.isNullOrEmpty()) return@runCatching true
+        displays.any { display ->
+            display.flags and android.view.Display.FLAG_PRIVATE == 0 &&
+                (display.state == android.view.Display.STATE_ON || display.state == android.view.Display.STATE_VR)
+        }
     }.getOrDefault(true)
 
     /** Whether the lock screen is up — nobody is using an app behind it. False when unknown. */

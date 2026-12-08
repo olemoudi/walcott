@@ -111,6 +111,31 @@ class AppInventory(private val context: Context) {
         return browsers
     }
 
+    @Volatile private var navigation: Set<String> = emptySet()
+    @Volatile private var navigationReadAt = 0L
+
+    /**
+     * The apps that find a way somewhere: whoever opens a `geo:` place and Google's turn-by-turn
+     * scheme. Spared by a spent day's total (see RuleEngine.unmanagedExemptions). Cached and
+     * dropped like [browserPackages].
+     */
+    fun navigationPackages(): Set<String> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (navigationReadAt == 0L || now - navigationReadAt > REACH_OUT_TTL_MS) {
+            val readAs = generation.get()
+            val fresh = runCatching {
+                listOf("geo:0,0?q=home", "google.navigation:q=home").flatMap { uri ->
+                    pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)), 0)
+                        .mapNotNull { it.activityInfo?.packageName }
+                }.filterTo(mutableSetOf()) { it != RESOLVER_PACKAGE && it != ownPackage }
+            }.getOrDefault(emptySet())
+            if (generation.get() != readAs) return fresh
+            navigation = fresh
+            navigationReadAt = now
+        }
+        return navigation
+    }
+
     private fun readBrowsers(): Set<String> = runCatching {
         val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.fromParts("http", "", null))
             .addCategory(Intent.CATEGORY_BROWSABLE)
@@ -177,6 +202,8 @@ class AppInventory(private val context: Context) {
         // browser un-cut through tonight's window.
         browsers = emptySet()
         browsersReadAt = 0L
+        navigation = emptySet()
+        navigationReadAt = 0L
         // And whatever runs the phone: a keyboard or alarm clock just installed is one already.
         infrastructureReadAt = 0L
     }
@@ -271,7 +298,8 @@ class AppInventory(private val context: Context) {
      * be able to ring the device"), which is the morning the child was counting on it. None of the
      * three is a thing anybody limits on purpose.
      *
-     * The alarm clocks are the PREINSTALLED apps that take `SET_ALARM`, plus whoever owns the next
+     * The alarm clocks are the apps that take `SET_ALARM` and are either preinstalled or ask
+     * for exact alarms (see alarmClockPackages), plus whoever owns the next
      * alarm the system knows about — the second covers an installed alarm clock, and an app that
      * schedules alarms without advertising the intent, and it is read at the moment a bedtime
      * starts, with the screen on, which is when the suspension for the night is decided.
@@ -292,18 +320,27 @@ class AppInventory(private val context: Context) {
     }
 
     private fun alarmClockPackages(): Set<String> = runCatching {
-        // The phone's own clock apps only. Any app may declare that it handles SET_ALARM, and
-        // every one that did was exempt from every rule here: a game with an alarm screen was a
-        // game nothing could close. An installed alarm clock the child really uses is the owner of
-        // the next alarm, which is the second half below.
+        // Not every app that says it handles SET_ALARM: any app may, and every one that did was
+        // exempt from every rule here — a game with an alarm screen was a game nothing could
+        // close. The phone's own clock apps, and an installed one that also asks for exact alarms,
+        // which is what an alarm clock that has to ring on the minute needs (and since Android 12
+        // has to ask for). Before 12 there was nothing to ask for, so every handler counts there,
+        // as it always did. An alarm has to ring: the owner of the next alarm counts too, below,
+        // and a parent can mark any other "always available".
         val handlers = pm.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SET_ALARM), 0)
             .mapNotNull { it.activityInfo?.applicationInfo }
-            .filter { it.isSystemApp() }
+            .filter { it.isSystemApp() || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || asksForExactAlarms(it.packageName) }
             .map { it.packageName }
         val nextAlarmOwner = context.getSystemService(android.app.AlarmManager::class.java)
             ?.nextAlarmClock?.showIntent?.creatorPackage
         (handlers + listOfNotNull(nextAlarmOwner)).filterTo(mutableSetOf()) { it != RESOLVER_PACKAGE }
     }.getOrDefault(emptySet())
+
+    /** Whether [packageName] asks for exact alarms (SCHEDULE_EXACT_ALARM or USE_EXACT_ALARM). */
+    private fun asksForExactAlarms(packageName: String): Boolean = runCatching {
+        val asked = pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        "android.permission.SCHEDULE_EXACT_ALARM" in asked || "android.permission.USE_EXACT_ALARM" in asked
+    }.getOrDefault(false)
 
     /** Every keyboard the system has enabled, by package. */
     private fun enabledInputMethods(): Set<String> = runCatching {

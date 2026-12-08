@@ -1138,6 +1138,13 @@ data class ChildSnapshot(
     val epochDay: Long,
     val usage: List<UsageEntry> = emptyList(),
     val extra: List<UsageEntry> = emptyList(),
+    /**
+     * Today's screen time as the phone counts it against a daily total, in seconds; -1 from a
+     * child too old to say. Not the sum of [usage]: two apps sharing the screen (a video in
+     * picture-in-picture over a game) each spend their own time while the phone is used once,
+     * and [usage] can be capped. Whatever compares today with the phone's limit reads this.
+     */
+    val screenTimeTodaySeconds: Long = -1,
     val requests: List<ExtraTimeRequest> = emptyList(),
     val history: List<DayUsage> = emptyList(),
     /** Registry id from the per-child enrollment QR; "" for legacy/anonymous children. */
