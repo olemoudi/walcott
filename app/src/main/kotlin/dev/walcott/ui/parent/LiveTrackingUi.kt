@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import dev.walcott.sync.BatteryDrain
 import dev.walcott.sync.LiveTracking
 import dev.walcott.ui.components.ChoiceChip
 import dev.walcott.ui.components.CustomValueChip
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.format.humanize
 import dev.walcott.ui.theme.Tokens
 import java.time.Duration
@@ -58,7 +58,7 @@ internal fun LiveTrackingDialog(
 ) {
     val spacing = Tokens.spacing
     var minutes by remember { mutableIntStateOf(LiveTracking.DEFAULT_MINUTES) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.live_dialog_title)) },
         text = {

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.TravelExplore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +37,7 @@ import dev.walcott.R
 import dev.walcott.data.PinResult
 import dev.walcott.sync.SyncManager
 import dev.walcott.ui.WalcottViewModel
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.launch
@@ -61,7 +61,7 @@ internal fun ParentPinDialog(
     var error by remember { mutableStateOf<PinResult?>(null) }
     var checking by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

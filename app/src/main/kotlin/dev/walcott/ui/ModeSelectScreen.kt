@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.walcott.R
 import dev.walcott.sync.DeviceMode
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.launch
@@ -280,7 +281,7 @@ internal fun RestorePassphraseDialog(
     var failed by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
 
-    androidx.compose.material3.AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = { if (!restoring) onDismiss() },
         title = { Text(stringResource(if (fromPin) R.string.restore_pin_title else R.string.restore_pass_title)) },
         text = {
@@ -405,7 +406,7 @@ internal class OpenBackupDocument : androidx.activity.result.contract.ActivityRe
  */
 @Composable
 internal fun TakeoverDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    androidx.compose.material3.AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.takeover_title)) },
         text = { Text(stringResource(R.string.takeover_body)) },

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import dev.walcott.setup.DeviceRequirement
 import dev.walcott.setup.DeviceSetup
 import dev.walcott.setup.DeviceSetupProbe
 import dev.walcott.setup.DeviceSetupStore
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.flow.first
@@ -267,7 +267,7 @@ private fun DismissConfirmation(
     onHide: () -> Unit,
 ) {
     var stage by remember { mutableStateOf(1) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onKeep,
         title = {
             Text(

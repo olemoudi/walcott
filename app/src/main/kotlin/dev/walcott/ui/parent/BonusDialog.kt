@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import dev.walcott.R
 import dev.walcott.sync.ChildSnapshot
 import dev.walcott.ui.WalcottViewModel
 import dev.walcott.ui.components.AppIcon
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.theme.Tokens
 
 /** One thing extra time can be granted to: an app the child has, or all of them. */
@@ -104,7 +104,7 @@ internal fun BonusDialog(
         dev.walcott.ui.components.matching(apps, query, label = { it.label }, packageName = { it.packageName })
     }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.give_bonus)) },
         text = {

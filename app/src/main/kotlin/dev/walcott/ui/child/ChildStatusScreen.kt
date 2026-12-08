@@ -55,7 +55,6 @@ import androidx.compose.material.icons.outlined.PhonelinkSetup
 import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +93,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import dev.walcott.BuildConfig
 import dev.walcott.R
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.labelRes
 import dev.walcott.ui.parent.dayTypeChangeWhen
 import dev.walcott.enforcement.UsageAccess
@@ -1165,7 +1165,7 @@ private fun RequestTimeDialog(title: String, onDismiss: () -> Unit, onSend: (Int
     val spacing = Tokens.spacing
     var minutes by remember { mutableStateOf(15) }
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.request_time_for, title)) },
         text = {
@@ -1275,7 +1275,7 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun AskDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ask_dialog_title_other)) },
         text = {
@@ -1829,7 +1829,7 @@ private fun ConfirmPairingDialog(
     onConfirm: () -> Unit,
 ) {
     val name = payload.childName.ifBlank { stringResource(R.string.pairing_confirm_unnamed) }
-    androidx.compose.material3.AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pairing_confirm_title)) },
         text = {

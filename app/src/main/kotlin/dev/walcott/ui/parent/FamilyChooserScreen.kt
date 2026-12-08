@@ -17,7 +17,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +46,7 @@ import dev.walcott.ui.WalcottViewModel
 import dev.walcott.ui.components.CardGroup
 import dev.walcott.ui.components.NavCard
 import dev.walcott.ui.components.SectionHeader
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.components.WalcottTopBar
 import dev.walcott.ui.components.cardPosition
@@ -286,7 +286,7 @@ private fun FamilyCard(
 private fun NewFamilyDialog(busy: Boolean, onDismiss: () -> Unit, onCreate: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     val fallback = stringResource(R.string.family_default_name)
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_family_new)) },
         text = {
@@ -327,7 +327,7 @@ private fun NewFamilyDialog(busy: Boolean, onDismiss: () -> Unit, onCreate: (Str
  */
 @Composable
 private fun RemoveFamilyDialog(name: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.remove_family_title, name)) },
         text = { Text(stringResource(R.string.remove_family_text)) },

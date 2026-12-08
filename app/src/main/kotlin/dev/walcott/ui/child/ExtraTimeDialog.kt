@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import dev.walcott.R
 import dev.walcott.ui.components.MinutesChips
 import dev.walcott.ui.AppStatusUi
 import dev.walcott.ui.WalcottViewModel
+import dev.walcott.ui.components.WalcottAlertDialog
 import kotlinx.coroutines.launch
 
 /** Asks for an adult's PIN and grants extra minutes to the category. Fully local (MVP). */
@@ -41,7 +41,7 @@ fun ExtraTimeDialog(
     var error by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.extra_title, card.label)) },
         text = {
