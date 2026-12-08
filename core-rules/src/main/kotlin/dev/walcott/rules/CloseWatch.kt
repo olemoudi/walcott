@@ -205,15 +205,55 @@ object CloseWatch {
     ): LocalDateTime? {
         if (open.isEmpty()) return null
         val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
-        var at = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(1)
-        while (at.isBefore(midnight)) {
+        for (at in changeMinutes(config, now, midnight)) {
             val closes = open.any { pkg ->
                 RuleEngine.evaluate(config, pkg, at, usageToday, extraTime) is Verdict.Blocked
             }
             if (closes) return at
-            at = at.plusMinutes(1)
         }
         return midnight
+    }
+
+    /**
+     * The minutes after [now] and before [until] (same day) at which any verdict COULD change,
+     * in order: the first minute, and the minute every boundary the rules know of falls in or
+     * after — a window's start or end (bedtime, its one-off moved start, a screen-free window,
+     * an app's own window), a weekend edge, a pause's end.
+     *
+     * Between two of these nothing the engine reads changes: with the screen off the counters
+     * stand still, and every rule about the clock compares it with one of these times. So asking
+     * only here gives the walk a minute at a time's answer (tested against it) for a few dozen
+     * evaluations instead of a thousand per app.
+     */
+    internal fun changeMinutes(config: FamilyConfig, now: LocalDateTime, until: LocalDateTime): List<LocalDateTime> {
+        val times = mutableSetOf<java.time.LocalTime>()
+        fun add(window: TimeWindow) {
+            times += window.start
+            times += window.end
+        }
+        val delay = config.todayException.bedtimeDelayMinutes.toLong()
+        config.bedtime.values.forEach { window ->
+            add(window)
+            if (delay != 0L) times += window.start.plusMinutes(delay)
+        }
+        config.blockedWindows.values.forEach { it.forEach(::add) }
+        config.perAppPolicies.values.forEach { policy -> policy.blockedWindows.values.forEach { it.forEach(::add) } }
+        config.calendar.weekendStartsFriday?.let(times::add)
+        config.calendar.weekendEndsSunday?.let(times::add)
+        config.todayException.pauseUntil?.let { times += it.toLocalTime() }
+
+        val first = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(1)
+        val minutes = sortedSetOf(first)
+        val day = now.toLocalDate()
+        for (time in times) {
+            // The minute a boundary falls in, and the next: a verdict asked on the minute
+            // changes at the first minute at or after the boundary.
+            val inMinute = day.atTime(time).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+            for (at in listOf(inMinute, inMinute.plusMinutes(1))) {
+                if (at.isAfter(first) && at.isBefore(until)) minutes += at
+            }
+        }
+        return minutes.filter { it.isBefore(until) }
     }
 
     /** The warning [left] has earned — the smallest threshold it has reached — or null. */

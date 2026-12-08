@@ -81,4 +81,68 @@ class NextClosingTest {
         val usage = mapOf(game to Duration.ofHours(1))
         assertEquals(friday.withHour(16), CloseWatch.nextClosing(cfg, setOf(game), friday, usage))
     }
+
+    /** The minute-by-minute walk this replaced, kept as the reference. */
+    private fun naive(
+        config: FamilyConfig,
+        open: Set<String>,
+        now: LocalDateTime,
+        usage: Map<String, Duration>,
+    ): LocalDateTime? {
+        if (open.isEmpty()) return null
+        val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
+        var at = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(1)
+        while (at.isBefore(midnight)) {
+            if (open.any { RuleEngine.evaluate(config, it, at, usage) is Verdict.Blocked }) return at
+            at = at.plusMinutes(1)
+        }
+        return midnight
+    }
+
+    @Test
+    fun `asking only where something can change gives the minute-by-minute answer`() {
+        val random = java.util.Random(170)
+        fun time() = LocalTime.of(random.nextInt(24), random.nextInt(60))
+        fun window(days: Boolean = false) = TimeWindow(
+            time(), time(),
+            days = if (days && random.nextBoolean()) {
+                java.time.DayOfWeek.entries.filter { random.nextBoolean() }.toSet()
+            } else {
+                emptySet()
+            },
+            specialDays = SpecialDays.entries[random.nextInt(3)],
+        )
+        val apps = listOf("com.a", "com.b", "com.c")
+        val base = LocalDateTime.of(2026, 3, 23, 0, 0)
+        repeat(400) { round ->
+            val bedtime = DayType.entries.filter { random.nextInt(3) > 0 }.associateWith { window() }
+            val windows = DayType.entries.associateWith { List(random.nextInt(3)) { window(days = true) } }
+            val perApp = mapOf(
+                "com.a" to AppPolicy(blockedWindows = DayType.entries.associateWith { listOf(window(days = true)) }),
+                "com.b" to AppPolicy(dailyBudget = mapOf(DayType.WEEKEND to Duration.ofMinutes(30))),
+            )
+            val now = base.plusMinutes(random.nextInt(14 * 24 * 60).toLong()).plusSeconds(random.nextInt(60).toLong())
+            val exception = when (random.nextInt(4)) {
+                0 -> TodayException(pauseUntil = now.plusMinutes(random.nextInt(600).toLong()).plusSeconds(random.nextInt(60).toLong()))
+                1 -> TodayException(bedtimeNight = now.toLocalDate(), bedtimeDelayMinutes = random.nextInt(240) - 120)
+                2 -> TodayException(bedtimeNight = now.toLocalDate().minusDays(1), bedtimeOff = true)
+                else -> TodayException()
+            }
+            val cfg = FamilyConfig(
+                version = 1,
+                bedtime = bedtime,
+                blockedWindows = windows,
+                perAppPolicies = perApp,
+                calendar = SchoolCalendar(
+                    holidays = setOf(base.toLocalDate().plusDays(random.nextInt(14).toLong())),
+                    weekendStartsFriday = time().takeIf { random.nextBoolean() },
+                    weekendEndsSunday = time().takeIf { random.nextBoolean() },
+                ),
+                todayException = exception,
+            )
+            val usage = mapOf("com.b" to Duration.ofMinutes(45))
+            val open = apps.filter { RuleEngine.evaluate(cfg, it, now, usage) !is Verdict.Blocked }.toSet()
+            assertEquals(naive(cfg, open, now, usage), CloseWatch.nextClosing(cfg, open, now, usage), "round $round at $now: $cfg")
+        }
+    }
 }
