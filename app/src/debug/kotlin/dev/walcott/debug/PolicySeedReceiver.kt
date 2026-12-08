@@ -384,6 +384,12 @@ class PolicySeedReceiver : BroadcastReceiver() {
                     dev.walcott.sync.HeartbeatAlarm.runCheckIn(context)
                     DebugLog.i("WalcottSeed", "heartbeat check-in done")
                 }
+                // `--es repoint <code>`: what scanning a re-connection code from the child's home
+                // does (see SyncManager.acceptRepointCode), without a camera.
+                intent.getStringExtra("repoint")?.let { code ->
+                    val result = target.syncManager.acceptRepointCode(code)
+                    DebugLog.i("WalcottSeed", "re-connection code: $result")
+                }
                 // `--es reconnect now`: rebuilds the relay connection on the spot — catch-up poll,
                 // then the socket — the way a phone coming back into coverage does, without
                 // waiting out the reconnect backoff a test cannot see.

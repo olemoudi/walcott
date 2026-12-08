@@ -445,6 +445,7 @@ fun ChildDetailScreen(
                                 childId = entry.childId,
                                 childName = entry.name,
                                 familyName = settings.familyName,
+                                relayPlan = identity.relayPlan.takeIf { it.version > 0 },
                             ).encode()
                         } else {
                             null

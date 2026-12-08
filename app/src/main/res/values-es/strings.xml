@@ -1357,7 +1357,7 @@
     <string name="skew_ahead">%1$s adelantado</string>
     <!-- Salud del canal (inicio del hijo) -->
     <string name="channel_offline_title">Sin conexión con tu familia</string>
-    <string name="channel_offline_desc">No llega nada desde %1$s. Las reglas y peticiones se pondrán al día cuando vuelva la conexión.</string>
+    <string name="channel_offline_desc">No llega nada desde %1$s. Este móvil mantiene las últimas reglas que recibió.</string>
     <!-- Diagnóstico remoto (informe de salud) -->
     <string name="diag_section">Informes de salud</string>
     <string name="diag_hint">Cada informe es una foto de un momento, y se guardan para poder comparar: el estado actual está en la pantalla del hijo.</string>
@@ -2321,4 +2321,54 @@
     <string name="ask_app_guide_open_play">Abrir Google Play</string>
     <string name="ask_app_guide_play_closed">Ahora mismo no se puede abrir Google Play en este móvil.</string>
     <string name="play_store_name">Google Play</string>
+
+    <!-- Backup relays, relay outages and re-connection codes (0.121) -->
+    <string name="relay_outage_title">El relay de tu familia no funciona</string>
+    <string name="relay_outage_title_family">%1$s: el relay no funciona</string>
+    <string name="relay_outage_refused">El relay está rechazando a tu familia: puede que ahora pida una cuenta. Los móviles conservan las últimas reglas que recibieron y, si un hijo necesita algo, puedes darle un código de rescate. Añade un servidor de respaldo o enseña el código de reconexión desde los ajustes.</string>
+    <string name="relay_outage_unreachable">No se puede llegar al relay. Los móviles conservan las últimas reglas que recibieron y, si un hijo necesita algo, puedes darle un código de rescate. Añade un servidor de respaldo en los ajustes.</string>
+    <string name="channel_offline_title_no_network">Este móvil no tiene conexión</string>
+    <string name="channel_offline_desc_no_network">No llega nada desde %1$s. Las reglas y peticiones se pondrán al día cuando vuelva la conexión.</string>
+    <string name="channel_offline_title_refused">El servidor de tu familia está rechazando este móvil</string>
+    <string name="channel_offline_title_unreachable">No se puede llegar al servidor de tu familia</string>
+    <string name="channel_offline_desc_relay">No llega nada desde %1$s. Este móvil mantiene las últimas reglas que recibió hasta que tu familia lo arregle.</string>
+    <string name="channel_offline_rescue_hint">¿Necesitas algo ya? Pide a tus padres un código de rescate, o que te enseñen su código de reconexión.</string>
+    <string name="repoint_scan_entry">Escanear un código de reconexión</string>
+    <string name="repoint_scan_short">Escanear su código</string>
+    <string name="repoint_accepted">Listo. Este móvil ahora también escucha donde está tu familia.</string>
+    <string name="repoint_current">Este móvil ya conoce esos servidores.</string>
+    <string name="repoint_wrong">Ese código no es de los padres de esta familia.</string>
+    <string name="clock_pin_entry">Un padre puede desbloquearlo con el PIN</string>
+    <string name="clock_pin_title">¿La hora está bien ahora?</string>
+    <string name="clock_pin_body">Si la fecha y la hora de este móvil son correctas, el PIN de un padre desbloquea las apps. Walcott sigue vigilando el reloj a partir de ahora.</string>
+    <string name="clock_pin_confirm">Desbloquear</string>
+    <string name="pin_gate_no_pin">Todavía no ha llegado ningún PIN a este móvil, así que esto solo se puede hacer desde el móvil de un padre.</string>
+    <string name="lost_mode_card_title">Este móvil está en modo perdido</string>
+    <string name="lost_mode_card_desc">Tu familia lo está buscando. Si ya lo tiene de vuelta, un padre puede quitar el modo perdido aquí con el PIN.</string>
+    <string name="lost_mode_pin_title">¿Quitar el modo perdido?</string>
+    <string name="lost_mode_pin_body">El mensaje desaparece de la pantalla de bloqueo y el móvil deja de enviar dónde está cada minuto.</string>
+    <string name="lost_mode_pin_confirm">Quitar</string>
+    <string name="relay_backups_title">Servidores de respaldo</string>
+    <string name="relay_backups_desc">Si este servidor deja de funcionar, tus móviles se encuentran en uno de respaldo. Se pasan solos tras unas horas sin él.</string>
+    <string name="relay_backup_add">Añadir un servidor de respaldo</string>
+    <string name="relay_backup_remove">Quitar %1$s</string>
+    <string name="relay_backup_add_title">Añadir un servidor de respaldo</string>
+    <string name="relay_backup_add_help">Vale cualquier servidor ntfy, también uno tuyo. Añade su token de acceso si pide una cuenta.</string>
+    <string name="relay_token_label">Token de acceso (opcional)</string>
+    <string name="relay_large_messages">Guarda mensajes grandes (adjuntos activados)</string>
+    <string name="relay_backup_check_add">Comprobar y añadir</string>
+    <string name="relay_backup_add_anyway">Añadir igualmente</string>
+    <string name="relay_probe_refused">Ese servidor ha rechazado a esta familia. Revisa el token de acceso.</string>
+    <string name="relay_probe_unreachable">No se ha podido llegar a ese servidor.</string>
+    <string name="relay_probe_offline">Este móvil no tiene conexión. Vuelve a intentarlo con conexión.</string>
+    <string name="relay_status_ok">Responde</string>
+    <string name="relay_status_refused">Rechaza a tu familia</string>
+    <string name="relay_status_unreachable">No se puede llegar</string>
+    <string name="relay_status_unknown">Sin comprobar todavía</string>
+    <string name="relay_with_token">Con token de acceso</string>
+    <string name="relay_refused_auth">Este servidor está rechazando a tu familia. Puede que ahora pida una cuenta: añade aquí su token de acceso o muda a la familia a otro servidor.</string>
+    <string name="relay_repoint_show">Enseñar código de reconexión</string>
+    <string name="relay_repoint_title">Código de reconexión</string>
+    <string name="relay_repoint_body">Para un móvil que ya no llega a la familia: en él, abre Walcott y toca «Escanear un código de reconexión». Le dice qué servidores usa ahora tu familia. No puede cambiar ninguna regla ni liberar el móvil.</string>
+    <string name="relay_error_too_old">Estos móviles tienen que actualizar Walcott antes de que la familia pueda mudarse: %1$s</string>
 </resources>

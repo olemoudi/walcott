@@ -100,6 +100,12 @@ data class FamilyIdentity(
      */
     val previousNtfyServer: String = "",
     val relayMigratedAtMs: Long = 0,
+    /**
+     * The family's backup relays and the credentials for any relay it uses (see [RelayPlan]).
+     * Edited on the parent; on a child, taken from the pairing code, from a parent snapshot that
+     * passes the replay gates, or from a re-connection code — and only when newer.
+     */
+    val relayPlan: RelayPlan = RelayPlan(),
 ) {
     val isPaired: Boolean get() = role != Role.UNPAIRED
 

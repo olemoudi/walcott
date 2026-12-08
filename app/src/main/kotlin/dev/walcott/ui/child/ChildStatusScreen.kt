@@ -142,6 +142,9 @@ fun ChildStatusScreen(
     val installExemption by viewModel.installExemption.collectAsStateWithLifecycle()
     val panicStatus by viewModel.panicStatus.collectAsStateWithLifecycle()
     val clockTampered by viewModel.clockTampered.collectAsStateWithLifecycle()
+    val channelOfflineReason by viewModel.channelOfflineReason.collectAsStateWithLifecycle()
+    val lostMode by viewModel.lostMode.collectAsStateWithLifecycle()
+    var clockPin by remember { mutableStateOf(false) }
     val spacing = Tokens.spacing
     val scope = rememberCoroutineScope()
 
@@ -249,6 +252,9 @@ fun ChildStatusScreen(
             // them with "couldn't read that code" is what left a parent with nothing to correct.
             when (val scanned = dev.walcott.sync.CodeScan.classify(text)) {
                 is dev.walcott.sync.ScannedCode.Pairing -> confirmPairing = scanned.payload
+                // A re-connection code from the parent: only this phone's family key can read it.
+                is dev.walcott.sync.ScannedCode.Repoint ->
+                    scope.launch { announceRepoint(context, viewModel.acceptRepointCode(scanned.text)) }
                 dev.walcott.sync.ScannedCode.EnrollmentCode ->
                     Toast.makeText(context, R.string.pairing_is_enrollment, Toast.LENGTH_LONG).show()
                 dev.walcott.sync.ScannedCode.DownloadLink ->
@@ -271,6 +277,17 @@ fun ChildStatusScreen(
     }
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val scan = { scanLauncher.launch(ScanOptions().setBeepEnabled(false).setOrientationLocked(false)) }
+
+    if (clockPin) {
+        ParentPinDialog(
+            title = stringResource(R.string.clock_pin_title),
+            body = stringResource(R.string.clock_pin_body),
+            confirmLabel = stringResource(R.string.clock_pin_confirm),
+            onCheck = viewModel::clearClockWithPin,
+            onDismiss = { clockPin = false },
+        )
+    }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
@@ -316,8 +333,20 @@ fun ChildStatusScreen(
             // network filtered) looks exactly like a dead app — to the child AND to the
             // parent asking "did you get my extra time?".
             if (identity.role == Role.CHILD) {
+                // Lost mode is ended from the family's phone — or here, with the PIN, by the family
+                // that has just got it back while the relay that would carry "found it" is down.
+                if (lostMode) {
+                    item { LostModeCard(viewModel) }
+                }
                 channelOfflineSince?.let { since ->
-                    item { ChannelOfflineCard(since) }
+                    item {
+                        ChannelOfflineCard(
+                            since,
+                            channelOfflineReason,
+                            onRescue = if (rescueLeftMs <= 0L) ({ showRescue = true }) else null,
+                            onScan = scan,
+                        )
+                    }
                 }
                 // A running emergency release is the most important thing on this phone: it
                 // ends with Walcott gone, and it dies if the channel does. Never buried.
@@ -361,14 +390,17 @@ fun ChildStatusScreen(
             // fixes it. Without this the child just sees every app dead for no stated reason.
             if (clockTampered) {
                 item {
-                    ClockWrongCard(onFix = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    })
+                    ClockWrongCard(
+                        onFix = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        },
+                        onPin = { clockPin = true },
+                    )
                 }
             }
             // An enrollment that stopped at the QR: nobody has been walked through the
@@ -435,6 +467,11 @@ fun ChildStatusScreen(
                             onClick = { showRescue = true },
                         )
                     }
+                }
+                // As quiet, for the day nothing reaches this phone at all: the code the parent shows
+                // in their relay settings, which tells it where the family can be heard now.
+                item {
+                    QuietRow(Icons.Filled.QrCodeScanner, stringResource(R.string.repoint_scan_entry), onClick = scan)
                 }
             }
             // Everything sent and still unanswered, so "did it go through?" has an answer.
@@ -541,27 +578,64 @@ fun ChildStatusScreen(
 /** A target for an extra-time request: all apps, or one app. */
 private data class RequestTarget(val key: String, val label: String)
 
-/** Honest line when the family channel hasn't worked for hours: "it's the connection, not you". */
+/**
+ * Honest line when the family channel hasn't worked for hours: "it's the connection, not you" —
+ * and which connection, when this phone can tell (see [dev.walcott.sync.RelayOutage]). It used to
+ * promise that everything would catch up, which a relay that has died or now refuses the family
+ * will not do; what is true in every case is that the phone keeps its last rules, and that a
+ * rescue code works with no connection at all.
+ */
 @Composable
-private fun ChannelOfflineCard(sinceMs: Long) {
+internal fun ChannelOfflineCard(
+    sinceMs: Long,
+    reason: dev.walcott.sync.RelayOutage.Reason?,
+    onRescue: (() -> Unit)?,
+    onScan: () -> Unit,
+) {
     val spacing = Tokens.spacing
     val since = android.text.format.DateUtils.getRelativeTimeSpanString(sinceMs).toString()
+    val (title, desc) = when (reason) {
+        dev.walcott.sync.RelayOutage.Reason.NO_NETWORK -> R.string.channel_offline_title_no_network to R.string.channel_offline_desc_no_network
+        dev.walcott.sync.RelayOutage.Reason.REFUSED -> R.string.channel_offline_title_refused to R.string.channel_offline_desc_relay
+        dev.walcott.sync.RelayOutage.Reason.UNREACHABLE -> R.string.channel_offline_title_unreachable to R.string.channel_offline_desc_relay
+        null -> R.string.channel_offline_title to R.string.channel_offline_desc
+    }
     WalcottCard(color = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Outlined.CloudOff,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.width(spacing.md))
-            Column {
-                Text(stringResource(R.string.channel_offline_title), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.CloudOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.width(spacing.md))
+                Column {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(desc, since),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            // A phone with no network has nothing to scan for: the code only helps when the
+            // relay is the problem.
+            if (onRescue != null || reason != dev.walcott.sync.RelayOutage.Reason.NO_NETWORK) {
                 Text(
-                    stringResource(R.string.channel_offline_desc, since),
+                    stringResource(R.string.channel_offline_rescue_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.sm),
                 )
+                Row(Modifier.padding(top = spacing.xs)) {
+                    if (onRescue != null) {
+                        TextButton(onClick = onRescue) { Text(stringResource(R.string.rescue_have_code)) }
+                    }
+                    if (reason != dev.walcott.sync.RelayOutage.Reason.NO_NETWORK) {
+                        TextButton(onClick = onScan) { Text(stringResource(R.string.repoint_scan_short)) }
+                    }
+                }
             }
         }
     }
@@ -613,16 +687,23 @@ internal fun PanicProgressRow(status: dev.walcott.sync.SyncManager.PanicStatus, 
  * until it is right again. Explains the lock and points at the setting that fixes it.
  */
 @Composable
-private fun ClockWrongCard(onFix: () -> Unit) {
+private fun ClockWrongCard(onFix: () -> Unit, onPin: () -> Unit) {
     val spacing = Tokens.spacing
     val color = MaterialTheme.colorScheme.error
     WalcottCard(onClick = onFix, color = color.copy(alpha = 0.12f)) {
-        Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.clock_wrong_title), style = MaterialTheme.typography.titleMedium, color = color)
-                Text(stringResource(R.string.clock_wrong_desc), style = MaterialTheme.typography.bodySmall, color = color)
+        Column(Modifier.padding(spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(spacing.md))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.clock_wrong_title), style = MaterialTheme.typography.titleMedium, color = color)
+                    Text(stringResource(R.string.clock_wrong_desc), style = MaterialTheme.typography.bodySmall, color = color)
+                }
+            }
+            // The relay is what settles the clock, and a phone that cannot reach it stayed shut
+            // for as long as the outage lasted. An adult standing here can vouch for the clock.
+            TextButton(onClick = onPin, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.clock_pin_entry))
             }
         }
     }
@@ -1153,7 +1234,7 @@ private fun AskOtherRow(onClick: () -> Unit) =
  * was rebuilt to undo.
  */
 @Composable
-private fun QuietRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+internal fun QuietRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val spacing = Tokens.spacing
     Row(
         Modifier.fillMaxWidth()

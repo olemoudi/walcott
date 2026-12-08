@@ -35,8 +35,19 @@ fun UpdateInfo.isNewerThan(installedVersionCode: Int): Boolean =
  * that doesn't report its build (0 = legacy) gates nothing, and a forced update ("Update
  * now" from the parent) bypasses this at the call site.
  */
-fun waitsForParent(targetVersionCode: Int, parentVersionCode: Int): Boolean =
-    parentVersionCode > 0 && targetVersionCode > parentVersionCode
+fun waitsForParent(targetVersionCode: Int, parentVersionCode: Int, parentUnheardMs: Long = 0): Boolean =
+    parentVersionCode > 0 && targetVersionCode > parentVersionCode && parentUnheardMs <= PARENT_UNHEARD_MAX_MS
+
+/**
+ * How long a child goes on waiting for a parent it cannot hear before it stops waiting.
+ *
+ * The canary is only a canary while the parent can be heard: it is how a child learns the parent
+ * has moved on. A family whose relay has died hears nothing, and freezing the child's updates then
+ * freezes the one channel that does not depend on the relay at all — the release that would fix
+ * the relay problem itself arrives over GitHub, not over ntfy. Two days is far past a parent's
+ * phone being off for a weekend, and far short of a family stranded for good.
+ */
+const val PARENT_UNHEARD_MAX_MS = 48 * 60 * 60 * 1000L
 
 /** What an APK file on disk says it is. See [dev.walcott.update.Updater.apkIdentity]. */
 data class ApkIdentity(val packageName: String, val versionCode: Int, val versionName: String)

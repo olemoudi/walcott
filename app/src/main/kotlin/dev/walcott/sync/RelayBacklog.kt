@@ -76,11 +76,11 @@ object RelayBacklog {
      * relay keeps files for three hours against twelve for messages, so an older one can be gone;
      * the parent's next publish brings a fresh one.
      */
-    fun resolved(message: RelayMessage, server: String, client: OkHttpClient): RelayMessage? {
+    fun resolved(message: RelayMessage, server: String, client: OkHttpClient, token: String = ""): RelayMessage? {
         if (message.attachmentUrl.isBlank()) return message
         if (!onRelay(message.attachmentUrl, server)) return null
         return runCatching {
-            client.newCall(Request.Builder().url(message.attachmentUrl).build()).execute().use { resp ->
+            client.newCall(request(message.attachmentUrl, token)).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
                 message.copy(body = resp.peekBody(MAX_ATTACHMENT_BYTES).string(), attachmentUrl = "")
             }
@@ -94,6 +94,34 @@ object RelayBacklog {
         return file.scheme == relay.scheme && file.host == relay.host && file.port == relay.port &&
             file.encodedPath.startsWith("/file/")
     }
+
+    /**
+     * A GET of [url] with the relay's [token], when it has one. Only ever for a URL on the relay
+     * itself (see [onRelay]): the token is the family's credential for that relay and nowhere else.
+     */
+    fun request(url: String, token: String = ""): Request =
+        Request.Builder().url(url).apply { if (token.isNotEmpty()) header("Authorization", "Bearer $token") }.build()
+
+    /**
+     * Whether [text] is an ntfy event at all — `open`, `keepalive`, `message` — which is how a
+     * socket proves the relay itself is at the other end, rather than something that accepted the
+     * upgrade on its behalf.
+     */
+    fun isEvent(text: String): Boolean = runCatching {
+        json.parseToJsonElement(text).jsonObject["event"]?.jsonPrimitive?.content?.isNotBlank() == true
+    }.getOrDefault(false)
+
+    /**
+     * Whether a poll answered [body] as ntfy answers one: nothing, or lines of JSON events. A
+     * captive portal's login page is neither.
+     */
+    fun isPollAnswer(body: String): Boolean =
+        body.lineSequence().filter { it.isNotBlank() }.all { isEvent(it) }
+
+    /** The relay's clock in a publish answer (`{"id":…,"time":<unix s>}`), or null when it has none. */
+    fun stampedTime(body: String): Long? = runCatching {
+        json.parseToJsonElement(body).jsonObject["time"]?.jsonPrimitive?.content?.toLongOrNull()
+    }.getOrNull()?.takeIf { it > 0 }
 
     /** [messageOf] for one line of text off the socket; null for anything unreadable. */
     fun messageOf(text: String): RelayMessage? =

@@ -249,6 +249,25 @@ class ParentSim(
         return snapshot
     }
 
+    /**
+     * The re-connection code the parent's relay card would show (see `RepointCode`): this family,
+     * signed by this parent, telling a child the parent listens on [primary] and naming [relays]
+     * (as the child reaches them). [planVersion] defaults to now, which is newer than anything a
+     * child holds — pass an older one to make a stale code.
+     */
+    fun repointCode(primary: String, relays: List<String>, planVersion: Long = System.currentTimeMillis()): String =
+        dev.walcott.sync.RepointCode.encode(
+            dev.walcott.sync.RepointBody(
+                topic = topic,
+                primary = primary,
+                plan = dev.walcott.sync.RelayPlan(planVersion, relays.map { dev.walcott.sync.RelaySpec(it) }),
+                issuedAtMs = System.currentTimeMillis(),
+                rotation = rotationCert,
+            ),
+            familyKey,
+            signingPair.private,
+        )
+
     /** The version the next [pushPolicy] will use — for scenarios that need to aim at it. */
     fun currentVersion(): Long = version.get()
 

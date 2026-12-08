@@ -53,6 +53,9 @@ object SyncNotifications {
     /** Fixed too: one outage, one line in the shade. */
     private const val RELAY_REFUSING_NOTIF_ID = 8802
 
+    /** Fixed: one outage of the relay, one notice while it lasts. */
+    private const val RELAY_OUTAGE_NOTIF_ID = 8804
+
     /** Fixed: one family's rules, one alert while they do not fit. */
     private const val POLICY_TOO_LARGE_NOTIF_ID = 8803
 
@@ -290,6 +293,25 @@ object SyncNotifications {
         text = context.getString(R.string.policy_too_large_text),
         notifId = POLICY_TOO_LARGE_NOTIF_ID,
     )
+
+    /**
+     * The family's relay is down — refusing the family, or out of reach — and every phone has gone
+     * quiet with it. One notice for the family, instead of one "may be unprotected" per child: the
+     * phones keep the last rules they received, and a child who needs something now can be given a
+     * rescue code. Tapping lands on the relay settings, where a backup or a re-connection code is.
+     */
+    fun notifyRelayOutage(context: Context, family: String?, refused: Boolean) = post(
+        context, URGENT_CHANNEL, R.string.urgent_channel_name,
+        title = family?.let { context.getString(R.string.relay_outage_title_family, it) }
+            ?: context.getString(R.string.relay_outage_title),
+        text = context.getString(if (refused) R.string.relay_outage_refused else R.string.relay_outage_unreachable),
+        notifId = RELAY_OUTAGE_NOTIF_ID,
+        dest = DEST_APP_SETTINGS,
+    )
+
+    fun cancelRelayOutage(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(RELAY_OUTAGE_NOTIF_ID) }
+    }
 
     /** A publish got through: whatever was in the way is gone. */
     fun cancelRelayRefusing(context: Context) {

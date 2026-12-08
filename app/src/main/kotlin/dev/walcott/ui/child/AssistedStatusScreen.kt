@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -83,6 +85,20 @@ fun AssistedStatusScreen(
     val heldApps by viewModel.heldApps.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val deviceSetup = dev.walcott.ui.setup.rememberDeviceSetup()
+    val lostMode by viewModel.lostMode.collectAsStateWithLifecycle()
+    val rescueDeadlines by viewModel.rescueDeadlines.collectAsStateWithLifecycle()
+    val rescueOpen = dev.walcott.sync.RescueCode.remainingMs(
+        rescueDeadlines.first, rescueDeadlines.second, System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime(),
+    ) > 0L
+    var showRescue by remember { mutableStateOf(false) }
+    if (showRescue) {
+        RescueCodeDialog(
+            viewModel,
+            onDismiss = { showRescue = false },
+            onOpened = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() },
+        )
+    }
+    val scanRepoint = rememberRepointScanner(viewModel)
 
     // One unanswered ask at a time. The button that sent it says so instead of offering to send a
     // second one, which is what somebody who is not sure it worked will otherwise do — five times.
@@ -150,6 +166,9 @@ fun AssistedStatusScreen(
             item {
                 ConnectionLine(offline)
             }
+            if (lostMode && identity.role == dev.walcott.sync.Role.CHILD) {
+                item { LostModeCard(viewModel) }
+            }
             // A release already running is the most important thing on any phone, this one
             // included: it offers the same way out below and used to go quiet the moment it was
             // taken, which is the "did it work?" this screen exists to answer.
@@ -198,6 +217,28 @@ fun AssistedStatusScreen(
                     )
                 }
                 item { dev.walcott.ui.setup.HiddenSetupReminderRow(deviceSetup) }
+            }
+            // The two ways back in when the family cannot be reached, as quiet as on the child home:
+            // a rescue code read out on the telephone, and the code the family shows that tells
+            // this phone where they can be heard now. This home had neither, so an assisted phone
+            // shut by a rule and cut off from its family stayed that way.
+            if (identity.role == dev.walcott.sync.Role.CHILD) {
+                if (!rescueOpen) {
+                    item {
+                        QuietRow(
+                            Icons.Outlined.VpnKey,
+                            stringResource(R.string.rescue_have_code),
+                            onClick = { showRescue = true },
+                        )
+                    }
+                }
+                item {
+                    QuietRow(
+                        Icons.Outlined.QrCodeScanner,
+                        stringResource(R.string.repoint_scan_entry),
+                        onClick = scanRepoint,
+                    )
+                }
             }
             // The way out when the family's phone AND the PIN are gone. A plain line, as on the
             // child home: findable in a real emergency, not an inviting button to poke at.

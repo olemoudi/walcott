@@ -48,6 +48,14 @@ interface SyncTransport {
      * its own has nothing to bring forward.
      */
     fun onNetworkAvailable() {}
+
+    /**
+     * The heartbeat's nudge: bring forward a reconnect that is waiting, unless the wait is one the
+     * relay asked for by refusing the family's credentials (see [NtfyTransport]). Unlike
+     * [onNetworkAvailable], nothing about this phone's network has changed to make another try
+     * worth it.
+     */
+    fun nudge() = onNetworkAvailable()
 }
 
 /**
