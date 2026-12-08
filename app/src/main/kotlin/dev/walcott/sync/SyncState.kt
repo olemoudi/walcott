@@ -473,6 +473,12 @@ data class SyncState(
     val ruleEvents: List<ChildEvent> = emptyList(),
     /** The parent app's build, from its snapshots; the child only self-updates up to it (canary). */
     val parentAppVersionCode: Int = 0,
+    /**
+     * Each parent phone's build and when this child last heard it, by `parentInstanceId`: what
+     * decides whether this phone may seal its messages (see [RemoteAction.childSeals]). The max in
+     * [parentAppVersionCode] stays for the update canary, which wants exactly that.
+     */
+    val parentPhones: Map<String, ParentPhone> = emptyMap(),
     /** Wall-clock ms of the last message received over the channel (proof it works end to end). */
     val lastChannelOkMs: Long = 0,
     /** This device's pending emergency-release request (see [PanicProtocol]); null = none. */

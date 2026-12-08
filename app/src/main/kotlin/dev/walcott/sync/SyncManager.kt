@@ -1580,6 +1580,7 @@ class SyncManager(
                 // The same for the commands' baseline: a new family's phones start their own histories.
                 parentSeenVersions = emptyMap(),
                 parentSeenTopic = payload.topic,
+                parentPhones = emptyMap(),
                 // And the relay cursor, which belongs to the stream this phone was reading before:
                 // a joining phone reads what its new family has already published (see
                 // NtfyTransport's first-connection backlog), the same whether this is its first
@@ -4994,7 +4995,7 @@ class SyncManager(
                 // Fit-or-degrade: an oversized message would be rejected (HTTP 413) and the
                 // child would silently vanish from the parent, which is far worse than a
                 // temporarily thinner snapshot.
-                val sealed = RemoteAction.childSeals(s.parentAppVersionCode)
+                val sealed = RemoteAction.childSeals(s.parentPhones, System.currentTimeMillis())
                 val fitted = SnapshotFit.encodeChild(snapshot, familyKey, sealed = sealed)
                 if (fitted.degraded != null) {
                     dev.walcott.debug.DebugLog.w(TAG, "snapshot over size budget; degraded: ${fitted.degraded}")
@@ -5136,7 +5137,7 @@ class SyncManager(
         // Fit-or-drop: the pack budget is measured pre-envelope, so verify the real wire size
         // like the snapshot does — an oversized publish would be 413-rejected every cycle and
         // silently jam this icon (and everything queued behind it) forever.
-        val sealed = RemoteAction.childSeals(syncStore.current().parentAppVersionCode)
+        val sealed = RemoteAction.childSeals(syncStore.current().parentPhones, System.currentTimeMillis())
         val message = IconFit.encode(IconPayload(id.deviceId, packed, unavailable), familyKey, sealed = sealed)
         if (message == null) {
             dev.walcott.debug.DebugLog.w(TAG, "icon message over size budget even with one icon; dropped")
@@ -5178,7 +5179,7 @@ class SyncManager(
             logLines = dev.walcott.debug.DebugLog.tail(DIAG_LOG_LINES),
         )
         val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(id.familyKeyB64))
-        val message = DiagFit.encode(payload, familyKey, sealed = RemoteAction.childSeals(s.parentAppVersionCode))
+        val message = DiagFit.encode(payload, familyKey, sealed = RemoteAction.childSeals(s.parentPhones, System.currentTimeMillis()))
         transport.publish(message)
         extraTargets(id).forEach { it.publish(message) }
     }
@@ -5326,7 +5327,7 @@ class SyncManager(
             notEnabled = !enabled,
         )
         val message = NotificationFit.encode(
-            payload, familyKey, sealed = RemoteAction.childSeals(syncStore.current().parentAppVersionCode),
+            payload, familyKey, sealed = RemoteAction.childSeals(syncStore.current().parentPhones, System.currentTimeMillis()),
         )
         transport.publish(message)
         extraTargets(id).forEach { it.publish(message) }
@@ -5796,6 +5797,21 @@ class SyncManager(
         if (snapshot.parentVersionCode > s.parentAppVersionCode) {
             syncStore.update {
                 it.copy(parentAppVersionCode = maxOf(it.parentAppVersionCode, snapshot.parentVersionCode))
+            }
+        }
+        // And per parent phone, for sealing (see RemoteAction.childSeals): written when the build
+        // moves, and otherwise no more than every few minutes.
+        val heardNow = System.currentTimeMillis()
+        val heardBefore = s.parentPhones[snapshot.parentInstanceId]
+        if (heardBefore == null || snapshot.parentVersionCode > heardBefore.versionCode ||
+            heardNow - heardBefore.heardAtMs !in 0 until HEARD_WRITE_EVERY_MS
+        ) {
+            syncStore.update {
+                it.copy(
+                    parentPhones = RemoteAction.heardParentPhone(
+                        it.parentPhones, snapshot.parentInstanceId, snapshot.parentVersionCode, heardNow,
+                    ),
+                )
             }
         }
 

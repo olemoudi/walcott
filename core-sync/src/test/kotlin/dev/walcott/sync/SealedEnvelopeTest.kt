@@ -136,9 +136,40 @@ class SealedEnvelopeTest {
         assertFalse(RemoteAction.parentSeals(emptyList()))
         assertFalse(RemoteAction.parentSeals(listOf(170, 169)))
         assertTrue(RemoteAction.parentSeals(listOf(170, 171)))
-        assertFalse(RemoteAction.childSeals(0))
-        assertFalse(RemoteAction.childSeals(169))
-        assertTrue(RemoteAction.childSeals(RemoteAction.SEALED_MIN_VERSION))
+        val now = 100L * RemoteAction.PARENT_PHONE_LIVE_MS
+        assertFalse(RemoteAction.childSeals(emptyMap(), now))
+        assertFalse(RemoteAction.childSeals(mapOf("a" to ParentPhone(169, now)), now))
+        assertTrue(RemoteAction.childSeals(mapOf("a" to ParentPhone(RemoteAction.SEALED_MIN_VERSION, now)), now))
+    }
+
+    @Test
+    fun `a child seals only when every parent phone heard this week can open it`() {
+        val now = 100L * RemoteAction.PARENT_PHONE_LIVE_MS
+        val day = RemoteAction.PARENT_PHONE_LIVE_MS / 7
+        // The second parent phone has not updated yet: the newest build is not the question.
+        val both = mapOf("mum" to ParentPhone(170, now), "dad" to ParentPhone(169, now - day))
+        assertFalse(RemoteAction.childSeals(both, now))
+        // Dad's phone was wiped a fortnight ago and never came back: it no longer holds the family.
+        val gone = both + ("dad" to ParentPhone(169, now - 14 * day))
+        assertTrue(RemoteAction.childSeals(gone, now))
+        // Nobody heard this week: every phone on file still counts.
+        val quiet = mapOf("mum" to ParentPhone(170, now - 9 * day), "dad" to ParentPhone(169, now - 14 * day))
+        assertFalse(RemoteAction.childSeals(quiet, now))
+    }
+
+    @Test
+    fun `hearing a parent phone keeps its highest build and forgets the longest silent`() {
+        var phones = RemoteAction.heardParentPhone(emptyMap(), "mum", 170, 1_000)
+        // A replayed older snapshot cannot take the build back down, nor the time.
+        phones = RemoteAction.heardParentPhone(phones, "mum", 169, 500)
+        assertEquals(ParentPhone(170, 1_000), phones["mum"])
+        phones = RemoteAction.heardParentPhone(phones, "a", 170, 10)
+        phones = RemoteAction.heardParentPhone(phones, "b", 170, 20)
+        phones = RemoteAction.heardParentPhone(phones, "c", 170, 30)
+        phones = RemoteAction.heardParentPhone(phones, "d", 170, 5)
+        assertEquals(SyncEngine.MAX_SEEN_PARENTS, phones.size)
+        assertTrue("d" in phones)
+        assertFalse("a" in phones)
     }
 
     @Test
