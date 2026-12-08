@@ -185,6 +185,72 @@ class BedtimeNightsTest {
         assertTrue(shut(lifted, nextMonday, "21:45"), "monday night keeps its bedtime")
     }
 
+    // --- With no one-off change, nothing moves: the regressions an earlier draft had ---
+
+    @Test
+    fun `a school friday morning is not shut by saturday's small-hours bedtime`() {
+        // Example A: school 00:30-07:30, weekend 01:00-10:00. Friday is a school day; Saturday's
+        // window is Saturday's, not Friday morning's.
+        val cfg = config(window("00:30", "07:30"), window("01:00", "10:00"))
+        assertTrue(shut(cfg, friday, "07:00"), "friday's own small hours are still shut")
+        assertFalse(shut(cfg, friday, "08:00"))
+        assertFalse(shut(cfg, friday, "09:30"))
+        assertFalse(shut(cfg, friday, "23:45"))
+        assertTrue(shut(cfg, saturday, "09:30"))
+    }
+
+    @Test
+    fun `a day with no bedtime is not shut by tomorrow's`() {
+        // Example B: a bedtime only on school nights (00:00-07:00), none at the weekend.
+        val cfg = FamilyConfig(version = 1, bedtime = mapOf(DayType.SCHOOL to window("00:00", "07:00")))
+        assertFalse(shut(cfg, sunday, "03:00"), "sunday has no bedtime of its own")
+        assertTrue(shut(cfg, nextMonday, "03:00"))
+    }
+
+    @Test
+    fun `with no change, tonight's bedtime is exactly what it always was`() {
+        // The old implementation, copied, as the reference: with no exception the new one must
+        // agree with it everywhere — every 15 minutes for two weeks around each summer-time change,
+        // over every pairing of window shapes and every calendar edge.
+        fun old(cfg: FamilyConfig, now: LocalDateTime): TimeWindow? = cfg.bedtime[cfg.calendar.dayTypeOf(now)]
+
+        val shapes = listOf(
+            null, window("21:30", "07:30"), window("00:30", "07:30"), window("00:00", "07:00"),
+            window("01:00", "10:00"), window("20:00", "23:00"), window("23:00", "09:00"),
+        )
+        val calendars = listOf(
+            SchoolCalendar(),
+            SchoolCalendar(weekendStartsFriday = LocalTime.of(16, 0), weekendEndsSunday = LocalTime.of(18, 0)),
+            SchoolCalendar(holidays = setOf(LocalDate.of(2026, 3, 31), LocalDate.of(2026, 10, 27))),
+        )
+        val starts = listOf(LocalDate.of(2026, 3, 22), LocalDate.of(2026, 10, 18))
+        for (school in shapes) for (weekend in shapes) for (calendar in calendars) {
+            val cfg = FamilyConfig(
+                version = 1,
+                bedtime = buildMap {
+                    school?.let { put(DayType.SCHOOL, it) }
+                    weekend?.let { put(DayType.WEEKEND, it); put(DayType.HOLIDAY, it) }
+                },
+                calendar = calendar,
+            )
+            for (start in starts) {
+                var at = start.atStartOfDay()
+                val end = start.plusDays(14).atStartOfDay()
+                while (at.isBefore(end)) {
+                    val was = old(cfg, at)
+                    val now = cfg.bedtimeAt(at)
+                    assertEquals(
+                        was?.let { at.toLocalTime() in it } ?: false,
+                        now?.let { at.toLocalTime() in it } ?: false,
+                        "school=$school weekend=$weekend calendar=$calendar at $at",
+                    )
+                    assertEquals(was, now, "the window itself, at $at")
+                    at = at.plusMinutes(15)
+                }
+            }
+        }
+    }
+
     @Test
     fun `with no change the day types decide as they always have`() {
         val cfg = config(window("21:30", "07:30"), window("23:00", "09:00"))

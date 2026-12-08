@@ -410,12 +410,17 @@ data class FamilyConfig(
         // A bedtime that starts after midnight has had its night by the time its morning is over;
         // tonight's is the one the NEXT day's rules hold (00:30 tomorrow), and it is the one a
         // one-off change for tonight moves. Moved earlier it can start before midnight, today —
-        // which is the only way tomorrow's window can reach this evening at all. Checked against
-        // tomorrow's day type, because that is the day the window falls on: a Friday night that
-        // ends in a Saturday answers to the weekend's bedtime, as it does without the exception.
+        // and that is the ONLY way tomorrow's window may reach today: a change that crossed it
+        // back over midnight, read from after its end (this evening), never this morning. Left
+        // alone, tomorrow's window is tomorrow's — answered here it shut a school Friday morning
+        // with Saturday's 01:00-10:00, and a Sunday with no bedtime at all with Monday's.
+        // Checked against tomorrow's day type, because that is the day the window falls on.
         if (window == null || (window.startsAfterMidnight && now.toLocalTime() >= window.end)) {
             val tomorrow = bedtime[calendar.dayTypeOf(now.toLocalDate().plusDays(1).atStartOfDay())]
-            if (tomorrow != null && tomorrow.startsAfterMidnight) return tonights(tomorrow, now.toLocalDate())
+            if (tomorrow != null && tomorrow.startsAfterMidnight) {
+                val moved = tonights(tomorrow, now.toLocalDate())
+                if (moved != null && moved.start > moved.end && now.toLocalTime() >= moved.end) return moved
+            }
             // Today's own window, if any, is last night's and over: never moved by tonight's change.
             return window
         }
