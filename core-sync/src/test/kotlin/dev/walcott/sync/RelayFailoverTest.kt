@@ -298,10 +298,11 @@ class RelayPlanTest {
     }
 
     @Test
-    fun `the parent's ceiling is the smallest of the relays it publishes to`() {
+    fun `each relay gets the ceiling of its own, the primary's untouched by a small backup`() {
         val children = listOf(ParentFit.ATTACHMENT_MIN_CHILD_VERSION)
-        assertEquals(ParentFit.LARGE_MESSAGE_MAX_BYTES, ParentFit.messageCeiling(listOf(true, true), children))
-        assertEquals(SnapshotFit.MAX_BYTES, ParentFit.messageCeiling(listOf(true, false), children))
+        val plan = RelayPlan(relays = listOf(RelaySpec("https://small.example", largeMessages = false)))
+        assertEquals(ParentFit.LARGE_MESSAGE_MAX_BYTES, ParentFit.messageCeiling(plan.largeMessages("https://ntfy.sh"), children))
+        assertEquals(SnapshotFit.MAX_BYTES, ParentFit.messageCeiling(plan.largeMessages("https://small.example"), children))
     }
 
     @Test

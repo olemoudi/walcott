@@ -3861,11 +3861,14 @@ class SyncManager(
             FamilyCrypto.publicKeyFromBytes(FamilyCrypto.fromB64(payload.signingPublicKeyB64))
         }.getOrNull() ?: return@withContext null
         val url = "${payload.ntfyServer.trimEnd('/')}/${payload.topic}/json?poll=1&since=${PROBE_WINDOW}"
+        // The relay's credentials, when it wants them: without them a protected relay answers 401,
+        // which read as "nobody there" let a restore go ahead over a parent that is alive.
+        val token = payload.relayPlan?.tokenFor(payload.ntfyServer).orEmpty()
         val client = dev.walcott.net.Http.client.newBuilder()
             .callTimeout(PROBE_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)
             .build()
         val messages = runCatching {
-            client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { resp ->
+            client.newCall(RelayBacklog.request(url, token)).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 RelayBacklog.parse(resp.peekBody(PROBE_MAX_BYTES).string())
             }
@@ -3874,7 +3877,7 @@ class SyncManager(
         for (message in messages) {
             // A large family's rules travel as a file (see RelayBacklog.resolved), and a probe that
             // could not read them would see no live parent at all — and restore over it.
-            val body = RelayBacklog.resolved(message, payload.ntfyServer, client)?.body ?: continue
+            val body = RelayBacklog.resolved(message, payload.ntfyServer, client, token)?.body ?: continue
             val decoded = SyncProtocol.decode(body, familyKey, parentPublic) as? IncomingMessage.FromParent
                 ?: continue
             // Only a phone that has already leapt counts. Below that it is this family's own
@@ -4734,18 +4737,16 @@ class SyncManager(
                 // Measured rather than hoped: an oversized parent message is refused by the relay
                 // every single time, so the rules would stop reaching every child at once and
                 // nothing would ever say why (see ParentFit).
-                // The smallest ceiling of every relay this goes to: a copy one of them refuses leaves
-                // the phones listening there without it.
+                // Fitted to the PRIMARY's ceiling: a backup that only takes one ntfy message must
+                // not shrink the copy every phone reads — dropping answers and queued commands, a
+                // release or a move among them — for as long as it is published to. A relay with a
+                // smaller ceiling gets a copy fitted to its own (see below).
                 val extras = extraTargets(id, everywhere)
                 val versions = SyncEngine.currentDevices(state.children, state.lastSeen).map { it.appVersionCode }
-                val ceiling = ParentFit.messageCeiling(
-                    (listOf(id.ntfyServer) + extras.mapNotNull { relayUrlOf(it) }).map { id.relayPlan.largeMessages(it) },
-                    versions,
-                )
-                val fitted = ParentFit.encode(
-                    snapshot, familyKey, signingKey(id), rotation, maxBytes = ceiling,
-                    sealed = RemoteAction.parentSeals(versions),
-                )
+                val sealed = RemoteAction.parentSeals(versions)
+                fun ceilingOf(url: String) = ParentFit.messageCeiling(id.relayPlan.largeMessages(url), versions)
+                val ceiling = ceilingOf(id.ntfyServer)
+                val fitted = ParentFit.encode(snapshot, familyKey, signingKey(id), rotation, maxBytes = ceiling, sealed = sealed)
                 fitted.degraded?.let {
                     dev.walcott.debug.DebugLog.w(TAG, "parent snapshot did not fit; dropped $it")
                 }
@@ -4766,7 +4767,18 @@ class SyncManager(
                 // there — a phone that was off during the move comes back to the old address and
                 // has to find the rules, and the instruction to move, waiting for it — and to the
                 // backups where a family phone is listening (see extraTargets).
-                extras.forEach { it.publish(fitted.encoded) }
+                val copies = mutableMapOf(ceiling to fitted.encoded)
+                for (extra in extras) {
+                    val own = relayUrlOf(extra)?.let(::ceilingOf) ?: ceiling
+                    val copy = if (fitted.encoded.length <= own) {
+                        fitted.encoded
+                    } else {
+                        copies.getOrPut(own) {
+                            ParentFit.encode(snapshot, familyKey, signingKey(id), rotation, maxBytes = own, sealed = sealed).encoded
+                        }
+                    }
+                    extra.publish(copy)
+                }
                 // What is now on the wire, so the screens can tell an edit that has gone out from
                 // one still sitting on this phone (see PolicyDiff). Recorded at publish, not at
                 // confirmation: "not yet sent" and "sent but not yet confirmed" are different

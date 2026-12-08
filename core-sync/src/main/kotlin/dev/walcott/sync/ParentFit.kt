@@ -112,13 +112,6 @@ object ParentFit {
         }
 
     /**
-     * The ceiling when the message goes to several relays at once (the primary, a relay being
-     * left, the backups): the smallest of them, since one copy refused is one relay deaf to it.
-     */
-    fun messageCeiling(relaysKeepLarge: List<Boolean>, childVersionCodes: List<Int>): Int =
-        messageCeiling(relaysKeepLarge.isNotEmpty() && relaysKeepLarge.all { it }, childVersionCodes)
-
-    /**
      * What had to be sacrificed to make the message fit, for the caller's log line, and whether
      * even the bare snapshot was too big ([oversize] — nothing left to trade).
      */
