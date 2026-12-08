@@ -1981,6 +1981,17 @@
         <item>The activity wall filters by member and is grouped by day.</item>
         <item>Deleting a special day, a blocked domain or a schedule can be undone from the message that says it happened.</item>
     </string-array>
+        <string-array name="whats_new_0_121_0">
+        <item>If ntfy.sh ever goes down, blocks Walcott or starts charging, your family can move to another server without touching the children\'s phones: you are told, you choose a backup (four public ones come built in, or your own) and every phone follows. Children\'s phones look for your order on their own while they can\'t hear you, and the screen shows each phone as it moves.</item>
+        <item>A child who can\'t hear you can scan a “re-connection code” from your phone, without freeing the phone or losing its rules. Your PIN typed on the child\'s phone now also ends lost mode and clears a wrong-clock lock.</item>
+        <item>Messages between your phones no longer show the server what kind of message they are or which phone sent them.</item>
+        <item>Screen time is counted for videos in a small window, split screen and floating windows, and no longer while the phone sits locked or during a call. When the day\'s time runs out, the browser and video apps that came with the phone are cut off too.</item>
+        <item>Changing the time zone by hand to escape bedtime is noticed, and browsers\' own “secure DNS” can no longer get round the web filter.</item>
+        <item>If a child turns on a second space or cloned apps (Xiaomi, Samsung, OPPO), you see it and can remove it from here.</item>
+        <item>A child with a phone and a tablet: you choose which one each action goes to, alerts name the device, and “used today” adds both up. Limits apply on each device.</item>
+        <item>Families with several phones send far fewer messages, and you are told before the free relay\'s daily limit runs out. With two parent phones, handing the family to the other phone now stays that way until you take it back.</item>
+        <item>When a child\'s phone can\'t update itself you are told why. Setup works with mobile data only, on Android 10 to 16 and on more phone makers, and screens fit large text, small phones and the 12-hour clock.</item>
+    </string-array>
         <string-array name="whats_new_0_120_0">
         <item>If a child\'s phone runs out of storage you are now told, and Walcott keeps working on it: it still checks in, runs what you send, counts screen time, and its help button and rescue code still work. Before, a full phone went quiet and simply looked offline.</item>
         <item>Apps closed at bedtime, in a screen-free time or by a pause come back on the minute even with the phone asleep. They could come back up to an hour late.</item>

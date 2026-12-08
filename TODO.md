@@ -3,6 +3,59 @@
 Nothing outstanding on the domain viewer. What was in flight on 2026-07-30 shipped as **v0.22.0**
 (versionCode 63); the notes below are kept only so none of it gets redone or re-litigated.
 
+## Shipped in v0.121.0 — many different phones, and a relay that can die
+
+A reliability review on 2026-12-08, asked for by ole before using the app on several different
+phones ("revisión completa de su fiabilidad de cara a empezar a usarla en distintos dispositivos"),
+plus, mid-way, "what if ntfy.sh goes down or bans us". Seven read-only reviews in parallel (Android
+versions, OEMs, several devices per family, onboarding/updates, UI across screens, time/networks,
+relay dependence); six implementation batches, each read by an independent reviewer whose findings
+were fixed before release (a bedtime regression and a switch that cancelled itself among them).
+
+- **Plan B for the relay (ole's design).** Four public ntfy mirrors built in (ntfy.envs.net,
+  ntfy.adminforge.de, ntfy.hostux.net, ntfy.mzte.de — checked with `scripts/check-relays.py`: socket,
+  receipt, poll, 6 kB attachment on the same host; tedomum and utilibre left out, no attachments),
+  plus backups the parent configures (`RelayPlan`, signed and sealed in the parent snapshot, optional
+  Bearer token). A child that can't hear its parent HUNTS (`RelayHunt`): polls the candidates for a
+  live parent-signed order naming a new primary, never settles on a mirror by itself. The parent is
+  told when its relay fails, picks a server on `RelaySwitchSheet` (probed live, read-back test), the
+  order goes out first on every candidate, and progress shows each phone until it has moved. Same
+  topic and keys on every relay. Re-connection QR for a paired child (no PIN, signed, no family key,
+  never frees the phone). Child updates no longer wait for an unheard parent (> 48 h). Honest outage
+  notices (`RelayHealthBook`), 401/403 back off for hours, rescue code on the assisted home, PIN on
+  the child ends lost mode and clears a clock verdict. Envelope metadata sealed inside the ciphertext
+  from 170 (`SEALED_MIN_VERSION`, readers on both formats; senders seal only when every reader is ≥170).
+- **Enforcement on real phones.** Every visible app counted (PiP, split screen, floating windows;
+  overlap counted once in the day's total, `ScreenTime.OVERLAP`); no crediting while locked or with
+  every display off (calls); ms remainder, 30 s cap. A spent daily total shuts unmanaged preinstalled
+  apps like bedtime (maps/navigation spared) + parent hint to manage them. Exact wake at the next
+  closing with the screen off; media paused only when its app was closed. Time zone picked by hand =
+  tampering (`ClockGuard.judgeZone`). DoH hostnames and Firefox's canary always refused, Chrome
+  `DnsOverHttpsMode=off`, Private DNS observer, TTLs capped at 5 s while per-app DNS rules apply.
+  Second spaces / clone profiles reported with a remote "Remove" (`REMOVE_SPACE`, ≥170).
+  `no_add_clone_profile` on 34+. Bedtime one-offs across nights fixed (property test vs the old code).
+- **Several phones per family.** "Free it" on a second device confirms and shows model/last heard; a
+  device heard within 48 h is never "superseded". `policyVersion`: children echo only real rule
+  changes. Routine floor scaled by family size on ntfy.sh, children's quota refusals surfaced, 80 %
+  warning. Two parent phones: handover persists, re-alert only for a new phone, restore asks when a
+  live phone exists. Child-side sealing by the oldest parent phone heard live this week. Per-device
+  picker, summed usage, alerts naming the device. ParentFit ceiling over every reader heard in 7 days.
+- **Onboarding, updates, OEMs, Android versions.** Install refusals reach the parent with their
+  reason; rescue update when start-up crashes; INSTALL_UNKNOWN_APPS step for simple installs; QR with
+  mobile data; store links for non-Google stores; store components held but never auto-removed (own
+  cap); downtime detection (OEM autostart); Android 10 location; FINE+COARSE; DND honest on 15+;
+  unavailable protections said per Android version; parent hibernation step; Honor/Xiaomi steps.
+- **UI across devices.** `WalcottAlertDialog` (scrolling body) everywhere, PIN screens and sheets
+  scroll, keyboard insets, system bars follow the app's theme, 12/24 h clock, landscape time picker,
+  large-font layouts, localeConfig.
+- **Release pipeline.** `scripts/verify-apk.sh` (run by sign-apk.sh): v3, current key, lineage's
+  original cert = the QR checksum, 16 KB alignment; the workflow refuses a tag that doesn't match
+  versionName or doesn't raise versionCode, one release at a time, version.json names its own release.
+
+Needs a real phone: PiP/split-screen events on OEMs, proximity display state, `no_add_clone_profile`
+and `removeUser` on Xiaomi/Samsung, Chrome honouring the managed DoH policy, Android 10 LOCATION_MODE,
+a switch between relays with real children, the parent's urgent notice on an actual ntfy.sh outage.
+
 ## Shipped in v0.120.0 — the phone that is full, asleep, made by somebody else, or crashing
 
 A robustness review on 2026-10-10, asked for by ole ("errores en las APIs de manera grácil, evolución
