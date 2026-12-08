@@ -1064,7 +1064,7 @@ class EnforcementService : LifecycleService() {
             // beyond its threshold the engine fails closed, exactly like a revoked usage access.
             // Also watched on the phone itself, which is what still works in airplane mode.
             runCatching { app.syncManager.checkLocalClock() }
-            val clockTrusted = !dev.walcott.sync.ClockGuard.isTampered(app.syncManager.state.value.effectiveClockSkewMs)
+            val clockTrusted = !app.syncManager.state.value.clockTampered
             if (clockTrusted != lastClockTrusted) {
                 if (lastClockTrusted != null) DebugLog.w(TAG, "clock trusted=$clockTrusted")
                 lastClockTrusted = clockTrusted

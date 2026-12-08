@@ -50,7 +50,7 @@ object EnforcementSelfTest {
             repo.usageNow(),
             repo.effectiveExtraNow(),
             usageCountingAvailable = UsageAccess.grantedForEnforcement(context),
-            clockTrusted = !dev.walcott.sync.ClockGuard.isTampered(app.syncManager.state.value.effectiveClockSkewMs),
+            clockTrusted = !app.syncManager.state.value.clockTampered,
             rescued = app.syncManager.rescueOpenNow(),
         ) + quarantined
         val drift = enforcer.unenforced(blocked)

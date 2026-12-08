@@ -323,6 +323,17 @@ object DeviceRestrictions {
                 runCatching { dpm.setAutoTimeEnabled(admin, true) }
                 runCatching { dpm.setAutoTimeZoneEnabled(admin, true) }
             }
+        } else if (KEY_DATETIME in enabledKeys) {
+            // Android 10 has neither call above. Its own ways to the same state: automatic time
+            // required of the user, and automatic time zone as a global setting a device owner may
+            // write there. Without them the date lock froze whatever the clock was set to, and a
+            // clock moved before it went on stayed moved.
+            @Suppress("DEPRECATION")
+            runCatching { if (!dpm.autoTimeRequired) dpm.setAutoTimeRequired(admin, true) }
+                .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not require automatic time", it) }
+            @Suppress("DEPRECATION")
+            runCatching { dpm.setGlobalSetting(admin, Settings.Global.AUTO_TIME_ZONE, "1") }
+                .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not turn on automatic time zone", it) }
         }
         if (KEY_BRIGHTNESS in enabledKeys) raiseDarkScreen(context, dpm, admin)
         if (KEY_SCREEN_TIMEOUT in enabledKeys) raiseShortTimeout(context, dpm, admin)

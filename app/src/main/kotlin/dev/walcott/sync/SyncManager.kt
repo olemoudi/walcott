@@ -2877,6 +2877,7 @@ class SyncManager(
      * until the relay settles it. And write on every tick: this runs every two seconds.
      */
     suspend fun checkLocalClock() {
+        checkTimeZone()
         val s = syncStore.current()
         val nowWall = System.currentTimeMillis()
         val nowElapsed = android.os.SystemClock.elapsedRealtime()
@@ -2918,6 +2919,40 @@ class SyncManager(
             runCatching { publishSelf() }
         }
     }
+
+    /**
+     * Child, from the enforcement loop: has the time zone been picked by hand? See
+     * [ClockGuard.zoneShiftMs] for why the wall clock cannot see it and
+     * [ClockGuard.zoneChangeIsTampering] for why travel is not it. A zone set by the network is
+     * taken as right and becomes the anchor; one picked by hand is measured against the anchor,
+     * and putting it back (or turning automatic time zone on) clears it.
+     */
+    private suspend fun checkTimeZone() {
+        val zone = java.util.TimeZone.getDefault().id
+        val fromNetwork = autoZoneOn()
+        val s = syncStore.current()
+        val shift = if (fromNetwork) 0L else ClockGuard.zoneShiftMs(s.clockAnchorZone, zone, System.currentTimeMillis()) ?: 0L
+        val tampering = ClockGuard.zoneChangeIsTampering(shift, fromNetwork)
+        val reanchor = s.clockAnchorZone.isBlank() || (!tampering && s.clockAnchorZone != zone)
+        val recorded = if (tampering) shift else 0L
+        if (!reanchor && recorded == s.zoneShiftMs) return
+        val flipped = ClockGuard.isTampered(recorded) != ClockGuard.isTampered(s.zoneShiftMs)
+        syncStore.update {
+            it.copy(
+                clockAnchorZone = if (reanchor) zone else it.clockAnchorZone,
+                zoneShiftMs = recorded,
+                childVersion = if (flipped) it.childVersion + 1 else it.childVersion,
+            )
+        }
+        if (flipped) {
+            dev.walcott.debug.DebugLog.w(TAG, "time zone now $zone, ${recorded / 60_000} min from the last one known right")
+            runCatching { publishSelf() }
+        }
+    }
+
+    private fun autoZoneOn(): Boolean = runCatching {
+        android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.AUTO_TIME_ZONE, 1) != 0
+    }.getOrDefault(true)
 
     private suspend fun recordClockSkew(skewMs: Long) {
         val previous = syncStore.current().clockSkewMs
@@ -4531,7 +4566,7 @@ class SyncManager(
                     updateError = s.updateError,
                     enforcementGaps = s.enforcementGaps,
                     restrictionGaps = s.restrictionGaps,
-                    clockSkewMs = s.effectiveClockSkewMs,
+                    clockSkewMs = s.reportedClockSkewMs,
                     panic = s.panic,
                     // The maintenance window is reported as itself and not as an exemption: the
                     // parent's chip and their "you left installs open" reminders both mean a

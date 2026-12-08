@@ -114,6 +114,40 @@ object ClockGuard {
     fun jumpIsTampering(jumpMs: Long, anchorVerified: Boolean, autoTimeOn: Boolean): Boolean =
         abs(jumpMs) >= TAMPER_THRESHOLD_MS && (anchorVerified || !autoTimeOn)
 
+    // --- The time zone, which moves the local clock without moving the wall clock ---
+
+    /**
+     * How far moving from [anchorZone] to [currentZone] moved the LOCAL clock at [atMs], in ms,
+     * positive when forwards. Null when either zone is unknown or unreadable.
+     *
+     * Everything above watches the wall clock, which is UTC, and every rule here is read on the
+     * local one. A time zone changed by hand moves the second and not the first: Madrid to
+     * Kiritimati is thirteen hours forward, a morning with no bedtime in it, and nothing above
+     * saw a thing. Measured at one instant in both zones, so a summer-time change — the same zone,
+     * a different offset — is no move at all.
+     */
+    fun zoneShiftMs(anchorZone: String, currentZone: String, atMs: Long): Long? {
+        if (anchorZone.isBlank() || currentZone.isBlank()) return null
+        if (anchorZone == currentZone) return 0L
+        return runCatching {
+            val instant = java.time.Instant.ofEpochMilli(atMs)
+            val from = java.time.ZoneId.of(anchorZone).rules.getOffset(instant).totalSeconds
+            val to = java.time.ZoneId.of(currentZone).rules.getOffset(instant).totalSeconds
+            (to - from) * 1000L
+        }.getOrNull()
+    }
+
+    /**
+     * Whether a zone change is a person moving the clock rather than a phone that travelled.
+     *
+     * A phone setting its own zone from the network ([zoneFromNetwork] — automatic time zone on,
+     * or enforced by the device owner) changes it only because it moved, and travel is not
+     * tampering. A zone picked by hand is the move this exists for; past [TAMPER_THRESHOLD_MS],
+     * like any other move of the clock.
+     */
+    fun zoneChangeIsTampering(shiftMs: Long, zoneFromNetwork: Boolean): Boolean =
+        !zoneFromNetwork && abs(shiftMs) >= TAMPER_THRESHOLD_MS
+
     /**
      * The skew the rules should believe: the larger of the one measured against the relay and
      * the one the phone saw on its own, sign kept, so it can also correct a clock by subtraction.

@@ -1173,7 +1173,7 @@ class WalcottViewModel(
      * rules fail closed then, so the child home has to say why everything went quiet.
      */
     val clockTampered: StateFlow<Boolean> =
-        sync.state.map { dev.walcott.sync.ClockGuard.isTampered(it.effectiveClockSkewMs) }
+        sync.state.map { it.clockTampered }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /**
