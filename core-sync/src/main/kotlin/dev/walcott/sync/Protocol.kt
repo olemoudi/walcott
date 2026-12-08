@@ -1332,7 +1332,8 @@ data class ChildSnapshot(
     /**
      * Apps that appeared here without approval, quarantined and awaiting the parent's answer
      * (see [UnauthorizedApp]). Empty on a healthy device and on every legacy child, so it costs
-     * nothing on the wire until it matters. Capped by [InstallGuard.MAX_QUARANTINE].
+     * nothing on the wire until it matters. Capped by [InstallGuard.MAX_QUARANTINE] (plus
+     * [InstallGuard.MAX_COMPONENTS] store components).
      */
     val unauthorized: List<UnauthorizedApp> = emptyList(),
     /**
