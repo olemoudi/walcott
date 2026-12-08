@@ -405,10 +405,27 @@ internal class OpenBackupDocument : androidx.activity.result.contract.ActivityRe
  */
 @Composable
 internal fun TakeoverDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    // How recently that phone spoke is what tells a phone lost last week from one in the next
+    // room, and it is the parent who has to judge which this is (see SyncManager.probeLiveParent).
+    val heardAtMs = remember { dev.walcott.sync.SyncManager.lastLiveParentHeardAtMs }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.takeover_title)) },
-        text = { Text(stringResource(R.string.takeover_body)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.spacing.sm)) {
+                Text(stringResource(R.string.takeover_body))
+                if (heardAtMs > 0) {
+                    Text(
+                        stringResource(
+                            R.string.takeover_last_heard,
+                            dev.walcott.ui.format.relativeAge(heardAtMs, System.currentTimeMillis()),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.takeover_confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

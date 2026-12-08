@@ -90,6 +90,27 @@ object SyncEngine {
     }
 
     /**
+     * Parent, already knowing it has been superseded ([supersededAtMs] > 0): is [incoming] a NEW
+     * takeover, worth the urgent alert again, or the same phone carrying on?
+     *
+     * Every edit on the phone that took over moves its counter, so "a higher version than the one
+     * we were told about" is that phone being used, and re-alerting on it put "another phone took
+     * over" back in the shade with each of its edits. A different [ParentSnapshot.parentInstanceId]
+     * is a different phone. Without ids on both sides (a build older than the field, or a takeover
+     * first learned from a child running newer rules) only another restore's leap says so.
+     */
+    fun newTakeover(
+        supersededAtMs: Long,
+        supersededBy: String,
+        supersededVersion: Long,
+        incoming: ParentSnapshot,
+    ): Boolean = when {
+        supersededAtMs == 0L -> true
+        supersededBy.isNotBlank() && incoming.parentInstanceId.isNotBlank() -> incoming.parentInstanceId != supersededBy
+        else -> incoming.version >= supersededVersion + RESTORE_VERSION_LEAP
+    }
+
+    /**
      * The version this phone must publish at to take a family back from the phone in
      * [seenVersion]: above it by another leap, so the children — which gate on version
      * monotonicity — adopt this phone's rules again and keep doing so.

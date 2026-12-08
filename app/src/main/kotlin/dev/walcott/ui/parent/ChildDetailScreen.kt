@@ -167,6 +167,8 @@ fun ChildDetailScreen(
     val pendingOps by viewModel.pendingOps.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
+    val parentVersion by viewModel.parentVersion.collectAsStateWithLifecycle()
+    val handedOver by viewModel.handedOver.collectAsStateWithLifecycle()
     val policyConfirmedAt by viewModel.policyConfirmedAt.collectAsStateWithLifecycle()
     val diagHistory by viewModel.diagHistory.collectAsStateWithLifecycle()
     val lastSeen by viewModel.lastSeen.collectAsStateWithLifecycle()
@@ -414,6 +416,11 @@ fun ChildDetailScreen(
             // only to be blank would make "the end of the list" mean something else.
             contentPadding = PaddingValues(bottom = spacing.xl),
         ) {
+            // --- This phone handed the family to another: nothing edited here reaches them ---
+            if (handedOver) {
+                item { HandedOverCard(onTakeBack = { viewModel.takeBackControl() }) }
+            }
+
             // --- An earlier phone still on file ---
             // Above enrollment on purpose: while this is here, the phone every card below
             // describes was chosen by which of the two spoke last (see SyncEngine.currentDevices).
@@ -468,6 +475,10 @@ fun ChildDetailScreen(
                         childName = entry.name,
                         snapshot = snapshot,
                         rulesSyncing = snapshot.appliedPolicyVersion in 1 until rulesVersion,
+                        // Running another phone's rules is not confirming this one's (see
+                        // SyncEngine.rulesConfirmed): no "up to date" for a phone that ignores us.
+                        rulesElsewhere = handedOver ||
+                            dev.walcott.sync.SyncEngine.childAhead(parentVersion, snapshot.appliedPolicyVersion),
                         rulesConfirmedAtMs = policyConfirmedAt[snapshot.deviceId] ?: 0L,
                         usedToday = Duration.ofSeconds(usageToday.values.sumOf { it.seconds }),
                         avg7 = dev.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),
@@ -1465,6 +1476,8 @@ private fun ChildDashboardCard(
     /** The device's own last report, for the status strip along the bottom. */
     snapshot: ChildSnapshot,
     rulesSyncing: Boolean,
+    /** The phone runs another parent phone's rules: nothing here is confirmed (see SyncEngine.rulesConfirmed). */
+    rulesElsewhere: Boolean,
     rulesConfirmedAtMs: Long,
     usedToday: Duration,
     avg7: dev.walcott.sync.UsageLedger.Average?,
@@ -1500,7 +1513,7 @@ private fun ChildDashboardCard(
                 events.forEach { (event, times) -> EventLine(event, childName, nowMs, repeat = times) }
             }
             HorizontalDivider(Modifier.padding(vertical = spacing.md))
-            DeviceStatusStrip(snapshot, rulesSyncing, rulesConfirmedAtMs)
+            DeviceStatusStrip(snapshot, rulesSyncing, rulesElsewhere, rulesConfirmedAtMs)
         }
     }
 }
@@ -1513,7 +1526,12 @@ private fun ChildDashboardCard(
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceStatusStrip(snapshot: ChildSnapshot, rulesSyncing: Boolean, rulesConfirmedAtMs: Long) {
+private fun DeviceStatusStrip(
+    snapshot: ChildSnapshot,
+    rulesSyncing: Boolean,
+    rulesElsewhere: Boolean,
+    rulesConfirmedAtMs: Long,
+) {
     val spacing = Tokens.spacing
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
@@ -1523,7 +1541,13 @@ private fun DeviceStatusStrip(snapshot: ChildSnapshot, rulesSyncing: Boolean, ru
         // matters as much as the warning: a healthy child would otherwise be shown by the
         // ABSENCE of a line, which is also exactly what a child that has never reported
         // anything looks like.
-        if (rulesSyncing) {
+        if (rulesElsewhere) {
+            StatusItem(
+                icon = Icons.Outlined.Sync,
+                text = stringResource(R.string.detail_rules_elsewhere),
+                color = MaterialTheme.colorScheme.error,
+            )
+        } else if (rulesSyncing) {
             StatusItem(
                 icon = Icons.Outlined.Sync,
                 text = stringResource(R.string.detail_rules_syncing),

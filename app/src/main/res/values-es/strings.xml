@@ -2258,7 +2258,7 @@
     <string name="event_last_gasp_battery">El móvil de %1$s estaba a punto de quedarse sin batería</string>
     <string name="event_last_gasp_shutdown">El móvil de %1$s se apagó</string>
     <string name="takeover_title">Esta familia ya está en otro móvil</string>
-    <string name="takeover_body">Otro móvil está gestionando esta familia ahora mismo. Si restauras aquí, los hijos pasan a seguir a ESTE móvil y dejan de recibir reglas del otro, y eso no se puede deshacer desde aquí. Si solo querías un segundo móvil para ayudar, cierra esto y usa el otro.</string>
+    <string name="takeover_body">Otro móvil ha estado gestionando esta familia hace poco. Si restauras aquí, los hijos pasan a seguir a ESTE móvil y dejan de recibir reglas del otro, y eso no se puede deshacer desde aquí. Si solo querías un segundo móvil para ayudar, cierra esto y usa el otro.</string>
     <string name="takeover_confirm">Gestionarla desde este móvil</string>
     <string name="superseded_title">Otro móvil tomó el control de esta familia</string>
     <string name="superseded_text">Los hijos siguen ahora a ese móvil. Las reglas que cambies aquí no les llegarán hasta que recuperes la familia.</string>
@@ -2380,4 +2380,8 @@
     <string name="relay_near_limit_title">Tu familia está cerca del límite diario del relay</string>
     <string name="relay_near_limit_title_family">%1$s: cerca del límite diario del relay</string>
     <string name="relay_near_limit_text">Tus móviles han enviado unos %1$d de los %2$d mensajes al día que el relay público permite a cada conexión de casa. Si llegan al límite, no pasará nada más hasta que acabe el día del relay. Un servidor de relay propio quita el límite: mira los ajustes.</string>
+    <string name="handed_over_title">Este móvil ya no gestiona la familia</string>
+    <string name="handed_over_body">Dejaste la familia en manos del otro móvil. Las reglas que cambies aquí se quedan en este móvil y no llegan a nadie. Para volver a gestionar la familia desde aquí, recupérala.</string>
+    <string name="detail_rules_elsewhere">Sigue las reglas de otro móvil: los cambios hechos aquí no le llegan</string>
+    <string name="takeover_last_heard">Ese móvil envió las reglas de esta familia por última vez %1$s.</string>
 </resources>

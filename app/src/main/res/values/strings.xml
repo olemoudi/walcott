@@ -2267,7 +2267,7 @@
     <string name="event_last_gasp_battery">%1$s\'s phone was about to run out of battery</string>
     <string name="event_last_gasp_shutdown">%1$s\'s phone was switched off</string>
     <string name="takeover_title">This family is already on another phone</string>
-    <string name="takeover_body">Another phone is managing this family right now. If you restore here, the children start following THIS phone and stop taking rules from the other one — there is no way to undo that from here. If you only wanted a second phone to help out, close this and use the other one instead.</string>
+    <string name="takeover_body">Another phone has been managing this family recently. If you restore here, the children start following THIS phone and stop taking rules from the other one — there is no way to undo that from here. If you only wanted a second phone to help out, close this and use the other one instead.</string>
     <string name="takeover_confirm">Manage it from this phone</string>
     <string name="superseded_title">Another phone took over this family</string>
     <string name="superseded_text">The children now follow that phone. Rules you change here will not reach them until you take the family back.</string>
@@ -2389,4 +2389,8 @@
     <string name="relay_near_limit_title">Your family is close to the relay\'s daily limit</string>
     <string name="relay_near_limit_title_family">%1$s: close to the relay\'s daily limit</string>
     <string name="relay_near_limit_text">Your phones have sent about %1$d of the %2$d messages a day the public relay allows each home connection. If they reach it, nothing gets through until the relay\'s day ends. A relay server of your own removes the limit — see settings.</string>
+    <string name="handed_over_title">This phone no longer manages the family</string>
+    <string name="handed_over_body">You left the family with the other phone. Rules you change here stay on this phone and don\'t reach anyone. To manage the family from here again, take it back.</string>
+    <string name="detail_rules_elsewhere">Following another phone\'s rules — changes made here don\'t reach it</string>
+    <string name="takeover_last_heard">That phone last sent this family\'s rules %1$s.</string>
 </resources>

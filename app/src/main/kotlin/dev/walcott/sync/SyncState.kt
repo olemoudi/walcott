@@ -555,6 +555,14 @@ data class SyncState(
      * only this one's history lost.
      */
     val supersededByChildren: Boolean = false,
+    /** Which phone took over ([ParentSnapshot.parentInstanceId]); "" when unknown (see [SyncEngine.newTakeover]). */
+    val supersededByInstanceId: String = "",
+    /**
+     * When this phone's parent chose "Leave it with them": the family is managed from the other
+     * phone on purpose. [supersededAtMs] stays set, so "Take it back" stays possible; the screens
+     * read this as "this phone no longer manages the family". 0 = not handed over.
+     */
+    val handedOverAtMs: Long = 0,
     val resolutions: List<Resolution> = emptyList(),
     val bonuses: List<Bonus> = emptyList(),
     /** Pending "locate now" asks, at most one per target device. */

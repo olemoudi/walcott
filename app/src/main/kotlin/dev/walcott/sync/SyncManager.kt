@@ -3881,17 +3881,22 @@ class SyncManager(
             }
         }.getOrNull() ?: return@withContext null
         var highest: Long? = null
+        var newestAtSec = 0L
         for (message in messages) {
             // A large family's rules travel as a file (see RelayBacklog.resolved), and a probe that
             // could not read them would see no live parent at all — and restore over it.
             val body = RelayBacklog.resolved(message, payload.ntfyServer, client)?.body ?: continue
             val decoded = SyncProtocol.decode(body, familyKey, parentPublic) as? IncomingMessage.FromParent
                 ?: continue
-            // Only a phone that has already leapt counts. Below that it is this family's own
-            // history coming back — the lost phone's last snapshots are still in the backlog.
-            if (decoded.snapshot.version < payload.parentVersion + SyncEngine.RESTORE_VERSION_LEAP) continue
+            // Any verified parent snapshot counts, the original phone's included. Only counting a
+            // phone that had already leapt skipped the commonest case of all — the parent phone
+            // that is alive and well, restored over by somebody meaning to add a second phone —
+            // and the result is a question, not a refusal: a phone that is truly lost is one tap
+            // away, with the time it was last heard from to judge by.
             if (highest == null || decoded.snapshot.version > highest!!) highest = decoded.snapshot.version
+            newestAtSec = maxOf(newestAtSec, message.timeSec)
         }
+        lastLiveParentHeardAtMs = newestAtSec * 1000
         highest
     }
 
@@ -5602,14 +5607,28 @@ class SyncManager(
     private suspend fun noteForeignParent(snapshot: ParentSnapshot) {
         val state = syncStore.current()
         if (!SyncEngine.parentSuperseded(state.parentVersion, state.parentInstanceId, snapshot)) return
-        // Said once per takeover, not once per re-emit: the other phone repeats its snapshot
-        // every fifteen minutes, and this is a notification a parent must not learn to swipe away.
-        if (state.supersededVersion >= snapshot.version) return
+        // Said once per takeover, not once per re-emit nor once per edit on the other phone: each
+        // of those moves its counter, and this is a notification a parent must not learn to swipe
+        // away. Only a phone this one has not already been told about is news (see
+        // SyncEngine.newTakeover); the rest only keeps the version to outrank up to date.
+        val news = SyncEngine.newTakeover(state.supersededAtMs, state.supersededByInstanceId, state.supersededVersion, snapshot)
+        if (!news) {
+            val by = state.supersededByInstanceId.ifBlank { snapshot.parentInstanceId }
+            if (state.supersededVersion >= snapshot.version && by == state.supersededByInstanceId) return
+            syncStore.update {
+                it.copy(supersededVersion = maxOf(it.supersededVersion, snapshot.version), supersededByInstanceId = by)
+            }
+            return
+        }
         syncStore.update {
             it.copy(
                 supersededAtMs = System.currentTimeMillis(),
-                supersededVersion = snapshot.version,
+                supersededVersion = maxOf(it.supersededVersion, snapshot.version),
+                supersededByInstanceId = snapshot.parentInstanceId,
                 supersededByChildren = false,
+                // A new phone taking over is a new question, even for a parent who left the family
+                // with the last one.
+                handedOverAtMs = 0,
             )
         }
         dev.walcott.debug.DebugLog.w(
@@ -5638,6 +5657,7 @@ class SyncManager(
             it.copy(
                 parentVersion = version, policyVersion = 0,
                 supersededAtMs = 0, supersededVersion = 0, supersededByChildren = false,
+                supersededByInstanceId = "", handedOverAtMs = 0,
             )
         }
         dev.walcott.debug.DebugLog.w(TAG, "taking this family back at version $version")
@@ -5645,9 +5665,17 @@ class SyncManager(
         publishSelf()
     }
 
-    /** Stop saying it: the family is being managed from the other phone on purpose. */
+    /**
+     * Stop the alarm: the family is being managed from the other phone on purpose.
+     *
+     * The takeover itself is NOT forgotten. Clearing it used to leave this phone looking like the
+     * family's manager again: its rule edits went out at a version every child refuses, its
+     * screens counted them as confirmed (the children run rules past its counter), and "Take it
+     * back" was gone with the card. So this phone is marked as having handed the family over:
+     * the screens say so wherever rules are edited, never confirm an edit, and keep the way back.
+     */
     suspend fun dismissSupersededNotice() {
-        syncStore.update { it.copy(supersededAtMs = 0) }
+        syncStore.update { if (it.supersededAtMs > 0) it.copy(handedOverAtMs = System.currentTimeMillis()) else it }
         SyncNotifications.cancelFamilyTakenOver(context)
     }
 
@@ -7108,12 +7136,22 @@ class SyncManager(
         private const val RULE_EVENT_PUBLISH_MIN_MS = 60_000L
         /**
          * How long a window of the topic's backlog the restore probe reads, and how long it
-         * waits. A parent re-emits every fifteen minutes, so an hour finds one that is alive
-         * without dragging in a day of a busy family's traffic.
+         * waits. The hosted relay keeps twelve hours, and a parent re-emits only hourly while its
+         * process lives — a phone left on a desk overnight may say nothing for many hours and
+         * still be the family's manager. At most a day's allowance of messages comes back, which
+         * [PROBE_MAX_BYTES] holds with room: cut short, it would lose the NEWEST, at the end.
          */
-        private const val PROBE_WINDOW = "1h"
+        private const val PROBE_WINDOW = "12h"
         private const val PROBE_TIMEOUT_SEC = 20L
-        private const val PROBE_MAX_BYTES = 1L * 1024 * 1024
+        private const val PROBE_MAX_BYTES = 4L * 1024 * 1024
+
+        /**
+         * When the restore probe last heard a parent of the family it was asked about, by the
+         * relay's clock (0 = none). Read by the takeover question, to say how recently that phone
+         * spoke; process-wide because the answer is wanted by a screen right after the probe.
+         */
+        @Volatile var lastLiveParentHeardAtMs: Long = 0L
+            private set
 
         /**
          * The first build whose parent side understands an emergency release. A child refuses

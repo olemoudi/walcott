@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -483,7 +484,16 @@ class WalcottViewModel(
      * nothing edited here reaches them (see [dev.walcott.sync.SyncManager.takeBackControl]).
      */
     val supersededByAnotherParent: StateFlow<Boolean> =
-        sync.state.map { it.supersededAtMs > 0 }
+        sync.state.map { it.supersededAtMs > 0 && it.handedOverAtMs == 0L }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
+     * Whether this phone's parent left the family with the phone that took it over ("Leave it with
+     * them"): nothing edited here reaches the children, and nothing is shown as confirmed, until
+     * they take it back (see [dev.walcott.sync.SyncManager.dismissSupersededNotice]).
+     */
+    val handedOver: StateFlow<Boolean> =
+        sync.state.map { it.supersededAtMs > 0 && it.handedOverAtMs > 0 }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Whether that was learned from a child running newer rules, rather than from another phone. */

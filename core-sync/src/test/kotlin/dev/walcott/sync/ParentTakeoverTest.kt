@@ -105,4 +105,23 @@ class ParentTakeoverTest {
         val version = SyncEngine.takeoverVersion(ownVersion = 0, seenVersion = applied)
         assertTrue(SyncEngine.adoptsPolicy(version, appliedVersion = applied, rotationAdopted = false))
     }
+
+    @Test
+    fun `the phone that took over editing its rules is not a new takeover`() {
+        val leap = SyncEngine.RESTORE_VERSION_LEAP
+        // Each edit on the other phone moves its counter; the alert must not come back for it.
+        assertFalse(SyncEngine.newTakeover(supersededAtMs = 5, supersededBy = "other", supersededVersion = leap + 40, incoming = snapshot(leap + 90, "other")))
+        // A third phone is.
+        assertTrue(SyncEngine.newTakeover(supersededAtMs = 5, supersededBy = "other", supersededVersion = leap + 40, incoming = snapshot(leap + 41, "third")))
+        // Nothing said yet: anything that supersedes is news.
+        assertTrue(SyncEngine.newTakeover(supersededAtMs = 0, supersededBy = "", supersededVersion = 0, incoming = snapshot(leap + 1, "other")))
+    }
+
+    @Test
+    fun `without ids only another restore's leap is a new takeover`() {
+        val leap = SyncEngine.RESTORE_VERSION_LEAP
+        // Learned from a child running newer rules: the phone itself is heard later, same takeover.
+        assertFalse(SyncEngine.newTakeover(supersededAtMs = 5, supersededBy = "", supersededVersion = leap + 40, incoming = snapshot(leap + 60, "other")))
+        assertTrue(SyncEngine.newTakeover(supersededAtMs = 5, supersededBy = "", supersededVersion = leap + 40, incoming = snapshot(2 * leap + 40, "")))
+    }
 }
