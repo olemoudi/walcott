@@ -2440,11 +2440,15 @@ class SyncManager(
     private fun silentUninstall(pkg: String) {
         val dpm = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
         if (dpm?.isDeviceOwnerApp(context.packageName) != true) return
-        val sender = android.app.PendingIntent.getBroadcast(
+        // Mutable, like the updater's: PackageInstaller reports by filling EXTRA_STATUS into this
+        // intent, and an immutable one drops the fill-in — every result read as status -1. Safe
+        // because the intent is explicit (it names the receiver), so nothing can redirect it.
+        val sender = androidx.core.app.PendingIntentCompat.getBroadcast(
             context, pkg.hashCode(),
             android.content.Intent(context, UninstallResultReceiver::class.java),
-            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-        ).intentSender
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            true,
+        )!!.intentSender
         // Locked uninstalls are a rule for the person holding the phone — the adult being helped
         // who cannot delete the app they call their family on (see DeviceRestrictions.KEY_UNINSTALL)
         // — and the platform applies it to this app's own removals too ("User is restricted:
