@@ -51,7 +51,21 @@ class StaleChildWorker(context: Context, params: WorkerParameters) : CoroutineWo
             )
         }
 
-        val toAlert = Staleness.devicesToAlert(state.lastSeen, state.staleNotifiedLastSeen, now)
+        // The relay itself down, and every phone gone quiet with it: one notice about the relay,
+        // and none of the per-phone "may be unprotected" alerts, which would each be telling the
+        // wrong story — the phones are still enforcing, it is the channel that is gone. They are
+        // only held back, not marked as sent, so a phone still silent once the relay is back
+        // alerts then.
+        val outage = relayOutage(family, state, now)
+        if ((outage?.name ?: "") != state.relayOutageNotified) {
+            if (outage != null) {
+                SyncNotifications.notifyRelayOutage(context, label, refused = outage == RelayOutage.Reason.REFUSED)
+            } else {
+                SyncNotifications.cancelRelayOutage(context)
+            }
+            syncStore.update { it.copy(relayOutageNotified = outage?.name ?: "") }
+        }
+        val toAlert = if (outage != null) emptyMap() else Staleness.devicesToAlert(state.lastSeen, state.staleNotifiedLastSeen, now)
         for ((deviceId, seenMs) in toAlert) {
             val snapshot = state.children.firstOrNull { it.deviceId == deviceId }
             val name = registry.firstOrNull { it.childId == snapshot?.childId && it.childId.isNotBlank() }?.name
@@ -140,6 +154,24 @@ class StaleChildWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 ),
             ) { state, event -> state.plusEvent(event) }
         }
+    }
+
+    /**
+     * Whether this family's primary relay is down as far as this phone can tell (see
+     * [RelayOutage.parentVerdict]) AND no phone of the family has been heard for as long, on any
+     * relay — a backup carrying the family is not an outage anybody needs to hear about.
+     */
+    private suspend fun relayOutage(family: FamilyScope, state: SyncState, nowMs: Long): RelayOutage.Reason? {
+        val id = family.identityStore.current()
+        if (!id.isPaired) return null
+        RelayHealthBook.checkNetwork(nowMs)
+        val verdict = RelayOutage.parentVerdict(
+            RelayHealthBook.health(id.ntfyServer), RelayHealthBook.lastOfflineMs(), nowMs,
+        ) ?: return null
+        val current = SyncEngine.currentDevices(state.children, state.lastSeen)
+        if (current.isEmpty()) return null
+        val allQuiet = current.all { nowMs - (state.lastSeen[it.deviceId] ?: 0L) >= RelayFailover.SILENCE_MS }
+        return verdict.takeIf { allQuiet }
     }
 
     companion object {

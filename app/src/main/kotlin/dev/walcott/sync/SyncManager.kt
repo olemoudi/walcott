@@ -90,14 +90,25 @@ class SyncManager(
     private var transport: SyncTransport? = null
 
     /**
-     * The relay the family is moving AWAY from, kept connected during a migration.
+     * Relays this phone listens to — and publishes on — besides the primary, by URL.
      *
-     * The parent publishes to both while any device might still be listening to the old one, and
-     * listens on both so a straggler's acknowledgement arrives wherever it is sent from. Closed as
-     * soon as every known device has confirmed the move, or when the window runs out (see
-     * [RemoteAction.RELAY_MIGRATION_WINDOW_MS]).
+     * Two reasons to have one. On the parent, the relay the family is moving AWAY from, kept
+     * connected during a migration: the parent publishes to both while any device might still be
+     * listening to the old one, and listens on both so a straggler's acknowledgement arrives
+     * wherever it is sent from; closed as soon as every known device has confirmed the move, or
+     * when the window runs out (see [RemoteAction.RELAY_MIGRATION_WINDOW_MS]). On a child, the
+     * backups of the family's plan that failover has switched on (see [RelayFailover]).
      */
-    private var legacyTransport: SyncTransport? = null
+    private val extraTransports = java.util.concurrent.ConcurrentHashMap<String, SyncTransport>()
+
+    /**
+     * Parent: backups it publishes to without holding a socket open on them — it polls them on its
+     * catch-up alarm instead (see [ParentPoll]). Built on first use, dropped on any reconnect.
+     */
+    private val backupPublishers = java.util.concurrent.ConcurrentHashMap<String, SyncTransport>()
+
+    /** In-memory mirror of [SyncState.relayCursors], for the extra transports' sinceProviders. */
+    private val relayCursorCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private var reEmitJob: Job? = null
     /** Parent-only republish-on-edit collector; tracked so reconnects don't stack duplicates. */
     private var settingsWatchJob: Job? = null
@@ -127,16 +138,25 @@ class SyncManager(
                             // always fails to process must not wedge the `since=` replay and
                             // re-deliver itself forever. Losing its content is fine — the sender
                             // re-emits every cycle.
-                            runCatching { handleIncoming(item.raw, item.connectedAs, item.timeSec) }
+                            runCatching { handleIncoming(item.raw, item.connectedAs, item.timeSec, item.relay) }
                                 .onFailure { dev.walcott.debug.DebugLog.e(TAG, "handleIncoming failed", it) }
-                            if (item.advancesCursor) advanceCursor(item.timeSec)
+                            if (item.relay != null) {
+                                advanceRelayCursor(item.relay, item.timeSec)
+                            } else if (item.advancesCursor) {
+                                advanceCursor(item.timeSec)
+                            }
                         }
                         is Inbound.Backlog -> {
-                            runCatching { handleBacklog(item.messages, item.connectedAs) }
+                            runCatching { handleBacklog(item.messages, item.connectedAs, item.relay) }
                                 .onFailure { dev.walcott.debug.DebugLog.e(TAG, "handling the relay backlog failed", it) }
                             val newest = item.messages.maxOfOrNull { it.timeSec }
-                            if (newest != null) advanceCursor(newest) else markChannelOk()
-                            caughtUp.value = caughtUp.value + 1
+                            when {
+                                item.relay != null -> newest?.let { advanceRelayCursor(item.relay, it) }
+                                newest != null -> advanceCursor(newest)
+                                else -> markChannelOk()
+                            }
+                            // The primary's only: what a release waits on is its own reconnect.
+                            if (item.relay == null) caughtUp.value = caughtUp.value + 1
                         }
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -174,11 +194,17 @@ class SyncManager(
             val raw: String,
             val timeSec: Long,
             override val connectedAs: FamilyIdentity,
-            /** False on the socket kept open to an old relay, whose stream has no cursor here. */
+            /** False for anything not off the primary's stream, whose cursor this is. */
             val advancesCursor: Boolean,
+            /** The relay it came from when it is not the primary; that relay's cursor moves instead. */
+            val relay: String? = null,
         ) : Inbound
 
-        class Backlog(val messages: List<RelayMessage>, override val connectedAs: FamilyIdentity) : Inbound
+        class Backlog(
+            val messages: List<RelayMessage>,
+            override val connectedAs: FamilyIdentity,
+            val relay: String? = null,
+        ) : Inbound
     }
     /** When the live socket was opened, so a socket that never delivered anything can still be
      *  judged stale (see [reconnectIfChannelStale]). */
@@ -362,7 +388,12 @@ class SyncManager(
             // A parent's process is started by its catch-up alarm every ten to thirty minutes
             // whenever Android has let it go, and each start used to publish — up to a hundred
             // messages a day from that alone. It publishes on start only when it has not lately.
-            val lastSent = PublishLedger.today.value.lastSentAtMs
+            val lastSent = PublishLedger.today(id.ntfyServer).lastSentAtMs
+            // A child that never had a parent snapshot written down starts counting the parent's
+            // silence from now, not from 1970 (see SyncState.lastParentSnapshotAtMs).
+            if (id.role == Role.CHILD && syncStore.current().lastParentSnapshotAtMs == 0L) {
+                runCatching { syncStore.update { it.copy(lastParentSnapshotAtMs = System.currentTimeMillis()) } }
+            }
             val recently = System.currentTimeMillis() - lastSent < ROUTINE_PUBLISH_MIN_MS
             // Unless something was queued after that last publish got through — a command or an
             // answer whose own publish failed in a process that has since gone.
@@ -442,7 +473,7 @@ class SyncManager(
 
             override fun onAvailable(network: android.net.Network) {
                 transport?.onNetworkAvailable()
-                legacyTransport?.onNetworkAvailable()
+                extraTransports.values.forEach { it.onNetworkAvailable() }
                 flushUnsentHelp()
                 flushFailedPublish()
             }
@@ -459,7 +490,7 @@ class SyncManager(
                 }
                 if (!validated.add(network)) return
                 transport?.onNetworkAvailable()
-                legacyTransport?.onNetworkAvailable()
+                extraTransports.values.forEach { it.onNetworkAvailable() }
             }
 
             override fun onLost(network: android.net.Network) {
@@ -580,6 +611,7 @@ class SyncManager(
         // between (its caller's time ran out) left a closed transport in place, which every check
         // for "no channel" reads as one that exists.
         transport = null
+        closeExtras()
         if (!id.isPaired) return
         // Released and still paired is a release interrupted before it forgot the family (see
         // PanicRelease.finishIfInterrupted). Reconnecting would publish this phone to a parent
@@ -587,9 +619,12 @@ class SyncManager(
         if (id.released) return
         sinceCache = maxOf(sinceCache, syncStore.current().ntfySinceSec)
         connectedAtMs = System.currentTimeMillis()
+        relayCursorCache.putAll(syncStore.current().relayCursors)
+        primaryRelay = id.ntfyServer
         transport = NtfyTransport(
             id.ntfyServer,
             id.topic,
+            token = id.relayPlan.tokenFor(id.ntfyServer),
             // A short keepalive while someone is watching, a long one the rest of the day
             // (see Http.activeWebSocketClient). The interval is fixed when the client is
             // built, so this is read at connect time and a change means a reconnect.
@@ -607,7 +642,7 @@ class SyncManager(
                 onBacklog = { backlog -> inbound.trySend(Inbound.Backlog(backlog, id)) },
             )
         }
-        connectLegacy(id)
+        connectExtras(id)
         // Parent republishes whenever the rules change. Cancel any previous collector
         // first: connect() runs again on re-pairing, and a leaked collector would double
         // every publish for the rest of the process's life.
@@ -728,8 +763,11 @@ class SyncManager(
         // A reconnect still sitting out its backoff is brought forward. Its timer only runs while
         // the CPU does, so on a phone asleep in a pocket a three-second wait could last until the
         // fallback below, an hour and a half later; this alarm is what wakes the phone anyway.
-        transport?.onNetworkAvailable()
-        legacyTransport?.onNetworkAvailable()
+        transport?.nudge()
+        extraTransports.values.forEach { it.nudge() }
+        // Whether to listen to the family's backups as well, now that another half hour has passed
+        // (see RelayFailover). Before the staleness check, which returns early on a healthy socket.
+        runCatching { stepFailover(id) }.onFailure { dev.walcott.debug.DebugLog.w(TAG, "failover step failed", it) }
         val lastProof = maxOf(syncStore.current().lastChannelOkMs, connectedAtMs)
         if (!ChannelHealth.needsReconnect(lastProof, System.currentTimeMillis())) return
         dev.walcott.debug.DebugLog.w(TAG, "no message for ${ChannelHealth.RECONNECT_AFTER_MS / 60_000} min; reconnecting")
@@ -755,32 +793,97 @@ class SyncManager(
     }
 
     /**
-     * Opens (or closes) the connection to the relay the family is moving away from.
+     * Opens (or closes) the connections to every relay besides the primary this phone should
+     * listen to (see [extraTransports]), and forgets the parent's publish-only ones so the next
+     * publish builds them from the plan as it now stands.
      *
      * Idempotent and called from [connect], so a process restart mid-migration puts the second
      * socket back rather than silently finishing the migration early for the phones that have not
-     * moved yet.
+     * moved yet — and a child that had switched its backups on goes on listening to them.
      */
-    private suspend fun connectLegacy(id: FamilyIdentity) {
-        legacyTransport?.close()
-        legacyTransport = null
-        if (!migrationOpen(id)) return
-        dev.walcott.debug.DebugLog.i(TAG, "keeping ${id.previousNtfyServer} alive for phones still on it")
-        legacyTransport = NtfyTransport(
-            id.previousNtfyServer,
-            id.topic,
-            client = dev.walcott.net.Http.webSocketClient,
-            // Its own cursor would need its own storage; a migration is short and the messages
-            // that matter on this socket are acknowledgements, which arrive live.
-            sinceProvider = { 0 },
-        ).also { t ->
-            inboundConsumer.start()
-            t.connect(
-                onMessage = { raw, timeSec -> inbound.trySend(Inbound.Live(raw, timeSec, id, advancesCursor = false)) },
-            )
+    private suspend fun connectExtras(id: FamilyIdentity) {
+        closeExtras()
+        if (!id.isPaired || id.released) return
+        for (url in listenedRelays(id)) {
+            dev.walcott.debug.DebugLog.i(TAG, "also listening on $url")
+            extraTransports[url] = NtfyTransport(
+                url,
+                id.topic,
+                token = id.relayPlan.tokenFor(url),
+                primary = false,
+                client = dev.walcott.net.Http.webSocketClient,
+                sinceProvider = { relayCursorCache[url] ?: 0L },
+                // A child switching a backup on reads what the parent has already put there; a
+                // parent hears what matters on these live (acknowledgements of a move).
+                firstConnectBacklogSec = if (id.role == Role.CHILD) NtfyTransport.MAX_BACKLOG_SEC else 0L,
+            ).also { t ->
+                inboundConsumer.start()
+                t.connect(
+                    onMessage = { raw, timeSec -> inbound.trySend(Inbound.Live(raw, timeSec, id, advancesCursor = false, relay = url)) },
+                    onBacklog = { backlog -> inbound.trySend(Inbound.Backlog(backlog, id, relay = url)) },
+                )
+            }
         }
     }
 
+    private fun closeExtras() {
+        extraTransports.values.forEach { it.close() }
+        extraTransports.clear()
+        backupPublishers.values.forEach { it.close() }
+        backupPublishers.clear()
+    }
+
+    /**
+     * The relays besides the primary this phone holds a socket open to: on a parent, the relay of
+     * a migration still in flight; on a child, the backups failover has switched on.
+     */
+    private suspend fun listenedRelays(id: FamilyIdentity): List<String> = when (id.role) {
+        Role.PARENT -> listOfNotNull(id.previousNtfyServer.takeIf { migrationOpen(id) })
+        Role.CHILD -> {
+            val failover = syncStore.current().failover
+            if (failover.primary != id.ntfyServer) {
+                emptyList()
+            } else {
+                id.relayPlan.backups(id.ntfyServer).take(failover.depth).map { it.url }
+            }
+        }
+        Role.UNPAIRED -> emptyList()
+    }
+
+    /**
+     * Child: one step of failover (see [RelayFailover.childNext]) — switching the next backup on,
+     * or all of them off — and the sockets to match. From the heartbeat, the wakeup Doze honours.
+     */
+    private suspend fun stepFailover(id: FamilyIdentity) {
+        if (id.role != Role.CHILD || id.released) return
+        val now = System.currentTimeMillis()
+        RelayHealthBook.checkNetwork(now)
+        val state = syncStore.current()
+        val backups = id.relayPlan.backups(id.ntfyServer)
+        val next = RelayFailover.childNext(
+            state.failover,
+            id.ntfyServer,
+            backups.map { RelayHealthBook.health(it.url).lastProofMs },
+            RelayHealthBook.health(id.ntfyServer).lastProofMs,
+            state.relayHeardAtMs[id.ntfyServer] ?: 0L,
+            RelayHealthBook.lastOfflineMs(),
+            now,
+        )
+        if (next == state.failover) return
+        syncStore.update { it.copy(failover = next) }
+        if (next.depth == state.failover.depth) return
+        dev.walcott.debug.DebugLog.w(
+            TAG,
+            if (next.depth > state.failover.depth) {
+                "${id.ntfyServer} has been silent for ${RelayFailover.SILENCE_MS / 3_600_000} h; listening on ${next.depth} backup(s)"
+            } else {
+                "${id.ntfyServer} has carried the family again for a day; leaving the backups"
+            },
+        )
+        connectMutex.withLock { connectExtras(identityStore.current()) }
+        // Heard on the new relay as well: the parent starts publishing where a family phone is.
+        if (next.depth > state.failover.depth) publishSelf()
+    }
 
     /** Whether a migration is still running: a previous relay, inside its window. */
     private suspend fun migrationOpen(id: FamilyIdentity): Boolean =
@@ -801,10 +904,12 @@ class SyncManager(
     private suspend fun closeMigrationIfDone() {
         val id = identityStore.current()
         if (id.previousNtfyServer.isBlank()) return
-        val devices = syncStore.current().children
-        val allMoved = devices.isNotEmpty() && devices.all {
-            it.lastCommand?.action == RemoteAction.SET_RELAY && it.lastCommand?.ok == true
-        }
+        val state = syncStore.current()
+        // The phones that are still in use, each confirmed by an acknowledgement of its own. Rows
+        // a newer phone of the same child has replaced cannot answer, and used to keep the old relay
+        // fed for the whole window; so did a phone that answered and then ran any other command.
+        val devices = SyncEngine.currentDevices(state.children, state.lastSeen)
+        val allMoved = devices.isNotEmpty() && devices.all { it.deviceId in state.relayMoved }
         val expired = System.currentTimeMillis() - id.relayMigratedAtMs >= RemoteAction.RELAY_MIGRATION_WINDOW_MS
         // Not while a phone has said it cannot reach the new relay: the old one is the only
         // address it can hear the family on, and closing it — on the window's own clock — is
@@ -815,9 +920,8 @@ class SyncManager(
             TAG,
             if (allMoved) "every phone has moved relay; letting the old one go" else "relay migration window closed",
         )
-        legacyTransport?.close()
-        legacyTransport = null
         identityStore.save(identityStore.current().copy(previousNtfyServer = "", relayMigratedAtMs = 0))
+        connectMutex.withLock { connectExtras(identityStore.current()) }
     }
 
     /**
@@ -832,12 +936,21 @@ class SyncManager(
      * Refused while another migration is still in flight: two overlapping moves would leave the
      * fleet spread across three relays with only one of them being listened to.
      */
-    suspend fun migrateRelay(server: String): RelayChangeResult {
+    suspend fun migrateRelay(server: String, token: String = ""): RelayChangeResult {
         val id = identityStore.current()
         if (id.role != Role.PARENT) return RelayChangeResult.HAS_CHILDREN
         val normalized = RelayServer.normalize(server, cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
             ?: return RelayChangeResult.INVALID
-        if (normalized == id.ntfyServer) return RelayChangeResult.OK
+        val spec = RelaySpec(normalized, token.trim(), id.relayPlan.specFor(normalized)?.largeMessages ?: RelayServer.keepsLargeMessages(normalized))
+            .sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG) ?: return RelayChangeResult.INVALID
+        // The same relay with new credentials is not a move: the plan carries the token to every
+        // phone, and this one reconnects with it.
+        if (normalized == id.ntfyServer) {
+            if (spec.token == id.relayPlan.tokenFor(normalized)) return RelayChangeResult.OK
+            return saveRelayPlan(id.relayPlan.with(spec, System.currentTimeMillis()))
+        }
+        // A phone too old to understand the instruction would be left on the old relay for good.
+        if (relayMoveBlockers().isNotEmpty()) return RelayChangeResult.TOO_OLD
         // A move while another is still open is allowed, and keeps listening to the OLDEST
         // relay rather than the one just left: it is the way back from a migration to a relay
         // that turned out not to work, and the phones that never moved are still on the old
@@ -845,18 +958,39 @@ class SyncManager(
         val open = migrationOpen(id)
         if (open) dev.walcott.debug.DebugLog.w(TAG, "moving on from a migration still in flight")
 
+        val now = System.currentTimeMillis()
+        // The new relay's credentials ride in the same snapshot as the instruction, so a phone can
+        // reach it the moment it is told to go there.
+        val plan = if (spec.token.isNotEmpty() || id.relayPlan.specFor(normalized) != null) {
+            id.relayPlan.with(spec, now)
+        } else {
+            id.relayPlan
+        }
         val devices = syncStore.current().children.map { it.deviceId }
         dev.walcott.debug.DebugLog.w(TAG, "moving this family to $normalized (${devices.size} device(s) to tell)")
-        // Told first, on the relay they are listening to. sendCommand publishes as it queues.
-        for (deviceId in devices) {
-            runCatching { sendCommand(deviceId, RemoteAction.SET_RELAY, arg = normalized) }
-                .onFailure { dev.walcott.debug.DebugLog.e(TAG, "could not queue the move for $deviceId", it) }
+        // Told first, on every relay they might be listening to, in ONE snapshot: a command per
+        // device, each published on its own, was one publish per phone and an echo from every
+        // child for each — on a relay that counts messages per day.
+        identityStore.save(id.copy(relayPlan = plan))
+        syncStore.update { s ->
+            s.copy(
+                parentVersion = s.parentVersion + 1,
+                commands = devices.fold(s.commands) { queue, deviceId ->
+                    SyncEngine.withCommand(
+                        queue,
+                        RemoteCommand(UUID.randomUUID().toString(), deviceId, RemoteAction.SET_RELAY, now, normalized),
+                        now,
+                    )
+                },
+                relayMoved = emptySet(),
+            )
         }
+        publishSelf(everywhere = true)
         identityStore.save(
-            id.copy(
+            identityStore.current().copy(
                 ntfyServer = normalized,
                 previousNtfyServer = if (open) id.previousNtfyServer else id.ntfyServer,
-                relayMigratedAtMs = System.currentTimeMillis(),
+                relayMigratedAtMs = now,
             ),
         )
         // The cursor belongs to the old server's stream; it means nothing on the new one.
@@ -867,6 +1001,174 @@ class SyncManager(
         // A family with no devices yet has nobody to wait for.
         closeMigrationIfDone()
         return RelayChangeResult.OK
+    }
+
+    // --- Backup relays (see RelayPlan) ---
+
+    /** The family's relay plan as this phone holds it, for the relay settings card. */
+    val relayPlan: StateFlow<RelayPlan> =
+        identityStore.identity.map { it.relayPlan }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), RelayPlan())
+
+    /**
+     * Parent: saves [plan] as the family's new edition and sends it to every phone. It rides in the
+     * signed snapshot, which is published with a version bump so a child takes it at once.
+     */
+    private suspend fun saveRelayPlan(plan: RelayPlan): RelayChangeResult {
+        val id = identityStore.current()
+        if (id.role != Role.PARENT) return RelayChangeResult.HAS_CHILDREN
+        for (spec in plan.relays) {
+            if (spec.token != id.relayPlan.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
+        }
+        identityStore.save(id.copy(relayPlan = plan))
+        syncStore.update { it.copy(parentVersion = it.parentVersion + 1) }
+        dev.walcott.debug.DebugLog.i(TAG, "relay plan v${plan.version}: ${plan.backups(id.ntfyServer).map { it.url }}")
+        connect(identityStore.current())
+        // Everywhere: a backup just added has nobody heard on it yet, and the phones that will
+        // listen there need to have been told about it on the relays they hear now.
+        publishSelf(everywhere = true)
+        return RelayChangeResult.OK
+    }
+
+    /**
+     * Parent: adds [url] as a backup relay (or updates its credentials), after the caller has
+     * probed it (see [probeRelay]). The primary's own credentials are set the same way.
+     */
+    suspend fun addBackupRelay(url: String, token: String, largeMessages: Boolean): RelayChangeResult {
+        val id = identityStore.current()
+        val spec = RelaySpec(url, token, largeMessages).sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+            ?: return RelayChangeResult.INVALID
+        if (id.relayPlan.specFor(spec.url) == null && id.relayPlan.relays.size >= RelayPlan.MAX_RELAYS) {
+            return RelayChangeResult.INVALID
+        }
+        return saveRelayPlan(id.relayPlan.with(spec, System.currentTimeMillis()))
+    }
+
+    /** Parent: removes [url] from the family's plan. */
+    suspend fun removeBackupRelay(url: String): RelayChangeResult {
+        val id = identityStore.current()
+        if (id.relayPlan.specFor(url) == null) return RelayChangeResult.OK
+        return saveRelayPlan(id.relayPlan.without(url, System.currentTimeMillis()))
+    }
+
+    /** What a probe of a relay found (see [probeRelay]). */
+    enum class RelayProbe { OK, REFUSED, UNREACHABLE, NO_NETWORK, INVALID }
+
+    /**
+     * Whether the relay at [url] answers this family, with [token]: a poll of the family's topic,
+     * read as ntfy answers one — the same question the migration's probe asks, without requiring
+     * the family to be there yet (a new backup is empty).
+     */
+    suspend fun probeRelay(url: String, token: String): RelayProbe = withContext(Dispatchers.IO) {
+        val spec = RelaySpec(url, token).sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+            ?: return@withContext RelayProbe.INVALID
+        val id = identityStore.current()
+        val client = dev.walcott.net.Http.client.newBuilder()
+            .callTimeout(RELAY_PROBE_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS).build()
+        val since = System.currentTimeMillis() / 1000 - 60
+        val request = RelayBacklog.request(RelayBacklog.pollUrl(spec.url, id.topic, since.toString()), spec.token)
+        runCatching {
+            client.newCall(request).execute().use { resp ->
+                val body = runCatching { resp.peekBody(RelayBacklog.MAX_BYTES).string() }.getOrDefault("")
+                when {
+                    resp.isSuccessful && RelayBacklog.isPollAnswer(body) -> RelayProbe.OK.also { RelayHealthBook.recordProof(spec.url) }
+                    RelayOutcome.ofHttp(resp.code, body).let { it == RelayFailure.AUTH || it == RelayFailure.QUOTA } -> RelayProbe.REFUSED
+                    else -> RelayProbe.UNREACHABLE
+                }
+            }
+        }.getOrElse { if (RelayHealthBook.hasNetwork()) RelayProbe.UNREACHABLE else RelayProbe.NO_NETWORK }
+    }
+
+    /**
+     * Parent: a re-connection code for this family (see [RepointCode]) — the contingency for a
+     * child that can hear none of the relays it knows. A new edition of the plan, with the primary
+     * in it, so the code is newer than anything a child holds and tells it where this phone
+     * listens now; published too, so a child that can still hear gets the same edition.
+     */
+    suspend fun issueRepointCode(): String? {
+        val id = identityStore.current()
+        if (id.role != Role.PARENT) return null
+        val now = System.currentTimeMillis()
+        val current = id.relayPlan
+        val plan = current.specFor(id.ntfyServer)?.let { current.copy(version = current.nextVersion(now)) }
+            ?: current.with(RelaySpec.of(id.ntfyServer), now)
+        saveRelayPlan(plan)
+        val fresh = identityStore.current()
+        val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(fresh.familyKeyB64))
+        val rotation = fresh.rotationCertB64.takeIf { it.isNotBlank() }?.let { KeyRotation.decode(it) }
+        return RepointCode.encode(RepointBody(fresh.topic, fresh.ntfyServer, plan, now, rotation), familyKey, signingKey(fresh))
+    }
+
+    /** How a scanned re-connection code was taken (see [acceptRepointCode]). */
+    enum class RepointResult { ACCEPTED, ALREADY_CURRENT, NOT_THIS_FAMILY }
+
+    /**
+     * Child: takes a re-connection code scanned from the parent's screen. No PIN: the parent's
+     * signature is the authority, and the code can only add relays to listen to — it carries no
+     * family key, frees nothing and touches no rule. Every relay in it is listened to at once, and
+     * the parent's own relay is probed: a phone that finds its family there moves to it.
+     */
+    suspend fun acceptRepointCode(text: String): RepointResult {
+        val id = identityStore.current()
+        if (id.role != Role.CHILD || id.released) return RepointResult.NOT_THIS_FAMILY
+        val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(id.familyKeyB64))
+        val parentPublic = FamilyCrypto.publicKeyFromBytes(FamilyCrypto.fromB64(id.parentPublicKeyB64))
+        val body = when (val verdict = RepointCode.check(text, familyKey, parentPublic, id.topic, id.relayPlan.version)) {
+            is RepointCode.Verdict.Accepted -> verdict.body
+            RepointCode.Verdict.Stale -> return RepointResult.ALREADY_CURRENT
+            RepointCode.Verdict.NotThisFamily -> return RepointResult.NOT_THIS_FAMILY
+        }
+        dev.walcott.debug.DebugLog.w(TAG, "re-connection code: the parent listens on ${body.primary}")
+        adoptRelayPlan(body.plan, allOn = true)
+        publishSelf()
+        scope.launch {
+            val primary = RelayServer.normalize(body.primary, cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+            if (primary != null && primary != identityStore.current().ntfyServer && relayCarriesFamily(primary)) {
+                adoptRelay(primary)
+            }
+        }
+        return RepointResult.ACCEPTED
+    }
+
+    /** Child: how long since the parent was last heard (see [SyncState.lastParentSnapshotAtMs]); 0 when unknown. */
+    suspend fun parentUnheardMs(): Long {
+        val last = syncStore.current().lastParentSnapshotAtMs
+        return if (last <= 0) 0 else (System.currentTimeMillis() - last).coerceAtLeast(0)
+    }
+
+    /**
+     * Child, with the parent's PIN typed on this phone: the clock is right. Clears a clock-tamper
+     * verdict that only the relay could settle before — a phone that cannot reach its relay kept
+     * every limited app shut for as long as the outage lasted. The anchor is retaken as verified,
+     * since an adult has just vouched for the clock as it reads now.
+     */
+    suspend fun clearClockVerdict() {
+        val boot = currentBootCount()
+        val nowWall = System.currentTimeMillis()
+        syncStore.update {
+            it.copy(
+                clockSkewMs = 0,
+                localClockDriftMs = 0,
+                clockAnchorWallMs = nowWall,
+                clockAnchorElapsedMs = android.os.SystemClock.elapsedRealtime(),
+                clockAnchorBoot = boot,
+                clockAnchorVerified = boot >= 0,
+                clockDriftAnchorWallMs = nowWall,
+                childVersion = it.childVersion + 1,
+            )
+        }
+        dev.walcott.debug.DebugLog.w(TAG, "clock verdict cleared with the parent PIN")
+        runCatching { publishSelf() }
+    }
+
+    /**
+     * Parent: the phones that would be left behind by a relay move — on a build older than
+     * [RemoteAction.RELAY_MIN_CHILD_VERSION], which cannot understand the instruction — by name.
+     */
+    suspend fun relayMoveBlockers(): List<String> {
+        val state = syncStore.current()
+        return SyncEngine.currentDevices(state.children, state.lastSeen)
+            .filterNot { RemoteAction.canMigrateRelay(it.appVersionCode) }
+            .map { it.displayName.ifBlank { it.deviceId } }
     }
 
     /**
@@ -883,13 +1185,14 @@ class SyncManager(
         val client = dev.walcott.net.Http.client.newBuilder()
             .callTimeout(RELAY_PROBE_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS).build()
         val since = System.currentTimeMillis() / 1000 - NtfyTransport.MAX_BACKLOG_SEC
-        val request = okhttp3.Request.Builder().url(RelayBacklog.pollUrl(server, id.topic, since.toString())).build()
+        val token = id.relayPlan.tokenFor(server)
+        val request = RelayBacklog.request(RelayBacklog.pollUrl(server, id.topic, since.toString()), token)
         repeat(RELAY_PROBE_ATTEMPTS) { attempt ->
             if (attempt > 0) kotlinx.coroutines.delay(RELAY_PROBE_GAP_MS)
             val found = runCatching {
                 client.newCall(request).execute().use { resp ->
                     resp.isSuccessful && RelayBacklog.parse(resp.peekBody(RelayBacklog.MAX_BYTES).string()).any { message ->
-                        val body = RelayBacklog.resolved(message, server, client)?.body ?: return@any false
+                        val body = RelayBacklog.resolved(message, server, client, token)?.body ?: return@any false
                         SyncProtocol.decode(body, familyKey, parentPublic) is IncomingMessage.FromParent
                     }
                 }
@@ -898,6 +1201,28 @@ class SyncManager(
             if (found) return@withContext true
         }
         false
+    }
+
+    /**
+     * Child: takes [incoming] as this family's relay plan when it is newer than the one held (see
+     * [RelayPlan.supersedes]), and reconnects so every socket uses the relays and credentials it
+     * names. A relay whose token changed has its refusals forgotten: the next try is a new one.
+     */
+    private suspend fun adoptRelayPlan(incoming: RelayPlan?, allOn: Boolean = false): Boolean {
+        val id = identityStore.current()
+        if (id.role != Role.CHILD || !RelayPlan.supersedes(incoming, id.relayPlan)) return false
+        val plan = incoming!!.sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+        for (spec in plan.relays) {
+            if (spec.token != id.relayPlan.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
+        }
+        identityStore.save(id.copy(relayPlan = plan))
+        dev.walcott.debug.DebugLog.i(TAG, "relay plan v${plan.version}: ${plan.backups(id.ntfyServer).size} backup(s)")
+        if (allOn) {
+            val backups = plan.backups(id.ntfyServer).size
+            syncStore.update { it.copy(failover = RelayFailover.childAllOn(it.failover, id.ntfyServer, backups, System.currentTimeMillis())) }
+        }
+        connect(identityStore.current())
+        return true
     }
 
     /** Child: adopts the relay the parent named, and reconnects there. */
@@ -932,10 +1257,8 @@ class SyncManager(
                 RelayMigration(
                     from = id.previousNtfyServer,
                     to = id.ntfyServer,
-                    moved = sync.children.count {
-                        it.lastCommand?.action == RemoteAction.SET_RELAY && it.lastCommand?.ok == true
-                    },
-                    total = sync.children.size,
+                    moved = SyncEngine.currentDevices(sync.children, sync.lastSeen).count { it.deviceId in sync.relayMoved },
+                    total = SyncEngine.currentDevices(sync.children, sync.lastSeen).size,
                     stranded = sync.relayStranded.size,
                 )
             }
@@ -951,17 +1274,36 @@ class SyncManager(
         }
     }
 
-    /** Applies one raw transport message and advances the replay cursor. Poll-worker entry point. */
-    suspend fun applyIncoming(raw: String, timeSec: Long = 0) {
+    /**
+     * Applies one raw transport message and advances the replay cursor — the primary's, or that of
+     * the backup [relay] it was polled from. Poll-worker entry point.
+     */
+    suspend fun applyIncoming(raw: String, timeSec: Long = 0, relay: String? = null) {
         val id = identityStore.current()
         // Guarded like the live path: a message that can't be processed still advances the
         // cursor, so the background poll can't get stuck re-fetching the same poison message.
         if (id.isPaired) {
-            runCatching { handleIncoming(raw, id, timeSec) }
+            runCatching { handleIncoming(raw, id, timeSec, relay) }
                 .onFailure { dev.walcott.debug.DebugLog.e(TAG, "applyIncoming failed", it) }
         }
-        advanceCursor(timeSec)
+        if (relay != null) advanceRelayCursor(relay, timeSec) else advanceCursor(timeSec)
     }
+
+    /**
+     * [advanceCursor] for a relay other than the primary. Hearing the family there is as much
+     * proof that this phone is connected to it as hearing it on the primary.
+     */
+    private suspend fun advanceRelayCursor(relay: String, timeSec: Long) {
+        if (timeSec <= (relayCursorCache[relay] ?: 0L)) return
+        relayCursorCache[relay] = timeSec
+        val now = System.currentTimeMillis()
+        syncStore.update {
+            it.copy(relayCursors = it.relayCursors + (relay to maxOf(timeSec, it.relayCursors[relay] ?: 0L)), lastChannelOkMs = now)
+        }
+    }
+
+    /** The `since=` cursor of a backup relay, for the parent's poll of it (see [ParentPoll]). */
+    suspend fun relayCursor(relay: String): Long = syncStore.current().relayCursors[relay] ?: 0L
 
     /**
      * Moves the `since=` cursor forward. Advances on EVERY message — including our own echoes
@@ -1100,6 +1442,7 @@ class SyncManager(
     private suspend fun unlink(identity: FamilyIdentity) {
         transport?.close()
         transport = null
+        closeExtras()
         reEmitJob?.cancel()
         reEmitJob = null
         settingsWatchJob?.cancel()
@@ -1165,7 +1508,7 @@ class SyncManager(
     }
 
     /** Outcome of trying to move a family to a different relay (see [setRelayServer]). */
-    enum class RelayChangeResult { OK, INVALID, HAS_CHILDREN, MIGRATION_RUNNING }
+    enum class RelayChangeResult { OK, INVALID, HAS_CHILDREN, MIGRATION_RUNNING, TOO_OLD }
 
     /**
      * Moves this family to a different relay.
@@ -1217,6 +1560,7 @@ class SyncManager(
             familyKeyB64 = payload.familyKeyB64,
             parentPublicKeyB64 = payload.parentPublicKeyB64,
             ntfyServer = payload.ntfyServer,
+            relayPlan = payload.relayPlan?.sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG) ?: RelayPlan(),
         )
         identityStore.save(identity)
         // Joining a family is somebody at the phone choosing its rules: whatever this app did to
@@ -1241,9 +1585,14 @@ class SyncManager(
                 // NtfyTransport's first-connection backlog), the same whether this is its first
                 // family or a re-pair in a process that still remembers the last one's position.
                 ntfySinceSec = 0,
+                relayCursors = emptyMap(),
+                relayHeardAtMs = emptyMap(),
+                failover = RelayFailover.ChildFailover(),
+                lastParentSnapshotAtMs = System.currentTimeMillis(),
             )
         }
         sinceCache = 0
+        relayCursorCache.clear()
         forgetUnrecorded()
         // Offer the guided setup again: a new family means new rules — possibly a web filter or
         // tracking the last one never asked for — and a different adult holding this phone.
@@ -3230,6 +3579,7 @@ class SyncManager(
             policyJson = json.encodeToString(PolicySettings.serializer(), settings),
             parentVersion = syncStore.current().parentVersion,
             createdAtMs = System.currentTimeMillis(),
+            relayPlan = id.relayPlan.takeIf { it.version > 0 },
         )
     }
 
@@ -3440,6 +3790,9 @@ class SyncManager(
             parentPrivateKeyB64 = payload.signingPrivateKeyB64,
             rotationCertB64 = payload.rotationCertB64,
             ntfyServer = payload.ntfyServer,
+            // The backups and their tokens — the primary's included, without which a restored
+            // parent could not even reach a relay that wants an account.
+            relayPlan = payload.relayPlan?.sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG) ?: RelayPlan(),
         )
         settingsStore.update(overUnreadable = true) { policy }
         // A fresh slate for everything device-local: a stale auto-backup pointer would
@@ -3915,7 +4268,11 @@ class SyncManager(
      * taking them again (see [PublishLedger.probeDue]). Only routine ones: a request, a call for
      * help, an answer or an acknowledgement still goes, and is refused or not on its own merits.
      */
-    private fun routineHeldByQuota(): Boolean = PublishLedger.quotaExhausted() && !PublishLedger.probeDue()
+    private fun routineHeldByQuota(): Boolean =
+        PublishLedger.quotaExhausted(primaryRelay) && !PublishLedger.probeDue(primaryRelay)
+
+    /** The primary relay as of the last connect, for the callers that cannot suspend to read it. */
+    @Volatile private var primaryRelay: String = RelayServer.DEFAULT
 
     /**
      * Parent: says again that somebody pressed the help button, while nobody has dealt with it
@@ -4205,9 +4562,9 @@ class SyncManager(
      * those coroutines silently would drop the user's action with no trace. The periodic
      * re-emit retries anything a failed publish missed.
      */
-    private suspend fun publishSelf() {
+    private suspend fun publishSelf(everywhere: Boolean = false) {
         try {
-            publishSelfOrThrow()
+            publishSelfOrThrow(everywhere = everywhere)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -4228,6 +4585,20 @@ class SyncManager(
      * state and not by the command that started it.
      */
     suspend fun publishRingingChange() = publishSelf()
+
+    /**
+     * Publishes [message] on [primary] and waits for its receipt — and, if the primary will not
+     * give one, on each of [extras] in turn until one does: a relay's receipt is a relay's clock
+     * whichever relay it is, and a child whose primary has died can only reach its parent on a
+     * backup. The relays that were not waited on get the message anyway.
+     */
+    private fun publishForReceiptEverywhere(primary: SyncTransport, extras: List<SyncTransport>, message: String): Long? {
+        var receipt = primary.publishForReceipt(message)
+        for (extra in extras) {
+            if (receipt == null) receipt = extra.publishForReceipt(message) else extra.publish(message)
+        }
+        return receipt
+    }
 
     private suspend fun publishSelfForReceipt(): Long? = try {
         publishSelfOrThrow(forReceipt = true)
@@ -4259,7 +4630,35 @@ class SyncManager(
         syncStore.update { it.copy(resolutions = keptResolutions, bonuses = liveBonuses) }
     }
 
-    private suspend fun publishSelfOrThrow(forReceipt: Boolean = false): Long? {
+    /**
+     * Where this phone's messages go besides the primary (see [extraTransports]): every relay it
+     * listens to, and on a parent the backups chosen by [RelayFailover.parentTargets] — or all of
+     * them, [everywhere], for the one message that must reach a phone wherever it is listening (the
+     * instruction to move relay).
+     */
+    private suspend fun extraTargets(id: FamilyIdentity, everywhere: Boolean = false): List<SyncTransport> {
+        val listening = extraTransports.toMap()
+        if (id.role != Role.PARENT) return listening.values.toList()
+        val now = System.currentTimeMillis()
+        val backups = id.relayPlan.backups(id.ntfyServer).map { it.url }.filterNot { it in listening }
+        val primary = RelayHealthBook.health(id.ntfyServer)
+        val primarySilent = RelayFailover.isSilent(
+            primary.lastProofMs, RelayHealthBook.lastOfflineMs(), primary.firstSeenMs.takeIf { it > 0 } ?: now, now,
+        )
+        val chosen = if (everywhere) backups else RelayFailover.parentTargets(backups, syncStore.current().relayHeardAtMs, primarySilent, now)
+        return listening.values.toList() + chosen.map { url ->
+            backupPublishers.getOrPut(url) {
+                NtfyTransport(url, id.topic, token = id.relayPlan.tokenFor(url), primary = false)
+            }
+        }
+    }
+
+    /** The relays [extraTargets] picks, by URL, for the size ceiling (see [ParentFit.messageCeiling]). */
+    private fun relayUrlOf(target: SyncTransport): String? =
+        extraTransports.entries.firstOrNull { it.value === target }?.key
+            ?: backupPublishers.entries.firstOrNull { it.value === target }?.key
+
+    private suspend fun publishSelfOrThrow(forReceipt: Boolean = false, everywhere: Boolean = false): Long? {
         var receipt: Long? = null
         // Whether this publish waits for the relay's receipt: asked for by the caller, or made so
         // by a help ask still unconfirmed (below). Either way a publish that got no receipt did not
@@ -4320,16 +4719,25 @@ class SyncManager(
                     // Which phone this came from, so this one can tell its own snapshots from
                     // another phone's (see noteForeignParent).
                     parentInstanceId = state.parentInstanceId,
+                    // The family's backups, inside the signed snapshot (see RelayPlan).
+                    relayPlan = id.relayPlan.takeIf { it.version > 0 },
                 )
                 val rotation = id.rotationCertB64.takeIf { it.isNotBlank() }?.let { KeyRotation.decode(it) }
                 // Measured rather than hoped: an oversized parent message is refused by the relay
                 // every single time, so the rules would stop reaching every child at once and
                 // nothing would ever say why (see ParentFit).
+                // The smallest ceiling of every relay this goes to: a copy one of them refuses leaves
+                // the phones listening there without it.
+                val extras = extraTargets(id, everywhere)
+                val versions = SyncEngine.currentDevices(state.children, state.lastSeen).map { it.appVersionCode }
                 val ceiling = ParentFit.messageCeiling(
-                    RelayServer.keepsLargeMessages(id.ntfyServer),
-                    SyncEngine.currentDevices(state.children, state.lastSeen).map { it.appVersionCode },
+                    (listOf(id.ntfyServer) + extras.mapNotNull { relayUrlOf(it) }).map { id.relayPlan.largeMessages(it) },
+                    versions,
                 )
-                val fitted = ParentFit.encode(snapshot, familyKey, signingKey(id), rotation, maxBytes = ceiling)
+                val fitted = ParentFit.encode(
+                    snapshot, familyKey, signingKey(id), rotation, maxBytes = ceiling,
+                    sealed = RemoteAction.parentSeals(versions),
+                )
                 fitted.degraded?.let {
                     dev.walcott.debug.DebugLog.w(TAG, "parent snapshot did not fit; dropped $it")
                 }
@@ -4347,9 +4755,10 @@ class SyncManager(
                 }
                 transport.publish(fitted.encoded)
                 // And to the relay the family is leaving, while anyone might still be listening
-                // there: a phone that was off during the move comes back to the old address and
-                // has to find the rules — and the instruction to move — waiting for it.
-                legacyTransport?.publish(fitted.encoded)
+                // there — a phone that was off during the move comes back to the old address and
+                // has to find the rules, and the instruction to move, waiting for it — and to the
+                // backups where a family phone is listening (see extraTargets).
+                extras.forEach { it.publish(fitted.encoded) }
                 // What is now on the wire, so the screens can tell an edit that has gone out from
                 // one still sitting on this phone (see PolicyDiff). Recorded at publish, not at
                 // confirmation: "not yet sent" and "sent but not yet confirmed" are different
@@ -4456,7 +4865,7 @@ class SyncManager(
                 // trail is decimated so it can't push the snapshot past ntfy's message cap.
                 val historyOn = settings.resolveForChild(id.childId).locationHistoryEnabled
                 val crashes = dev.walcott.debug.CrashCounter.current()
-                val ledger = PublishLedger.today.value.on(System.currentTimeMillis())
+                val ledger = PublishLedger.today(id.ntfyServer).on(System.currentTimeMillis())
                 // Counts and timestamps only — reading it does not touch the cached lists.
                 val blocklistState = withContext(Dispatchers.IO) {
                     dev.walcott.net.BlocklistStore.get(context).state.value
@@ -4584,7 +4993,8 @@ class SyncManager(
                 // Fit-or-degrade: an oversized message would be rejected (HTTP 413) and the
                 // child would silently vanish from the parent, which is far worse than a
                 // temporarily thinner snapshot.
-                val fitted = SnapshotFit.encodeChild(snapshot, familyKey)
+                val sealed = RemoteAction.childSeals(s.parentAppVersionCode)
+                val fitted = SnapshotFit.encodeChild(snapshot, familyKey, sealed = sealed)
                 if (fitted.degraded != null) {
                     dev.walcott.debug.DebugLog.w(TAG, "snapshot over size budget; degraded: ${fitted.degraded}")
                 }
@@ -4602,7 +5012,7 @@ class SyncManager(
                 if (receiptWanted) {
                     // Blocking, so off this caller's thread — and the one place in this class
                     // that finds out whether a message really left the phone (see PanicProtocol).
-                    receipt = withContext(Dispatchers.IO) { transport.publishForReceipt(fitted.encoded) }
+                    receipt = withContext(Dispatchers.IO) { publishForReceiptEverywhere(transport, extraTargets(id), fitted.encoded) }
                     if (receipt != null && confirming.isNotEmpty()) {
                         // After the message is out, so a store that refuses the write (a full
                         // phone) cannot turn a delivered ask into a reported failure.
@@ -4614,6 +5024,7 @@ class SyncManager(
                     }
                 } else {
                     transport.publish(fitted.encoded)
+                    extraTargets(id).forEach { it.publish(fitted.encoded) }
                 }
                 // Count the round only when slices actually went out, and only after the publish
                 // succeeded: charging a retry to a message that was never sent would burn the
@@ -4724,12 +5135,14 @@ class SyncManager(
         // Fit-or-drop: the pack budget is measured pre-envelope, so verify the real wire size
         // like the snapshot does — an oversized publish would be 413-rejected every cycle and
         // silently jam this icon (and everything queued behind it) forever.
-        val message = IconFit.encode(IconPayload(id.deviceId, packed, unavailable), familyKey)
+        val sealed = RemoteAction.childSeals(syncStore.current().parentAppVersionCode)
+        val message = IconFit.encode(IconPayload(id.deviceId, packed, unavailable), familyKey, sealed = sealed)
         if (message == null) {
             dev.walcott.debug.DebugLog.w(TAG, "icon message over size budget even with one icon; dropped")
             return
         }
         transport.publish(message)
+        extraTargets(id).forEach { it.publish(message) }
     }
 
     /**
@@ -4764,7 +5177,9 @@ class SyncManager(
             logLines = dev.walcott.debug.DebugLog.tail(DIAG_LOG_LINES),
         )
         val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(id.familyKeyB64))
-        transport.publish(DiagFit.encode(payload, familyKey))
+        val message = DiagFit.encode(payload, familyKey, sealed = RemoteAction.childSeals(s.parentAppVersionCode))
+        transport.publish(message)
+        extraTargets(id).forEach { it.publish(message) }
     }
 
     /**
@@ -4909,7 +5324,11 @@ class SyncManager(
             noAccess = enabled && !access,
             notEnabled = !enabled,
         )
-        transport.publish(NotificationFit.encode(payload, familyKey))
+        val message = NotificationFit.encode(
+            payload, familyKey, sealed = RemoteAction.childSeals(syncStore.current().parentAppVersionCode),
+        )
+        transport.publish(message)
+        extraTargets(id).forEach { it.publish(message) }
         dev.walcott.debug.DebugLog.i(TAG, "notification log published: ${entries.size} of ${payload.total}")
         return entries.size
     }
@@ -4951,9 +5370,28 @@ class SyncManager(
             ParentKeystore.privateKey()
         }
 
-    private suspend fun handleIncoming(raw: String, connectedAs: FamilyIdentity, timeSec: Long) {
+    private suspend fun handleIncoming(raw: String, connectedAs: FamilyIdentity, timeSec: Long, relay: String? = null) {
         val decoded = decodeIncoming(raw, connectedAs) ?: return
+        noteHeardOn(relay ?: connectedAs.ntfyServer, decoded.message, connectedAs)
         handleDecoded(decoded, connectedAs, timeSec)
+    }
+
+    /**
+     * Writes down that the family was heard on [relay] (see [SyncState.relayHeardAtMs]): on a
+     * child, the parent; on a parent, a child. Ten minutes is fine enough for decisions measured in
+     * hours and days, and keeps a busy relay from writing the store on every message.
+     */
+    private suspend fun noteHeardOn(relay: String, message: IncomingMessage, connectedAs: FamilyIdentity) {
+        val counts = when (connectedAs.role) {
+            Role.CHILD -> message is IncomingMessage.FromParent
+            Role.PARENT -> message !is IncomingMessage.FromParent
+            Role.UNPAIRED -> false
+        }
+        if (!counts) return
+        val now = System.currentTimeMillis()
+        val last = syncStore.current().relayHeardAtMs[relay] ?: 0L
+        if (now - last in 0 until HEARD_WRITE_EVERY_MS) return
+        syncStore.update { it.copy(relayHeardAtMs = it.relayHeardAtMs + (relay to now)) }
     }
 
     /**
@@ -4965,7 +5403,7 @@ class SyncManager(
      * leaves out only what was taken back. Handling them all, oldest first, is what ran a release
      * the family had cancelled on the way to the snapshot that cancelled it.
      */
-    private suspend fun handleBacklog(backlog: List<RelayMessage>, connectedAs: FamilyIdentity) {
+    private suspend fun handleBacklog(backlog: List<RelayMessage>, connectedAs: FamilyIdentity, relay: String? = null) {
         // A message the relay kept as a file that could not be fetched is a hole in the batch, and
         // it may be a newer parent snapshot — the one that withdrew a command. A snapshot OLDER
         // than a hole therefore runs no commands: the hole may have taken them back. One newer
@@ -4988,6 +5426,8 @@ class SyncManager(
                 TAG, "backlog of ${backlog.size}: handling the newest parent snapshot, skipping ${decoded.size - kept.size} older",
             )
         }
+        decoded.lastOrNull { it.first.message is IncomingMessage.FromParent }?.let { noteHeardOn(relay ?: connectedAs.ntfyServer, it.first.message, connectedAs) }
+        decoded.lastOrNull { it.first.message !is IncomingMessage.FromParent }?.let { noteHeardOn(relay ?: connectedAs.ntfyServer, it.first.message, connectedAs) }
         for ((message, timeSec) in kept) {
             val commandsAllowed = newestHole == null || timeSec > newestHole
             runCatching { handleDecoded(message, connectedAs, timeSec, commandsAllowed) }
@@ -5326,6 +5766,17 @@ class SyncManager(
             dev.walcott.debug.DebugLog.i(
                 TAG, "parent snapshot v${snapshot.version} is older than one already seen; running none of its commands",
             )
+        }
+        if (live) {
+            // The parent is alive and still speaking for its phone: what the update canary waits on.
+            val now = System.currentTimeMillis()
+            if (now - s.lastParentSnapshotAtMs !in 0 until HEARD_WRITE_EVERY_MS) {
+                syncStore.update { it.copy(lastParentSnapshotAtMs = now) }
+            }
+            // The family's relays, before the commands: an instruction to move to a relay that
+            // needs a token is useless to a phone that does not have the token yet. Only from a
+            // snapshot that passes the replay gate, and only a newer edition (see RelayPlan).
+            adoptRelayPlan(snapshot.relayPlan)
         }
 
         // Track the parent app's build for the update canary. Monotonic max, so a replayed
@@ -5823,7 +6274,14 @@ class SyncManager(
                 }
             }
         }
-        // A device saying it has moved relay may have been the last one the parent was waiting for.
+        // A device saying it has moved relay — answering THIS move, not one before it — is written
+        // down for good, and may have been the last one the parent was waiting for.
+        val movedHere = relayAck?.ok == true && before.commands.any {
+            it.id == relayAck.id && it.deviceId == snapshot.deviceId && it.action == RemoteAction.SET_RELAY
+        }
+        if (movedHere && snapshot.deviceId !in before.relayMoved) {
+            syncStore.update { it.copy(relayMoved = it.relayMoved + snapshot.deviceId) }
+        }
         if (relayAck?.ok == true) {
             runCatching { closeMigrationIfDone() }
                 .onFailure { dev.walcott.debug.DebugLog.w(TAG, "could not close the migration", it) }
@@ -6472,6 +6930,9 @@ class SyncManager(
 
         /** Looking for the family on a relay before moving to it (see [relayCarriesFamily]). */
         private const val RELAY_PROBE_ATTEMPTS = 4
+
+        /** How finely [SyncState.relayHeardAtMs] and [SyncState.lastParentSnapshotAtMs] are kept. */
+        private const val HEARD_WRITE_EVERY_MS = 10 * 60 * 1000L
         private const val RELAY_PROBE_GAP_MS = 5_000L
         private const val RELAY_PROBE_TIMEOUT_SEC = 20L
 

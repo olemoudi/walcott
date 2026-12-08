@@ -798,6 +798,31 @@ data class SyncState(
      * instead of losing them.
      */
     val ntfySinceSec: Long = 0,
+    /** The same cursor for each relay other than the primary this phone listens to, by URL. */
+    val relayCursors: Map<String, Long> = emptyMap(),
+    /**
+     * When the family was last heard on each relay, by URL: on a child, a parent snapshot; on a
+     * parent, a message from a child. What decides where a parent publishes besides the primary,
+     * and when a child may stop listening to its backups (see [RelayFailover]).
+     */
+    val relayHeardAtMs: Map<String, Long> = emptyMap(),
+    /** Child: which backup relays are switched on (see [RelayFailover.childNext]). */
+    val failover: RelayFailover.ChildFailover = RelayFailover.ChildFailover(),
+    /**
+     * Child: when the parent was last heard — a parent snapshot that still spoke for its phone.
+     * What lets a child stop waiting on the update canary for a parent it cannot hear (see
+     * [dev.walcott.update.PARENT_UNHEARD_MAX_MS]). 0 until the first one, and counted from the
+     * first start of this build when there was none.
+     */
+    val lastParentSnapshotAtMs: Long = 0,
+    /**
+     * Parent: the devices that have confirmed the relay move in flight. A set of its own rather
+     * than each row's last command, which the next command — any command — overwrote, leaving the
+     * old relay fed for the whole week of the window.
+     */
+    val relayMoved: Set<String> = emptySet(),
+    /** Parent: the relay outage last told about, by [RelayOutage.Reason] name; "" while none stands. */
+    val relayOutageNotified: String = "",
 ) {
     /** The clock skew the rules act on (see [dev.walcott.sync.ClockGuard.effectiveSkew]). */
     val effectiveClockSkewMs: Long

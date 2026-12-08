@@ -149,11 +149,14 @@ class Updater(private val context: Context) {
         return ApkIdentity(archive.packageName, code, archive.versionName.orEmpty())
     }
 
-    /** True when this device is an enrolled child and the parent isn't on [info]'s build yet. */
+    /**
+     * True when this device is an enrolled child and the parent isn't on [info]'s build yet —
+     * unless the parent has not been heard for two days (see [PARENT_UNHEARD_MAX_MS]).
+     */
     private suspend fun childWaitsForParent(info: UpdateInfo): Boolean {
         val app = context.applicationContext as? WalcottApplication ?: return false
         if (app.identityStore.current().role != dev.walcott.sync.Role.CHILD) return false
-        return waitsForParent(info.versionCode, app.syncManager.parentAppVersionCode())
+        return waitsForParent(info.versionCode, app.syncManager.parentAppVersionCode(), app.syncManager.parentUnheardMs())
     }
 
     /** True when the policy restricts updates to Wi-Fi and the active connection is metered. */

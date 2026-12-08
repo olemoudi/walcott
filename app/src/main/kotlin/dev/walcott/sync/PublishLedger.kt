@@ -77,64 +77,94 @@ data class LedgerDay(
     }
 }
 
-/** The persisted [LedgerDay] for this phone, across every family it holds (the quota is per address). */
+/**
+ * The persisted [LedgerDay] for this phone, one per relay, across every family it holds: the
+ * quota is counted per address by each relay, so a family publishing to a backup as well spends
+ * two separate allowances, and a refusal from one says nothing about the other.
+ */
 object PublishLedger {
 
     private const val TAG = "WalcottSync"
     private const val FILE_NAME = "publish-ledger.txt"
 
     @Volatile private var file: File? = null
-    private val mutable = MutableStateFlow(LedgerDay.NONE)
+    private val mutable = MutableStateFlow<Map<String, LedgerDay>>(emptyMap())
 
-    /** Today's numbers as they stand. */
-    val today: StateFlow<LedgerDay> = mutable.asStateFlow()
+    /** Each relay's day as it stands, by relay base URL. */
+    val days: StateFlow<Map<String, LedgerDay>> = mutable.asStateFlow()
+
+    /** [relay]'s numbers as they stand. */
+    fun today(relay: String): LedgerDay = mutable.value[key(relay)] ?: LedgerDay.NONE
 
     /** Call once from [android.app.Application.onCreate]. */
     fun init(context: Context) {
         val f = File(context.filesDir, FILE_NAME)
         file = f
-        mutable.value = runCatching { LedgerDay.parse(f.takeIf { it.exists() }?.readText()) }
-            .getOrDefault(LedgerDay.NONE).on(System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        mutable.value = runCatching { parseFile(f.takeIf { it.exists() }?.readText()) }
+            .getOrDefault(emptyMap()).mapValues { it.value.on(now) }
     }
 
-    /** Whether routine publishes should hold off: the relay has refused this phone until its midnight. */
-    fun quotaExhausted(nowMs: Long = System.currentTimeMillis()): Boolean = mutable.value.quotaExhausted(nowMs)
+    /** Whether routine publishes to [relay] should hold off: it has refused this phone until its midnight. */
+    fun quotaExhausted(relay: String, nowMs: Long = System.currentTimeMillis()): Boolean = today(relay).quotaExhausted(nowMs)
 
-    @Volatile private var lastProbeMs = 0L
+    private val lastProbeMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
-     * Whether a routine publish should go out anyway to find out if the relay has started taking
+     * Whether a routine publish should go out anyway to find out if [relay] has started taking
      * them again — one every [PROBE_EVERY_MS]. The midnight worked out here is this phone's idea
      * of the relay's day; if the relay disagrees, or the refusal was something else wearing the
      * same code, a phone that trusted it blindly would sit silent for the rest of the day.
      */
     @Synchronized
-    fun probeDue(nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (nowMs - lastProbeMs < PROBE_EVERY_MS) return false
-        lastProbeMs = nowMs
+    fun probeDue(relay: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (nowMs - (lastProbeMs[key(relay)] ?: 0L) < PROBE_EVERY_MS) return false
+        lastProbeMs[key(relay)] = nowMs
         return true
     }
 
     private const val PROBE_EVERY_MS = 15 * 60 * 1000L
 
-    fun recordSent(nowMs: Long = System.currentTimeMillis()) {
-        update { it.plusSent(nowMs) }
+    fun recordSent(relay: String, nowMs: Long = System.currentTimeMillis()) {
+        update(relay) { it.plusSent(nowMs) }
     }
 
-    fun recordRefused(quota: Boolean, nowMs: Long = System.currentTimeMillis()) {
-        val (before, after) = update { it.plusRefused(nowMs, quota) }
+    fun recordRefused(relay: String, quota: Boolean, nowMs: Long = System.currentTimeMillis()) {
+        val (before, after) = update(relay) { it.plusRefused(nowMs, quota) }
         if (quota && !before.quotaExhausted(nowMs)) {
-            DebugLog.e(TAG, "the relay's daily message quota is used up until ${after.quotaUntilMs}")
+            DebugLog.e(TAG, "the daily message quota of $relay is used up until ${after.quotaUntilMs}")
         }
     }
 
+    private fun key(relay: String): String = relay.trimEnd('/')
+
     /** One read-modify-write at a time: publishes finish on OkHttp's threads, several at once. */
     @Synchronized
-    private fun update(transform: (LedgerDay) -> LedgerDay): Pair<LedgerDay, LedgerDay> {
-        val before = mutable.value
+    private fun update(relay: String, transform: (LedgerDay) -> LedgerDay): Pair<LedgerDay, LedgerDay> {
+        val before = mutable.value[key(relay)] ?: LedgerDay.NONE
         val after = transform(before)
-        mutable.value = after
-        runCatching { file?.writeText(LedgerDay.format(after)) }
+        mutable.value = mutable.value + (key(relay) to after)
+        runCatching { file?.writeText(formatFile(mutable.value)) }
         return before to after
+    }
+
+    private fun formatFile(days: Map<String, LedgerDay>): String =
+        days.entries.joinToString("\n") { (relay, day) -> "$relay ${LedgerDay.format(day)}" }
+
+    /**
+     * The file, one relay per line. A file from before relays were counted apart is a single line
+     * of numbers: it was the hosted relay's, which is where every family that had one was.
+     */
+    internal fun parseFile(text: String?): Map<String, LedgerDay> {
+        val lines = text?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: return emptyMap()
+        if (lines.size == 1 && !lines[0].contains("://")) {
+            return LedgerDay.parse(lines[0]).takeIf { it != LedgerDay.NONE }
+                ?.let { mapOf(RelayServer.DEFAULT to it) } ?: emptyMap()
+        }
+        return lines.mapNotNull { line ->
+            val relay = line.substringBefore(' ')
+            val day = LedgerDay.parse(line.substringAfter(' ', ""))
+            if (relay.contains("://") && day != LedgerDay.NONE) relay to day else null
+        }.toMap()
     }
 }

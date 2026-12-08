@@ -22,6 +22,18 @@ import java.util.concurrent.atomic.AtomicInteger
 class NtfyTransport(
     server: String,
     private val topic: String,
+    /**
+     * An ntfy access token for [server], sent as `Authorization: Bearer` on every request — the
+     * publish, the polls, the files kept for large messages and the socket. Empty for a relay
+     * anyone may use (see [RelayPlan]).
+     */
+    private val token: String = "",
+    /**
+     * Whether this is the family's primary relay. Only the primary's publishes feed
+     * [PublishHealth], which is what the parent's screens call "the relay": a backup refusing a
+     * copy is worth a line in [RelayHealthBook], not an alarm.
+     */
+    private val primary: Boolean = true,
     // Ping-enabled: see Http.webSocketClient for why a plain client can wedge this socket open.
     private val client: OkHttpClient = dev.walcott.net.Http.webSocketClient,
     /**
@@ -41,6 +53,19 @@ class NtfyTransport(
 ) : SyncTransport {
 
     private val httpBase = server.trimEnd('/')
+
+    /** [this] with the relay's credentials, when it has any. */
+    private fun Request.Builder.authorized(): Request.Builder =
+        apply { if (token.isNotEmpty()) header("Authorization", "Bearer $token") }
+
+    /**
+     * Refusals of the family's credentials in a row, which set how long the socket waits before
+     * asking again (see [RelayOutcome.authRetryMs]). Seeded from what this phone already knows of
+     * the relay, so a process restart or a rebuilt socket does not ask again at once.
+     */
+    private val authRefusals = AtomicInteger(
+        RelayHealthBook.health(server).takeIf { it.failure == RelayFailure.AUTH }?.failuresInRow ?: 0,
+    )
 
     /**
      * The client [publishForReceipt] waits on. OkHttp bounds each PHASE of a call and not the
@@ -110,18 +135,21 @@ class NtfyTransport(
         val request = Request.Builder()
             .url("$httpBase/$topic")
             .post(message.toByteArray().toRequestBody())
+            .authorized()
             .build()
         return runCatching {
             receiptClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val quota = LedgerDay.isDailyQuota(response.code, runCatching { response.peekBody(ERROR_BODY_BYTES).string() }.getOrDefault(""))
+                    val errorBody = runCatching { response.peekBody(ERROR_BODY_BYTES).string() }.getOrDefault("")
+                    val quota = LedgerDay.isDailyQuota(response.code, errorBody)
                     DebugLog.w(TAG, "receipted publish rejected: HTTP ${response.code}${if (quota) " (daily quota)" else ""}")
-                    PublishHealth.record(ok = false, code = response.code, quota = quota)
-                    PublishLedger.recordRefused(quota)
+                    if (primary) PublishHealth.record(ok = false, code = response.code, quota = quota)
+                    PublishLedger.recordRefused(httpBase, quota)
+                    RelayHealthBook.recordHttpFailure(httpBase, response.code, errorBody)
                     return null
                 }
-                PublishHealth.record(ok = true)
-                PublishLedger.recordSent()
+                if (primary) PublishHealth.record(ok = true)
+                PublishLedger.recordSent(httpBase)
                 // A 200 is NOT enough on its own, and this is the difference between a delivered
                 // notice and a fabricated one. The only caller counts twelve hours on the
                 // RELAY's clock, so a response with no usable `time` is a response from
@@ -138,11 +166,13 @@ class NtfyTransport(
                     DebugLog.w(TAG, "receipted publish answered 200 with no relay clock; not a receipt")
                     return null
                 }
+                RelayHealthBook.recordProof(httpBase)
                 stamped
             }
         }.onFailure {
             DebugLog.w(TAG, "receipted publish failed: ${it.javaClass.simpleName}: ${it.message}")
-            PublishHealth.record(ok = false)
+            if (primary) PublishHealth.record(ok = false)
+            RelayHealthBook.recordUnanswered(httpBase)
         }.getOrNull()
     }
 
@@ -164,64 +194,79 @@ class NtfyTransport(
         // a call for help — go through publishForReceipt, which still tries. Routine snapshots
         // converge again on the first publish after the relay's midnight — or sooner, through the
         // one publish every quarter of an hour that goes anyway to ask (see PublishLedger.probeDue).
-        if (attempt == 1 && PublishLedger.quotaExhausted() && !PublishLedger.probeDue()) {
+        if (attempt == 1 && PublishLedger.quotaExhausted(httpBase) && !PublishLedger.probeDue(httpBase)) {
             DebugLog.i(TAG, "not publishing: the relay's daily quota is used up (${message.length} bytes held)")
             return
         }
         val request = Request.Builder()
             .url("$httpBase/$topic")
             .post(message.toByteArray().toRequestBody())
+            .authorized()
             .build()
         client.newCall(request).enqueue(object : okhttp3.Callback {
             override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                 if (attempt < MAX_PUBLISH_ATTEMPTS) {
-                    retryPublish(message, attempt)
+                    retryPublish(message, attempt, PUBLISH_RETRY_BASE_MS shl (attempt - 1))
                 } else {
                     DebugLog.w(TAG, "publish failed after $attempt attempts (${message.length} bytes)", e)
-                    PublishHealth.record(ok = false)
+                    if (primary) PublishHealth.record(ok = false)
+                    RelayHealthBook.recordUnanswered(httpBase)
                 }
             }
 
             override fun onResponse(call: okhttp3.Call, response: Response) {
                 val code = response.code
                 val ok = response.isSuccessful
-                val errorBody = if (ok) "" else runCatching { response.peekBody(ERROR_BODY_BYTES).string() }.getOrDefault("")
+                val body = runCatching { response.peekBody(ERROR_BODY_BYTES).string() }.getOrDefault("")
                 response.close()
                 if (ok) {
-                    PublishHealth.record(ok = true)
-                    PublishLedger.recordSent()
+                    if (primary) PublishHealth.record(ok = true)
+                    PublishLedger.recordSent(httpBase)
+                    // A proof of life only with the relay's clock in it: a captive portal answers
+                    // 200 to anything (see publishForReceipt).
+                    if (RelayBacklog.stampedTime(body) != null) RelayHealthBook.recordProof(httpBase)
                     return
                 }
                 // The daily quota is not retried: it is the rest of the relay's day, not a moment.
-                val quota = LedgerDay.isDailyQuota(code, errorBody)
-                if (!quota && retryable(code) && attempt < MAX_PUBLISH_ATTEMPTS) {
-                    retryPublish(message, attempt)
+                val quota = LedgerDay.isDailyQuota(code, body)
+                val retryIn = retryDelayMs(code, quota, attempt)
+                if (retryIn != null) {
+                    retryPublish(message, attempt, retryIn)
                     return
                 }
                 // Kept visible: a swallowed HTTP 413 (oversized message) once hid a permanent,
                 // deterministic publish failure, and a 429 is the relay saying this family sends
                 // more than it allows — which is a thing they can act on.
                 DebugLog.w(TAG, "publish rejected: HTTP $code${if (quota) " (daily quota)" else ""} (${message.length} bytes, attempt $attempt)")
-                PublishHealth.record(ok = false, code = code, quota = quota)
-                PublishLedger.recordRefused(quota)
+                if (primary) PublishHealth.record(ok = false, code = code, quota = quota)
+                PublishLedger.recordRefused(httpBase, quota)
+                RelayHealthBook.recordHttpFailure(httpBase, code, body)
             }
         })
     }
 
-    /** Retries after a short backoff on the shared timer, like the socket's reconnect. */
-    private fun retryPublish(message: String, attempt: Int) {
-        val delayMillis = PUBLISH_RETRY_BASE_MS shl (attempt - 1)
+    /** Retries after [delayMillis] on the shared timer, like the socket's reconnect. */
+    private fun retryPublish(message: String, attempt: Int, delayMillis: Long) {
         runCatching {
             timer.schedule({ if (!closed.get()) publish(message, attempt + 1) }, delayMillis, TimeUnit.MILLISECONDS)
         }
     }
 
     /**
-     * Whether an HTTP status is worth sending the same message again for: the relay being busy,
-     * rate-limiting us, or failing on its own side. Everything else is a property of the message.
+     * When to send the same message again after an answer of [code], or null not to.
+     *
+     * The relay being busy or failing on its own side is retried on the usual short ladder. A
+     * burst limit (429 without the daily-quota code, ntfy's 42901) gets one more try, five seconds
+     * on: the relay has just said "too many, too fast", and two more within three seconds were two
+     * more of exactly that. Everything else is a property of the message, or of the family's
+     * standing with the relay, and asking again changes neither.
      */
-    private fun retryable(code: Int): Boolean =
-        code == 408 || code == PublishHealth.HTTP_TOO_MANY_REQUESTS || code >= 500
+    private fun retryDelayMs(code: Int, quota: Boolean, attempt: Int): Long? = when {
+        quota -> null
+        code == PublishHealth.HTTP_TOO_MANY_REQUESTS -> if (attempt == 1) BURST_RETRY_MS else null
+        (code == 408 || code >= 500) && attempt < MAX_PUBLISH_ATTEMPTS -> PUBLISH_RETRY_BASE_MS shl (attempt - 1)
+        else -> null
+    }
 
     override fun connect(onMessage: (String, Long) -> Unit, onBacklog: (List<RelayMessage>) -> Unit) {
         this.onMessage = onMessage
@@ -249,6 +294,25 @@ class NtfyTransport(
      */
     private fun openSocket() {
         if (closed.get()) return
+        // A refusal this phone already knows about, from a socket before this one: wait out what
+        // is left of it rather than asking again the moment the transport is rebuilt.
+        val known = RelayHealthBook.health(httpBase)
+        val refusals = authRefusals.get()
+        if (refusals > 0 && known.failure == RelayFailure.AUTH) {
+            val left = known.lastFailureMs + RelayOutcome.authRetryMs(refusals) - System.currentTimeMillis()
+            if (left > 0 && reconnectPending.compareAndSet(false, true)) {
+                val generation = reconnectGeneration.incrementAndGet()
+                DebugLog.i(TAG, "the relay refused this family's credentials lately; waiting ${left / 60_000} min")
+                runCatching {
+                    timer.schedule({
+                        if (closed.get() || reconnectGeneration.get() != generation) return@schedule
+                        reconnectPending.set(false)
+                        openSocket()
+                    }, left, TimeUnit.MILLISECONDS)
+                }
+                return
+            }
+        }
         val cursor = sinceProvider()
         val nowSec = System.currentTimeMillis() / 1000
         val since = when {
@@ -266,30 +330,43 @@ class NtfyTransport(
      */
     private fun catchUpThenOpen(since: String) {
         val generation = reconnectGeneration.get()
-        val request = Request.Builder().url(RelayBacklog.pollUrl(httpBase, topic, since)).build()
+        val request = Request.Builder().url(RelayBacklog.pollUrl(httpBase, topic, since)).authorized().build()
         pollClient.newCall(request).enqueue(object : okhttp3.Callback {
             override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                 DebugLog.w(TAG, "could not read the relay backlog: ${e.javaClass.simpleName}: ${e.message}")
+                RelayHealthBook.recordUnanswered(httpBase)
                 reconnectSoon()
             }
 
             override fun onResponse(call: okhttp3.Call, response: Response) {
+                var refusedCode = 0
                 val backlog = response.use {
                     if (!it.isSuccessful) {
                         DebugLog.w(TAG, "the relay refused the backlog: HTTP ${it.code}")
+                        refusedCode = it.code
+                        RelayHealthBook.recordHttpFailure(
+                            httpBase, it.code, runCatching { it.peekBody(ERROR_BODY_BYTES).string() }.getOrDefault(""),
+                        )
                         null
                     } else {
                         runCatching {
                             // A file that cannot be fetched stays in the batch, unresolved, so the
                             // caller can see there is a hole in it (see SyncManager.handleBacklog).
-                            RelayBacklog.parse(it.peekBody(RelayBacklog.MAX_BYTES).string())
-                                .map { message -> RelayBacklog.resolved(message, httpBase, pollClient) ?: message }
+                            val text = it.peekBody(RelayBacklog.MAX_BYTES).string()
+                            if (RelayBacklog.isPollAnswer(text)) RelayHealthBook.recordProof(httpBase)
+                            RelayBacklog.parse(text)
+                                .map { message -> RelayBacklog.resolved(message, httpBase, pollClient, token) ?: message }
                         }.getOrNull()
                     }
                 }
                 // Superseded while the poll was out: a reconnect brought forward by the network
                 // coming back has started its own catch-up, and two sockets would follow.
                 if (closed.get() || reconnectGeneration.get() != generation) return
+                // Refused the family's credentials: the socket would be refused the same way.
+                if (RelayOutcome.isAuth(refusedCode)) {
+                    reconnectAfterRefusal()
+                    return
+                }
                 if (backlog == null) {
                     // The relay answered, and would not hand the backlog over — a proxy that knows
                     // the socket and not the poll, a burst limit on requests. Being connected
@@ -316,20 +393,24 @@ class NtfyTransport(
     private fun openWebSocket(since: String?) {
         if (closed.get()) return
         val url = if (since != null) "$wsUrl?since=$since" else wsUrl
-        val request = Request.Builder().url(url).build()
+        val request = Request.Builder().url(url).authorized().build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val after = reconnectAttempts.getAndSet(0)
+                authRefusals.set(0)
                 DebugLog.i(TAG, if (after > 0) "relay socket is back after $after attempt(s)" else "relay socket open")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                // Any ntfy event — the `open` the relay sends first, a keepalive, a message — is
+                // the relay itself answering; an upgrade that something in between accepted is not.
+                if (RelayBacklog.isEvent(text)) RelayHealthBook.recordProof(httpBase)
                 // ntfy events look like {"event":"message","time":<unix s>,"message":"<body>",...};
                 // we only care about actual messages, not the "open"/"keepalive" events.
                 val message = RelayBacklog.messageOf(text) ?: return
                 // A body kept as a file is fetched here, on the socket's own thread: it holds up the
                 // next frame for one small request, rarely, and keeps the order messages arrive in.
-                val resolved = RelayBacklog.resolved(message, httpBase, pollClient) ?: run {
+                val resolved = RelayBacklog.resolved(message, httpBase, pollClient, token) ?: run {
                     DebugLog.w(TAG, "a message kept as a file could not be fetched; skipping it")
                     return
                 }
@@ -339,7 +420,17 @@ class NtfyTransport(
                 // Worth a line: a relay that vanishes without a word is only discovered at the
                 // next keepalive ping, and until this was said out loud "the socket died minutes
                 // ago" and "the relay has nothing to say" looked identical from the outside.
-                DebugLog.w(TAG, "relay socket failed: ${t.javaClass.simpleName}: ${t.message}")
+                DebugLog.w(TAG, "relay socket failed: ${t.javaClass.simpleName}: ${t.message}${response?.let { " (HTTP ${it.code})" }.orEmpty()}")
+                val code = response?.code ?: 0
+                when {
+                    RelayOutcome.isAuth(code) -> {
+                        RelayHealthBook.recordHttpFailure(httpBase, code)
+                        reconnectAfterRefusal()
+                        return
+                    }
+                    code > 0 -> RelayHealthBook.recordHttpFailure(httpBase, code)
+                    else -> RelayHealthBook.recordUnanswered(httpBase)
+                }
                 reconnectSoon()
             }
 
@@ -395,6 +486,38 @@ class NtfyTransport(
     }
 
     /**
+     * The relay refused the family's credentials: ask again in hours, not seconds (see
+     * [RelayOutcome.authRetryMs]). The same pending-reconnect machinery as [reconnectSoon], so a
+     * network coming back — perhaps onto a network where the relay is not blocked — still brings
+     * it forward, and so does a new plan, which builds a new transport.
+     */
+    private fun reconnectAfterRefusal() {
+        if (closed.get()) return
+        if (!reconnectPending.compareAndSet(false, true)) return
+        val delayMillis = RelayOutcome.authRetryMs(authRefusals.incrementAndGet())
+        val generation = reconnectGeneration.incrementAndGet()
+        DebugLog.w(TAG, "the relay refused this family's credentials; asking again in ${delayMillis / 60_000} min")
+        runCatching {
+            timer.schedule({
+                if (closed.get() || reconnectGeneration.get() != generation) return@schedule
+                reconnectPending.set(false)
+                openSocket()
+            }, delayMillis, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /**
+     * Whether the socket is sitting out a refusal of the family's credentials. The heartbeat's
+     * nudge leaves it alone then: half-hourly would defeat the point of waiting hours.
+     */
+    private val waitingOutRefusal: Boolean get() = reconnectPending.get() && authRefusals.get() > 0
+
+    override fun nudge() {
+        if (waitingOutRefusal) return
+        onNetworkAvailable()
+    }
+
+    /**
      * Reconnects at once instead of sitting out the rest of the backoff.
      *
      * The backoff is right when there is nothing to connect TO: a phone in a tunnel or a dead
@@ -415,6 +538,8 @@ class NtfyTransport(
         DebugLog.i(TAG, "network is back; reconnecting now instead of waiting out the backoff")
         reconnectGeneration.incrementAndGet()
         reconnectAttempts.set(0)
+        // A refusal is asked again on another network too: the block may have been this one's.
+        authRefusals.set(0)
         openSocket()
     }
 
@@ -445,6 +570,9 @@ class NtfyTransport(
 
         /** First retry delay; doubles per attempt (1 s, then 2 s). */
         private const val PUBLISH_RETRY_BASE_MS = 1_000L
+
+        /** The one retry a burst limit gets (see [retryDelayMs]). */
+        private const val BURST_RETRY_MS = 5_000L
 
         /** Ceiling on the catch-up poll; a failed one goes on the reconnect backoff. */
         private const val POLL_TIMEOUT_SEC = 30L

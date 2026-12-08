@@ -27,4 +27,10 @@ class UpdateCanaryTest {
     fun `an older target never waits`() {
         assertFalse(waitsForParent(targetVersionCode = 46, parentVersionCode = 47))
     }
+
+    @Test
+    fun `a parent unheard for two days no longer holds the child back`() {
+        assertTrue(waitsForParent(48, 47, parentUnheardMs = PARENT_UNHEARD_MAX_MS))
+        assertFalse(waitsForParent(48, 47, parentUnheardMs = PARENT_UNHEARD_MAX_MS + 1))
+    }
 }

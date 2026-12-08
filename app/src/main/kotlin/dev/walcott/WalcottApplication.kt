@@ -90,6 +90,7 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
         DebugLog.init(this)
         dev.walcott.debug.CrashCounter.init(this)
         dev.walcott.sync.PublishLedger.init(this)
+        dev.walcott.sync.RelayHealthBook.init(this)
         installCrashLogger()
         // Before anything that could be what is crashing (see CrashBreaker): a build that dies at
         // start-up on a child's phone must not be able to leave it frozen in its rules.

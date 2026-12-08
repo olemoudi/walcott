@@ -10,7 +10,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.walcott.WalcottApplication
 import dev.walcott.debug.DebugLog
-import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
@@ -40,25 +39,45 @@ object ParentPoll {
     private suspend fun pollFamily(family: dev.walcott.FamilyScope) {
         val id = family.identityStore.current()
         if (!id.isPaired) return
-        val since = family.syncStore.current().ntfySinceSec
-        val sinceParam = if (since > 0) since.toString() else "all"
-        val url = RelayBacklog.pollUrl(id.ntfyServer, id.topic, sinceParam)
-
+        // No network is nothing to learn about any relay, and is written down as such so the
+        // silence that follows is not counted against them (see RelayFailover).
+        if (!RelayHealthBook.checkNetwork()) return
         val client = dev.walcott.net.Http.client.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()
-        val messages = runCatching {
-            client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    DebugLog.w(TAG, "poll rejected: HTTP ${resp.code}")
-                    return@runCatching emptyList()
-                }
-                RelayBacklog.parse(resp.peekBody(RelayBacklog.MAX_BYTES).string())
-                    .mapNotNull { RelayBacklog.resolved(it, id.ntfyServer, client) }
-            }
-        }.onFailure { DebugLog.w(TAG, "poll failed", it) }.getOrDefault(emptyList())
 
+        val since = family.syncStore.current().ntfySinceSec
+        val messages = poll(client, id.ntfyServer, id.topic, if (since > 0) since.toString() else "all", id.relayPlan.tokenFor(id.ntfyServer))
         for (message in messages) family.syncManager.applyIncoming(message.body, message.timeSec)
         if (messages.isNotEmpty()) DebugLog.i(TAG, "poll applied ${messages.size} message(s) to ${family.id}")
+
+        // The family's backups, on the same cadence: a cheap GET each, and the only way a parent
+        // hears a child that has switched to one (see RelayFailover). A backup never read before
+        // is read from the same window a child's first connection reads.
+        for (backup in id.relayPlan.backups(id.ntfyServer)) {
+            val cursor = family.syncManager.relayCursor(backup.url)
+            val from = if (cursor > 0) cursor else System.currentTimeMillis() / 1000 - NtfyTransport.MAX_BACKLOG_SEC
+            val fromBackup = poll(client, backup.url, id.topic, from.toString(), backup.token)
+            for (message in fromBackup) family.syncManager.applyIncoming(message.body, message.timeSec, relay = backup.url)
+            if (fromBackup.isNotEmpty()) DebugLog.i(TAG, "poll applied ${fromBackup.size} message(s) from ${backup.url}")
+        }
     }
+
+    /** One poll of [topic] on [server] from [since], with what it says about the relay written down. */
+    private fun poll(client: okhttp3.OkHttpClient, server: String, topic: String, since: String, token: String): List<RelayMessage> =
+        runCatching {
+            client.newCall(RelayBacklog.request(RelayBacklog.pollUrl(server, topic, since), token)).execute().use { resp ->
+                val body = resp.peekBody(RelayBacklog.MAX_BYTES).string()
+                if (!resp.isSuccessful) {
+                    DebugLog.w(TAG, "poll of $server rejected: HTTP ${resp.code}")
+                    RelayHealthBook.recordHttpFailure(server, resp.code, body.take(2_048))
+                    return@runCatching emptyList()
+                }
+                if (RelayBacklog.isPollAnswer(body)) RelayHealthBook.recordProof(server)
+                RelayBacklog.parse(body).mapNotNull { RelayBacklog.resolved(it, server, client, token) }
+            }
+        }.onFailure {
+            DebugLog.w(TAG, "poll of $server failed", it)
+            RelayHealthBook.recordUnanswered(server)
+        }.getOrDefault(emptyList())
 }
 
 /** The WorkManager half of [ParentPoll]: survives reboots on its own, but Doze defers it. */
