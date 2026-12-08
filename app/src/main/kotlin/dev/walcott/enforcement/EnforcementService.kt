@@ -28,8 +28,8 @@ import dev.walcott.sync.LastGasp
 import dev.walcott.sync.LiveTracking
 import dev.walcott.ui.format.hhmm
 import dev.walcott.ui.format.humanize
-import dev.walcott.update.UpdateCheckOutcome
 import dev.walcott.update.Updater
+import dev.walcott.update.reportedUpdateError
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -288,20 +288,11 @@ class EnforcementService : LifecycleService() {
                 // and an uncaught throw from a service coroutine takes the child's process down.
                 runCatching {
                     val outcome = Updater(applicationContext).checkAndUpdate()
+                    // Waiting for the canary or for Wi-Fi is not a failure, but the parent should
+                    // see WHY the child is behind; and a refusal the installer reported outlives
+                    // the quieter checks after it (see reportedUpdateError).
                     app.syncManager.recordUpdateError(
-                        when (outcome) {
-                            UpdateCheckOutcome.TRANSIENT_FAILURE -> "download_failed"
-                            UpdateCheckOutcome.INSTALL_FAILURE -> "install_failed"
-                            UpdateCheckOutcome.NO_SPACE -> "no_space"
-                            // Not a failure, but the parent should see WHY the child is
-                            // behind: it is deliberately waiting for the canary.
-                            UpdateCheckOutcome.WAITING_FOR_PARENT -> "waiting_parent"
-                            // Nor is this one: the family asked for Wi-Fi-only updates and
-                            // this phone has not seen Wi-Fi. Without it the child reports
-                            // nothing at all and sits months behind looking perfectly well.
-                            UpdateCheckOutcome.WAITING_FOR_WIFI -> "waiting_wifi"
-                            else -> ""
-                        },
+                        reportedUpdateError(outcome, app.syncManager.currentUpdateError()),
                     )
                 }.onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it

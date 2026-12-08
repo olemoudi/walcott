@@ -1410,6 +1410,10 @@
     <string name="remote_result_waiting_parent">esperando a que tu móvil se actualice primero</string>
     <string name="remote_result_waiting_wifi">esperando al Wi-Fi para descargarla</string>
     <string name="remote_result_busy">ocupado con otra comprobación — inténtalo en un momento</string>
+    <string name="remote_result_backing_off">el último intento no llegó a instalarse; lo volverá a intentar más tarde</string>
+    <string name="remote_result_unreachable">no pudo conectar con el servidor de actualizaciones (¿sin internet?)</string>
+    <string name="remote_result_pending_confirmation">esperando a que quien tenga el móvil pulse Instalar</string>
+    <string name="remote_result_install_refused">Android se negó a instalarla (%1$s)</string>
     <!-- Copia de seguridad / restauración de la familia -->
     <string name="backup_card_title">Copia de seguridad de la familia</string>
     <string name="backup_card_desc">Un fichero cifrado con las claves y reglas de la familia. Si este móvil se pierde o se rompe, restáurala en uno nuevo y los hijos siguen obedeciendo — sin re-enrolar.</string>

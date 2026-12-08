@@ -2150,7 +2150,8 @@ private fun RemoteFixCard(
             )
 
             // A child that couldn't self-update is the case "Update now" exists for; say why.
-            if (snapshot.updateError.isNotBlank()) {
+            // An install under way needs no line: the version shown changes when it lands.
+            if (snapshot.updateError.isNotBlank() && snapshot.updateError != dev.walcott.update.UpdateErrors.INSTALLING) {
                 Text(
                     if (waitingForParent) {
                         stringResource(R.string.child_update_waiting_parent)
@@ -2315,7 +2316,13 @@ private fun RemoteFixRow(title: String, description: String, emphasized: Boolean
  * family's own Wi-Fi-only policy. Shared with the diagnostics screen so one list decides what
  * counts as a problem there and what gets painted red here.
  */
-internal val UPDATE_WAITS_ON_PURPOSE = setOf("waiting_parent", "waiting_wifi")
+internal val UPDATE_WAITS_ON_PURPOSE = setOf(
+    "waiting_parent",
+    "waiting_wifi",
+    // Not stuck either: on its way in, or waiting for the person holding the phone to confirm.
+    dev.walcott.update.UpdateErrors.INSTALLING,
+    dev.walcott.update.UpdateErrors.PENDING_CONFIRMATION,
+)
 
 internal fun remoteResultLabel(context: android.content.Context, detail: String): String = when (detail) {
     "up_to_date" -> context.getString(R.string.remote_result_up_to_date)
@@ -2342,9 +2349,20 @@ internal fun remoteResultLabel(context: android.content.Context, detail: String)
     "waiting_parent" -> context.getString(R.string.remote_result_waiting_parent)
     "waiting_wifi" -> context.getString(R.string.remote_result_waiting_wifi)
     "busy" -> context.getString(R.string.remote_result_busy)
+    dev.walcott.update.UpdateErrors.BACKING_OFF -> context.getString(R.string.remote_result_backing_off)
+    dev.walcott.update.UpdateErrors.UNREACHABLE -> context.getString(R.string.remote_result_unreachable)
+    dev.walcott.update.UpdateErrors.PENDING_CONFIRMATION ->
+        context.getString(R.string.remote_result_pending_confirmation)
     "diag_sent" -> context.getString(R.string.remote_result_diag_sent)
     "expired" -> context.getString(R.string.remote_result_expired)
-    else -> if (detail.contains('_')) context.getString(R.string.remote_result_notified) else detail
+    else -> when {
+        dev.walcott.update.UpdateErrors.isInstallRefused(detail) -> context.getString(
+            R.string.remote_result_install_refused,
+            dev.walcott.update.UpdateErrors.refusalDetail(detail),
+        )
+        detail.contains('_') -> context.getString(R.string.remote_result_notified)
+        else -> detail
+    }
 }
 
 /**

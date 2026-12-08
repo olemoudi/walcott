@@ -3121,6 +3121,9 @@ class SyncManager(
         publishSelf()
     }
 
+    /** What [recordUpdateError] last recorded (see [dev.walcott.update.reportedUpdateError]). */
+    suspend fun currentUpdateError(): String = syncStore.current().updateError
+
     /** Records how the last self-update went, so the parent can see why a child is stuck. */
     suspend fun recordUpdateError(error: String) {
         if (syncStore.current().updateError == error) return

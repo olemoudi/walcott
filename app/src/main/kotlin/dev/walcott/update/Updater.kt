@@ -23,8 +23,19 @@ enum class UpdateCheckOutcome {
     UP_TO_DATE,
     /** An install session was committed (silent on owners; confirmation elsewhere). */
     INSTALL_STARTED,
-    /** Transient problem (network fetch/download) — worth retrying with backoff. */
+    /** Transient problem (the download) — worth retrying with backoff. */
     TRANSIENT_FAILURE,
+    /**
+     * version.json could not be fetched at all: no network, or none that reaches GitHub. Its own
+     * outcome because "could not download the update" sent a parent looking at a download that
+     * never started. Retried like [TRANSIENT_FAILURE].
+     */
+    UNREACHABLE,
+    /**
+     * The newer build was tried recently and did not install, so this check left it alone (see
+     * [retryDelayAfter]). Nothing failed THIS time; reporting it as a download failure did.
+     */
+    BACKING_OFF,
     /** The install session itself failed — retrying immediately won't help. */
     INSTALL_FAILURE,
     /** Canary gate: a newer build exists but the parent isn't running it yet (see [waitsForParent]). */
@@ -180,7 +191,7 @@ class Updater(private val context: Context) {
         if (info == null) {
             DebugLog.w(TAG, "no version info")
             UpdateCenter.report(UpdateUiState.Failed("fetch"))
-            return@withContext UpdateCheckOutcome.TRANSIENT_FAILURE
+            return@withContext UpdateCheckOutcome.UNREACHABLE
         }
         val current = currentVersionCode()
         DebugLog.i(TAG, "installed=$current latest=${info.versionCode}")
@@ -231,7 +242,7 @@ class Updater(private val context: Context) {
                 val tried = attempts()
                 DebugLog.w(TAG, "leaving ${info.versionName} alone: tried ${tried.attempts} time(s) without installing")
                 UpdateCenter.report(UpdateUiState.Failed("did not install; trying again later"))
-                return@withContext UpdateCheckOutcome.TRANSIENT_FAILURE
+                return@withContext UpdateCheckOutcome.BACKING_OFF
             }
             UpdateStep.UNTRUSTED_URL -> {
                 DebugLog.e(TAG, "refusing an APK url outside the release host: ${info.apk}")

@@ -1413,6 +1413,10 @@
     <string name="remote_result_waiting_parent">waiting for your phone to update first</string>
     <string name="remote_result_waiting_wifi">waiting for Wi-Fi to download it</string>
     <string name="remote_result_busy">busy with another update check — try again in a moment</string>
+    <string name="remote_result_backing_off">the last try did not install; it will try again later</string>
+    <string name="remote_result_unreachable">it could not reach the update server (no internet?)</string>
+    <string name="remote_result_pending_confirmation">waiting for whoever has the phone to tap Install</string>
+    <string name="remote_result_install_refused">Android refused to install it (%1$s)</string>
     <!-- Family backup / restore -->
     <string name="backup_card_title">Family backup</string>
     <string name="backup_card_desc">An encrypted file with the family\'s keys and rules. If this phone is lost or broken, restore it on a new one and the children keep obeying — no re-enrollment.</string>
