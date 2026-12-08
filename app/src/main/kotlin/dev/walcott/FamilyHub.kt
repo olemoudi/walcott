@@ -226,8 +226,12 @@ class FamilyHub(
         // really manages that family — still counting from its own much lower number — is refused
         // by every child from then on (SyncEngine.adoptsPolicy). The refusal below used to happen
         // one publish too late, so declining a duplicate was what broke the family.
+        // This device's own snapshots in the families it already holds are not "another phone":
+        // without this a file for a family already here was asked about as a takeover.
+        val ownInstanceIds = allNow().filter { it.id != id }
+            .map { it.syncStore.current().parentInstanceId }.filter { it.isNotBlank() }.toSet()
         val restored = runCatching {
-            fresh.syncManager.restoreBackup(fileJson, passphrase, goLive = false, takeover = takeover)
+            fresh.syncManager.restoreBackup(fileJson, passphrase, goLive = false, takeover = takeover, ownInstanceIds = ownInstanceIds)
         }.getOrDefault(dev.walcott.sync.RestoreResult.BAD_FILE)
         if (restored != dev.walcott.sync.RestoreResult.OK) {
             discard(id)

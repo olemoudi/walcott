@@ -3860,6 +3860,12 @@ class SyncManager(
         passphrase: CharArray,
         goLive: Boolean = true,
         takeover: Boolean = false,
+        /**
+         * The parent identities this device already publishes under, in its other families: a
+         * snapshot of its own is not another phone managing the family (see probeLiveParent), and
+         * a file for a family already here is refused by the caller as such, not as a takeover.
+         */
+        ownInstanceIds: Set<String> = emptySet(),
     ): RestoreResult {
         val payload = withContext(Dispatchers.Default) { FamilyBackup.decrypt(fileJson, passphrase) }
             ?: return RestoreResult.BAD_FILE
@@ -3890,7 +3896,7 @@ class SyncManager(
         // Fail-open on purpose: a probe that cannot reach the relay answers null, and a restore
         // refused for want of a network would break the one case this feature exists for — the
         // parent's phone is gone and this is the replacement.
-        val liveElsewhere = if (takeover) null else probeLiveParent(payload)
+        val liveElsewhere = if (takeover) null else probeLiveParent(payload, ownInstanceIds)
         if (liveElsewhere != null) {
             dev.walcott.debug.DebugLog.w(
                 TAG,
@@ -3922,7 +3928,7 @@ class SyncManager(
         // rotation to rebase their counter, so the leap must dwarf any realistic edit count.
         // On a takeover, the counter must clear the phone that is live NOW rather than the one
         // the file was written on, or the children would go on following the other phone.
-        val seenLive = if (takeover) probeLiveParent(payload) ?: 0L else 0L
+        val seenLive = if (takeover) probeLiveParent(payload, ownInstanceIds) ?: 0L else 0L
         syncStore.update {
             SyncState(
                 parentVersion = maxOf(
@@ -3948,7 +3954,10 @@ class SyncManager(
      * on it is noise or somebody else's mischief, neither of which is a reason to refuse a
      * parent their own family back.
      */
-    private suspend fun probeLiveParent(payload: FamilyBackupPayload): Long? = withContext(Dispatchers.IO) {
+    private suspend fun probeLiveParent(
+        payload: FamilyBackupPayload,
+        ownInstanceIds: Set<String> = emptySet(),
+    ): Long? = withContext(Dispatchers.IO) {
         val familyKey = runCatching {
             FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(payload.familyKeyB64))
         }.getOrNull() ?: return@withContext null
@@ -3973,6 +3982,7 @@ class SyncManager(
             val body = RelayBacklog.resolved(message, payload.ntfyServer, client)?.body ?: continue
             val decoded = SyncProtocol.decode(body, familyKey, parentPublic) as? IncomingMessage.FromParent
                 ?: continue
+            if (decoded.snapshot.parentInstanceId.isNotBlank() && decoded.snapshot.parentInstanceId in ownInstanceIds) continue
             // Any verified parent snapshot counts, the original phone's included. Only counting a
             // phone that had already leapt skipped the commonest case of all — the parent phone
             // that is alive and well, restored over by somebody meaning to add a second phone —
@@ -6276,30 +6286,6 @@ class SyncManager(
         // their order.
         val queued = SyncEngine.newCommands(snapshot, deviceId, applied, before.appliedCommandMarks)
             .sortedBy { if (it.action == RemoteAction.DENY_PANIC) 0 else 1 }
-        // Older than one of their kind already run from the same phone: not run, but answered, so
-        // the parent's queue lets go of them instead of showing them pending for a week.
-        for (command in SyncEngine.supersededCommands(snapshot, deviceId, applied, before.appliedCommandMarks)) {
-            if (command.id in syncStore.current().appliedCommandIds || command.id in commandsRunUnrecorded) continue
-            dev.walcott.debug.DebugLog.i(TAG, "${command.action} ${command.id} is older than one already run; answering expired")
-            val ack = CommandAck(
-                id = command.id, action = command.action, ok = false,
-                detail = RemoteAction.DETAIL_EXPIRED, completedAtMs = nowCorrected, arg = command.arg,
-            )
-            val recorded = runCatching {
-                syncStore.update {
-                    it.copy(
-                        appliedCommandIds = SyncState.rememberApplied(it.appliedCommandIds, listOf(command.id)),
-                        lastCommandAck = ack,
-                        childVersion = it.childVersion + 1,
-                    )
-                }
-            }.isSuccess
-            if (!recorded) {
-                commandsRunUnrecorded = (commandsRunUnrecorded + command.id).toList().takeLast(UNRECORDED_COMMANDS_KEPT).toSet()
-                unrecordedAck = ack
-            }
-            publishSelf()
-        }
         for (command in queued) {
             // Re-check under the lock: a concurrent handler may have claimed it since.
             if (command.id in syncStore.current().appliedCommandIds || command.id in commandsRunUnrecorded) continue
@@ -6350,6 +6336,31 @@ class SyncManager(
             if (command.action == RemoteAction.SET_RELAY && ack.ok) {
                 adoptRelay(command.arg)
             }
+        }
+        // Older than one of their kind already run from the same phone: not run, but answered, so
+        // the parent's queue lets go of them instead of showing them pending for a week. After the
+        // live ones: an answer that waits on a receipt must not hold up a refusal of a release.
+        for (command in SyncEngine.supersededCommands(snapshot, deviceId, applied, before.appliedCommandMarks)) {
+            if (command.id in syncStore.current().appliedCommandIds || command.id in commandsRunUnrecorded) continue
+            dev.walcott.debug.DebugLog.i(TAG, "${command.action} ${command.id} is older than one already run; answering expired")
+            val ack = CommandAck(
+                id = command.id, action = command.action, ok = false,
+                detail = RemoteAction.DETAIL_EXPIRED, completedAtMs = nowCorrected, arg = command.arg,
+            )
+            val recorded = runCatching {
+                syncStore.update {
+                    it.copy(
+                        appliedCommandIds = SyncState.rememberApplied(it.appliedCommandIds, listOf(command.id)),
+                        lastCommandAck = ack,
+                        childVersion = it.childVersion + 1,
+                    )
+                }
+            }.isSuccess
+            if (!recorded) {
+                commandsRunUnrecorded = (commandsRunUnrecorded + command.id).toList().takeLast(UNRECORDED_COMMANDS_KEPT).toSet()
+                unrecordedAck = ack
+            }
+            publishSelf()
         }
         false
     }
