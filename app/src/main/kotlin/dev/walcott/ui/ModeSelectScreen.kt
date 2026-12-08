@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.walcott.R
 import dev.walcott.sync.DeviceMode
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.launch
@@ -64,8 +66,10 @@ fun ModeSelectScreen(
     val defaultFamilyName = stringResource(R.string.family_default_name)
     val identity by viewModel.identity.collectAsStateWithLifecycle()
 
+    // imePadding: the app's content insets leave the keyboard out, and the family-name field
+    // sits low enough on a small phone to end up under it.
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.screen),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(spacing.screen),
         verticalArrangement = Arrangement.Center,
     ) {
         // A phone that was just freed lands here. Say so, and say what (if anything) could not
@@ -280,7 +284,7 @@ internal fun RestorePassphraseDialog(
     var failed by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
 
-    androidx.compose.material3.AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = { if (!restoring) onDismiss() },
         title = { Text(stringResource(if (fromPin) R.string.restore_pin_title else R.string.restore_pass_title)) },
         text = {
@@ -408,7 +412,7 @@ internal fun TakeoverDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     // How recently that phone spoke is what tells a phone lost last week from one in the next
     // room, and it is the parent who has to judge which this is (see SyncManager.probeLiveParent).
     val heardAtMs = remember { dev.walcott.sync.SyncManager.lastLiveParentHeardAtMs }
-    androidx.compose.material3.AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.takeover_title)) },
         text = {

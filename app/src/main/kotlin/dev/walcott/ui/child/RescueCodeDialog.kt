@@ -3,7 +3,6 @@ package dev.walcott.ui.child
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +21,7 @@ import dev.walcott.data.PinResult
 import dev.walcott.sync.RescueCode
 import dev.walcott.ui.WalcottViewModel
 import dev.walcott.ui.components.PinEntryField
+import dev.walcott.ui.components.WalcottAlertDialog
 import kotlinx.coroutines.launch
 import java.time.Duration
 
@@ -67,7 +67,7 @@ fun RescueCodeDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit, onOpene
     // number off a phone call should have to find a button afterwards.
     LaunchedEffect(code) { if (code.length == RescueCode.DIGITS) redeem() }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rescue_child_title)) },
         text = {

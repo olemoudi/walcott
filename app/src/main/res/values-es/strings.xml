@@ -272,6 +272,8 @@
     <string name="minutes_label">Minutos</string>
     <string name="minutes_range">%1$d–%2$d min (hasta 24h)</string>
     <string name="minutes_increase">Sumar 30 minutos</string>
+    <string name="time_picker_type">Escribir la hora</string>
+    <string name="time_picker_dial">Elegir la hora en el reloj</string>
     <string name="minutes_decrease">Restar 30 minutos</string>
     <plurals name="days_with_limit">
         <item quantity="one">%d día con límite</item>
@@ -580,6 +582,7 @@
     <string name="join_family_title">Únete a tu familia</string>
     <string name="join_family_desc">Pide tu código a un padre y escanéalo aquí</string>
     <string name="bedtime_range">%1$s – %2$s</string>
+    <string name="date_range">%1$s – %2$s</string>
 
     <!-- Cambiar modo del dispositivo (área con PIN del hijo) -->
     <string name="change_device_mode">Cambiar modo del dispositivo</string>
@@ -690,7 +693,6 @@
     <string name="update_window_title">Dejar que las apps se actualicen de noche</string>
     <string name="update_window_desc">El bloqueo se levanta un rato para que Play actualice lo que ya está instalado. Sin esto, un móvil bloqueado deja de recibir parches de seguridad.</string>
     <string name="update_window_at">A partir de las</string>
-    <string name="update_window_hour_fmt">%1$02d:00</string>
     <string name="update_window_length">Durante</string>
     <string name="update_window_range_fmt">De %1$s a %2$s</string>
     <string name="update_window_bedtime">Mientras duermen</string>
@@ -1892,6 +1894,12 @@
     <string name="quick_minutes">%1$d min</string>
     <string name="quick_hours">%1$d h</string>
     <string name="quick_gave_time">%2$s tiene %1$d minutos más</string>
+    <!-- Replaces quick_gave_time once QuickActionsSheet uses it (the count needs a plural). -->
+    <plurals name="quick_gave_time_minutes">
+        <item quantity="one">%2$s tiene %1$d minuto más</item>
+        <item quantity="many">%2$s tiene %1$d minutos más</item>
+        <item quantity="other">%2$s tiene %1$d minutos más</item>
+    </plurals>
     <string name="quick_pause">Pausar el móvil</string>
     <string name="quick_paused_until">hasta las %1$s</string>
     <string name="quick_paused">El móvil de %1$s queda en pausa %2$d min</string>
@@ -2248,6 +2256,8 @@
     </plurals>
     <string name="list_join_two">%1$s y %2$s</string>
     <string name="list_join_more">%1$s, %2$s</string>
+    <!-- Two facts about one thing on one line, e.g. "Step 2 of 5 · about 3 min". -->
+    <string name="dot_join">%1$s · %2$s</string>
     <string name="panic_start_refused">Ahora mismo no se ha podido iniciar la solicitud. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="backup_local_needs_pin">Las copias diarias en este móvil están desactivadas. Se cifran con una contraseña que eliges tú, nunca con el PIN: actívalas desde la tarjeta de tu pantalla de inicio.</string>
     <string name="backup_local_failed">La copia diaria en %1$s no se pudo escribir la última vez que se intentó.</string>

@@ -128,7 +128,9 @@ fun WalcottApp(
     // setup list. Null = the child home (the case that matters, and the only one on a child).
     var setupReturnTo by rememberSaveable { mutableStateOf<Screen?>(null) }
     // Which guided-setup preset is running (SETUP_WIZARD screen).
-    var wizardPreset by remember { mutableStateOf<SetupPreset?>(null) }
+    // Saveable like the screen it belongs to: restored onto SETUP_WIZARD after process death
+    // with no preset, the wizard drew nothing at all.
+    var wizardPreset by rememberSaveable { mutableStateOf<SetupPreset?>(null) }
     // Where a wizard run should land when it finishes. Null = the families hub, which is where
     // the full guided setup belongs; the short filter run returns to the screen that opened it.
     var wizardReturnTo by rememberSaveable { mutableStateOf<Screen?>(null) }

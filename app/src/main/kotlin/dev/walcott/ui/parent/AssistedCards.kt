@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.SupportAgent
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import dev.walcott.sync.RemoteAction
 import dev.walcott.ui.components.CardGroup
 import dev.walcott.ui.components.CardPosition
 import dev.walcott.ui.components.PinEntryField
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.delay
@@ -153,8 +155,10 @@ private fun MemberKindRow(
 fun MemberKindSheet(onDismiss: () -> Unit) {
     val spacing = Tokens.spacing
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        // Scrolls: four paragraphs at a large font, or in landscape, are taller than the sheet.
         Column(
-            Modifier.padding(horizontal = spacing.screen).padding(bottom = spacing.xxl),
+            Modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screen).padding(bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             Text(stringResource(R.string.member_kind_sheet_title), style = MaterialTheme.typography.titleLarge)
@@ -256,7 +260,7 @@ fun MemberKindCard(
     }
     if (explaining) MemberKindSheet(onDismiss = { explaining = false })
     if (separating) {
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { separating = false },
             title = { Text(stringResource(R.string.member_kind_separate_title)) },
             text = {
@@ -418,7 +422,7 @@ fun LockScreenCard(
         )
     }
     if (confirmingRemoval) {
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { confirmingRemoval = false },
             title = { Text(stringResource(R.string.lock_remove)) },
             text = { Text(stringResource(R.string.lock_remove_confirm)) },
@@ -442,7 +446,7 @@ fun LockScreenCard(
 private fun SetLockPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var pin by remember { mutableStateOf("") }
     val valid = LockScreen.isValidPin(pin)
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lock_set_pin)) },
         text = {
@@ -619,7 +623,7 @@ fun LostModeDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val template = stringResource(R.string.lost_message_default)
     var message by remember { mutableStateOf(template) }
     val valid = message.isNotBlank() && message.trim() != template.trim()
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lost_title)) },
         text = {

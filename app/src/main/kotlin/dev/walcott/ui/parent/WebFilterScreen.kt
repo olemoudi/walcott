@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Rule
@@ -23,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -92,8 +97,10 @@ fun WebFilterScreen(
 
     Column(Modifier.fillMaxSize()) {
         WalcottTopBar(stringResource(R.string.nav_webfilter_title), onBack)
+        // imePadding: the add-a-rule field is the last thing in the list, so with the keyboard
+        // up the list must end above it rather than behind it.
         LazyColumn(
-            Modifier.fillMaxSize().padding(horizontal = spacing.screen),
+            Modifier.fillMaxSize().imePadding().padding(horizontal = spacing.screen),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             if (childName != null) {
@@ -448,8 +455,9 @@ private fun AddRuleCard(
             dev.walcott.ui.components.ChoiceChip(selected = allowOnly, onClick = { onModeChange(true) }, label = stringResource(R.string.webfilter_mode_allow_only))
             dev.walcott.ui.components.ChoiceChip(selected = !allowOnly, onClick = { onModeChange(false) }, label = stringResource(R.string.webfilter_mode_block_in))
             OutlinedButton(onClick = onAdd, enabled = canAdd, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Text("  " + stringResource(R.string.action_add))
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.action_add))
             }
         }
     }

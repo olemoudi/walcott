@@ -7,11 +7,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import dev.walcott.sync.BatteryDrain
 import dev.walcott.sync.LiveTracking
 import dev.walcott.ui.components.ChoiceChip
 import dev.walcott.ui.components.CustomValueChip
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.format.humanize
 import dev.walcott.ui.theme.Tokens
 import java.time.Duration
@@ -58,7 +60,7 @@ internal fun LiveTrackingDialog(
 ) {
     val spacing = Tokens.spacing
     var minutes by remember { mutableIntStateOf(LiveTracking.DEFAULT_MINUTES) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.live_dialog_title)) },
         text = {
@@ -150,8 +152,9 @@ internal fun LiveBatteryTag(batteryPercent: Int, charging: Boolean) {
             tint = color,
             modifier = Modifier.size(16.dp),
         )
+        Spacer(Modifier.width(spacing.xs))
         Text(
-            "  " + stringResource(
+            stringResource(
                 if (charging) R.string.child_battery_charging else R.string.child_battery,
                 batteryPercent,
             ),

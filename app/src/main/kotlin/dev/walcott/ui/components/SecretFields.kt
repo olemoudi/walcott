@@ -66,8 +66,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.walcott.R
+import dev.walcott.ui.theme.Spacing
 import dev.walcott.ui.theme.Tokens
 
 /**
@@ -214,37 +216,45 @@ fun PinEntryField(
                 // Sized against the room there actually is, rather than by weight: eight boxes
                 // and an eye inside a dialog would otherwise come out as tall thin slivers, and
                 // six across a whole screen as billboards. Proportion is the thing being kept.
+                //
+                // When the eye would leave the boxes too narrow (eight boxes in a dialog), it moves
+                // under them instead: beside them it had been pushed off the edge along with the
+                // last box, which left a PIN that could be neither finished nor checked.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val eye = if (masked) EYE_WIDTH else 0.dp
-                    val gaps = spacing.sm * (shown - 1).coerceAtLeast(0)
-                    val slotWidth = ((maxWidth - eye - gaps) / shown).coerceIn(MIN_SLOT, MAX_SLOT)
-                    val slotHeight = (slotWidth * SLOT_RATIO).coerceIn(MIN_SLOT_HEIGHT, MAX_SLOT_HEIGHT)
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(shown) { index ->
-                            PinSlot(
-                                digit = value.getOrNull(index),
-                                revealed = revealed,
-                                // Where the next digit lands, so there is somewhere to look.
-                                active = enabled && index == value.length,
-                                isError = isError,
-                                modifier = Modifier.size(slotWidth, slotHeight),
+                    // Decided for the most boxes there can be, not the ones shown now, so the eye
+                    // does not jump under the row as a seventh digit is typed.
+                    val eyeBeside = masked && slotsFit(maxWidth - EYE_WIDTH, maxLength, spacing.xs)
+                    val slots = slotLayout(if (eyeBeside) maxWidth - EYE_WIDTH else maxWidth, shown, spacing)
+                    val eye = @Composable {
+                        IconButton(onClick = { unmasked = !unmasked }, enabled = enabled) {
+                            Icon(
+                                if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = stringResource(
+                                    if (revealed) R.string.secret_hide else R.string.secret_show,
+                                ),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (masked) {
-                            IconButton(onClick = { unmasked = !unmasked }, enabled = enabled) {
-                                Icon(
-                                    if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                    contentDescription = stringResource(
-                                        if (revealed) R.string.secret_hide else R.string.secret_show,
-                                    ),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    }
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(slots.gap, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            repeat(shown) { index ->
+                                PinSlot(
+                                    digit = value.getOrNull(index),
+                                    revealed = revealed,
+                                    // Where the next digit lands, so there is somewhere to look.
+                                    active = enabled && index == value.length,
+                                    isError = isError,
+                                    modifier = Modifier.size(slots.width, slots.height),
                                 )
                             }
+                            if (eyeBeside) eye()
                         }
+                        if (masked && !eyeBeside) eye()
                     }
                 }
             },
@@ -260,13 +270,10 @@ fun PinEntryField(
 fun PinReadout(pin: String, modifier: Modifier = Modifier) {
     val spacing = Tokens.spacing
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val slots = pin.length.coerceAtLeast(1)
-        val gaps = spacing.sm * (slots - 1).coerceAtLeast(0)
-        val slotWidth = ((maxWidth - gaps) / slots).coerceIn(MIN_SLOT, MAX_SLOT)
-        val slotHeight = (slotWidth * SLOT_RATIO).coerceIn(MIN_SLOT_HEIGHT, MAX_SLOT_HEIGHT)
+        val slots = slotLayout(maxWidth, pin.length.coerceAtLeast(1), spacing)
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(slots.gap, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             pin.forEach { digit ->
@@ -275,7 +282,7 @@ fun PinReadout(pin: String, modifier: Modifier = Modifier) {
                     revealed = true,
                     active = false,
                     isError = false,
-                    modifier = Modifier.size(slotWidth, slotHeight),
+                    modifier = Modifier.size(slots.width, slots.height),
                 )
             }
         }
@@ -461,3 +468,21 @@ private val SLOT_CORNER = 10.dp
 
 /** What the reveal button takes out of the row it sits in. */
 private val EYE_WIDTH = 48.dp
+
+/** Whether [count] boxes [gap] apart fit in [room] at no less than [MIN_SLOT] each. */
+private fun slotsFit(room: Dp, count: Int, gap: Dp): Boolean =
+    (room - gap * (count - 1).coerceAtLeast(0)) / count >= MIN_SLOT
+
+private class SlotLayout(val width: Dp, val height: Dp, val gap: Dp)
+
+/**
+ * [count] boxes across [room]: the usual gap while the boxes keep [MIN_SLOT], then a tighter gap,
+ * and only then boxes narrower than [MIN_SLOT] — never boxes past the edge, where the last digits
+ * could not be seen.
+ */
+private fun slotLayout(room: Dp, count: Int, spacing: Spacing): SlotLayout {
+    val gap = if (slotsFit(room, count, spacing.sm)) spacing.sm else spacing.xs
+    val width = ((room - gap * (count - 1).coerceAtLeast(0)) / count).coerceIn(0.dp, MAX_SLOT)
+    val height = (width * SLOT_RATIO).coerceIn(MIN_SLOT_HEIGHT, MAX_SLOT_HEIGHT)
+    return SlotLayout(width, height, gap)
+}

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -51,6 +50,7 @@ import dev.walcott.ui.WalcottViewModel
 import dev.walcott.ui.components.ChoiceChip
 import dev.walcott.ui.components.NavCard
 import dev.walcott.ui.components.SectionHeader
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.components.WalcottTopBar
 import dev.walcott.ui.format.humanize
@@ -270,7 +270,7 @@ fun AppSettingsScreen(
     if (released) {
         // Done, and the app no longer manages anything. Offer the last step — removing it —
         // since "as if it had never been installed" is the whole point of this door.
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { released = false; onReleased() },
             title = { Text(stringResource(R.string.release_done_title)) },
             text = { Text(stringResource(R.string.release_done_text)) },
@@ -306,7 +306,7 @@ private fun AllowInstallsDialog(
     // Step 1 asks "temporary?"; "yes" advances, "no" swaps in the permanent-path hint.
     var step by remember { mutableStateOf(if (windowOpen) Step.DURATION else Step.TEMPORARY) }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (watching) R.string.pause_watch_title else R.string.allow_installs_title)) },
         text = {
@@ -429,7 +429,7 @@ private fun PinConfirmDialog(
     val lockedFmt = stringResource(R.string.pin_locked)
     val noPin = stringResource(R.string.release_device_no_pin)
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(title) },
         text = {

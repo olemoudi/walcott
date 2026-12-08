@@ -535,9 +535,17 @@ private fun WindowsForDay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            TimeButton(stringResource(R.string.from), start.hhmm()) { editing = WindowEdit.Start(index) }
-            TimeButton(stringResource(R.string.to), end.hhmm()) { editing = WindowEdit.End(index) }
-            Spacer(Modifier.weight(1f))
+            // The two times take what the delete button leaves, and the second drops under the
+            // first when they do not fit side by side. Unweighted, they were measured first and
+            // at a large font on a narrow phone squeezed the delete button out of the row.
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                TimeButton(stringResource(R.string.from), start.hhmm()) { editing = WindowEdit.Start(index) }
+                TimeButton(stringResource(R.string.to), end.hhmm()) { editing = WindowEdit.End(index) }
+            }
             val snackbar = dev.walcott.ui.components.LocalSnackbar.current
             val undo = stringResource(R.string.action_undo)
             // Named as the editor names it ("Rule 2", "17:00–19:00"), so the sentence matches the
@@ -868,7 +876,7 @@ internal fun DailyBudgetCard(
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        subtitle?.let { "$it · $summary" } ?: summary,
+                        subtitle?.let { stringResource(R.string.dot_join, it, summary) } ?: summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -78,6 +79,7 @@ import org.osmdroid.views.overlay.advancedpolyline.ColorMapping
 import org.osmdroid.views.overlay.advancedpolyline.PolychromaticPaintList
 import java.io.File
 import java.text.NumberFormat
+import dev.walcott.ui.format.clockPattern
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -206,7 +208,14 @@ private fun TrailMap(
     val accuracyFill = headColor.copy(alpha = 0.12f).toArgb()
     val accuracyStroke = headColor.copy(alpha = 0.45f).toArgb()
     val scrubbable = points.size > 1
-    val stampFormatter = remember { DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault()) }
+    // Weekday and time in the app's language and the phone's 12/24-hour clock. Keyed on both:
+    // the activity handles a language change itself, so a formatter remembered once kept the old
+    // language until the screen was left.
+    val locale = LocalConfiguration.current.locales[0]
+    val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
+    val stampFormatter = remember(locale, is24Hour) {
+        DateTimeFormatter.ofPattern("EEE ${clockPattern(is24Hour)}", locale)
+    }
 
     // The scrubber's position, held as an INSTANT rather than an index: the child republishes its
     // whole trail on every check-in and thins it by age on the way, so an index means a different

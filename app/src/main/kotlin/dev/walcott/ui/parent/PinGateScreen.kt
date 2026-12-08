@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -40,6 +38,7 @@ import dev.walcott.R
 import dev.walcott.data.Pin
 import dev.walcott.data.PinResult
 import dev.walcott.ui.WalcottViewModel
+import dev.walcott.ui.components.CenteredScrollColumn
 import dev.walcott.ui.components.PinEntryField
 import dev.walcott.ui.components.PinSetup
 import dev.walcott.ui.components.WalcottTopBar
@@ -112,11 +111,11 @@ fun PinGateScreen(
             stringResource(if (creating) R.string.pin_title_create else R.string.pin_title_enter),
             onBack,
         )
-        // imePadding lifts the whole block above the keyboard when it appears.
-        Column(
-            Modifier.fillMaxSize().imePadding().padding(spacing.screen),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        // imePadding lifts the whole block above the keyboard when it appears; scrolling keeps
+        // the button reachable when the keyboard leaves less room than the block needs.
+        CenteredScrollColumn(
+            Modifier.fillMaxSize().imePadding(),
+            contentModifier = Modifier.padding(spacing.screen),
         ) {
             Icon(
                 Icons.Filled.Lock, contentDescription = null,
@@ -131,7 +130,7 @@ fun PinGateScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(vertical = spacing.md),
                 )
-                return@Column
+                return@CenteredScrollColumn
             }
 
             if (creating) {
@@ -207,7 +206,7 @@ fun PinGateScreen(
                         Text(stringResource(R.string.pin_step_back))
                     }
                 }
-                return@Column
+                return@CenteredScrollColumn
             }
 
             Text(

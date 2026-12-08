@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.walcott.ui.WalcottApp
 import dev.walcott.ui.WalcottViewModel
 import dev.walcott.update.UpdateWorker
+import dev.walcott.ui.theme.SystemBarsFollowTheme
 import dev.walcott.ui.theme.WalcottTheme
 import dev.walcott.ui.theme.resolvesToDark
 
@@ -64,7 +65,9 @@ class MainActivity : ComponentActivity() {
             val themeMode by app.themeStore.mode.collectAsStateWithLifecycle(
                 initialValue = dev.walcott.data.ThemeMode.SYSTEM,
             )
-            WalcottTheme(darkTheme = themeMode.resolvesToDark()) {
+            val dark = themeMode.resolvesToDark()
+            SystemBarsFollowTheme(dark)
+            WalcottTheme(darkTheme = dark) {
                 // One ViewModel per family, keyed by it: switching families rebuilds every flow
                 // from that family's stores instead of trying to re-point the live ones, so no
                 // screen can ever show one family's children beside another's rules.

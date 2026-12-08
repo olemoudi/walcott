@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.walcott.R
 import dev.walcott.ui.AppStatusUi
 import dev.walcott.ui.components.MinutesChips
+import dev.walcott.ui.components.WalcottAlertDialog
 
 /** Child-side: send a time request to the parent over the sync bus (no local PIN). */
 @Composable
@@ -32,7 +32,7 @@ fun RemoteRequestDialog(
     var minutes by remember { mutableIntStateOf(15) }
     var reason by remember { mutableStateOf("") }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.extra_title, card.label)) },
         text = {

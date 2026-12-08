@@ -54,7 +54,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,6 +109,7 @@ import dev.walcott.ui.components.NavCard
 import dev.walcott.ui.components.PendingChip
 import dev.walcott.ui.components.PermissionFixRow
 import dev.walcott.ui.components.SectionHeader
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.components.cardPosition
 import dev.walcott.ui.format.humanize
@@ -683,7 +683,7 @@ fun FamiliesScreen(
     }
 
     releasingDevice?.let { device ->
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { releasingDevice = null },
             title = { Text(stringResource(R.string.orphan_release)) },
             text = { Text(stringResource(R.string.orphan_release_confirm, device.displayName)) },
@@ -700,7 +700,7 @@ fun FamiliesScreen(
     }
 
     removingDevice?.let { device ->
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { removingDevice = null },
             title = { Text(stringResource(R.string.legacy_remove_title)) },
             text = {
@@ -1295,7 +1295,7 @@ private fun OrphanDeviceDialog(
     onForget: () -> Unit,
 ) {
     val context = LocalContext.current
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(device.displayName) },
         text = {
@@ -1366,7 +1366,7 @@ private fun OrphanDeviceDialog(
 @Composable
 private fun AdoptDeviceDialog(initialName: String, onDismiss: () -> Unit, onAdopt: (String) -> Unit) {
     var name by remember { mutableStateOf(initialName) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.orphan_adopt)) },
         text = {
@@ -1484,7 +1484,7 @@ private fun AddChildDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Uni
     var name by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(dev.walcott.data.MemberKind.CHILD) }
     var explaining by remember { mutableStateOf(false) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_child)) },
         text = {
@@ -1548,7 +1548,7 @@ private fun LocalBackupPinDialog(viewModel: WalcottViewModel, onDismiss: () -> U
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.local_backup_enable_title)) },
         text = {

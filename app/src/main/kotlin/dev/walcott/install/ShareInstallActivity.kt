@@ -5,6 +5,10 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.walcott.R
 import dev.walcott.WalcottApplication
 import dev.walcott.data.PinResult
+import dev.walcott.data.ThemeMode
+import dev.walcott.ui.components.WalcottAlertDialog
+import dev.walcott.ui.theme.SystemBarsFollowTheme
+import dev.walcott.ui.theme.WalcottTheme
+import dev.walcott.ui.theme.resolvesToDark
 import dev.walcott.sync.DeviceMode
 import kotlinx.coroutines.launch
 
@@ -70,8 +78,17 @@ class ShareInstallActivity : ComponentActivity() {
             intent?.getStringExtra(Intent.EXTRA_TEXT),
         ).ifBlank { pkg }
 
+        enableEdgeToEdge()
         setContent {
-            dev.walcott.ui.theme.WalcottTheme {
+            // The family's own Light/Dark choice, as MainActivity applies it: following the
+            // system here put a light dialog in front of a dark app, or the other way round.
+            val themeMode by app.themeStore.mode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            val dark = themeMode.resolvesToDark()
+            SystemBarsFollowTheme(dark)
+            WalcottTheme(darkTheme = dark) {
+                // Behind the dialogs, in the theme's colour rather than the window's, which
+                // follows the system and so could disagree with the bars painted above it.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                 val identity by app.syncManager.identity.collectAsStateWithLifecycle()
                 val settings by app.repository.settingsFlow.collectAsStateWithLifecycle(initialValue = null)
 
@@ -153,7 +170,7 @@ class ShareInstallActivity : ComponentActivity() {
                 val targets by produceState<List<InstallTarget>?>(initialValue = null, families) {
                     value = app.hub.allChildTargets().map { target ->
                         val name = if (families.isMulti && target.familyName.isNotBlank()) {
-                            "${target.name} · ${target.familyName}"
+                            app.getString(R.string.dot_join, target.name, target.familyName)
                         } else {
                             target.name
                         }
@@ -196,7 +213,7 @@ private fun RequestInstallDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.install_request_title)) },
         text = {
@@ -225,7 +242,7 @@ private fun PinGate(
     val lockedFmt = stringResource(R.string.pin_locked)
     val noPin = stringResource(R.string.release_device_no_pin)
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.app_lock_subtitle)) },
         text = {
@@ -270,7 +287,7 @@ private fun InstallDialog(
 ) {
     var selected by remember { mutableStateOf(targets.first()) }
 
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.install_share_title)) },
         text = {
