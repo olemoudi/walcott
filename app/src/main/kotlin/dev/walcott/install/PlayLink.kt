@@ -4,7 +4,8 @@ package dev.walcott.install
  * Extracts an Android package name from whatever the parent shares out of the Play Store.
  *
  * Pure and Android-free so it is unit-testable. Accepts the three things a share actually
- * produces — a full Play web URL, a `market://` URI, or (rarely) a bare package — and returns
+ * produces — a store's web URL (Play, or a maker's store: see [idFromUrl]), a `market://` URI, or
+ * (rarely) a bare package — and returns
  * null for anything it can't resolve offline, so the caller can tell the parent to share the
  * app's full Play page instead of, say, a `play.app.goo.gl` short link (which would need a
  * network round-trip to expand).
@@ -108,13 +109,39 @@ object PlayLink {
 
     private fun String.trimQuotes(): String = trim().trim('"', '“', '”', '\'')
 
-    /** The `id=` package from a play.google.com or market:// URL, or null. */
+    /**
+     * Stores whose app pages name the package in an `id=` parameter: Google Play, and the pages
+     * of Xiaomi's GetApps and Huawei's AppGallery when they carry one (an AppGallery link by its
+     * own numeric app id names no package, and is left to fail like a short link).
+     */
+    private val ID_HOSTS = setOf("play.google.com", "app.mi.com", "appgallery.huawei.com", "appgallery.cloud.huawei.com")
+
+    /** Samsung's Galaxy Store puts the package in the path: `galaxystore.samsung.com/detail/<pkg>`. */
+    private const val GALAXY_STORE = "galaxystore.samsung.com"
+
+    /**
+     * The package from a store URL or a `market://` URI, or null. By host, not by substring: a
+     * phone without Google services shares from its maker's store, and a link that merely
+     * mentions play.google.com somewhere in it is not a Play page.
+     */
     private fun idFromUrl(token: String): String? {
         val lower = token.lowercase()
-        val isPlay = lower.startsWith("http") && "play.google.com" in lower && "id=" in lower
-        val isMarket = lower.startsWith("market://") && "id=" in lower
-        if (!isPlay && !isMarket) return null
-        val id = token.substringAfter("id=", "").substringBefore('&').substringBefore('#').trim()
+        if (lower.startsWith("market://")) return idParam(token)
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) return null
+        val host = lower.substringAfter("://").substringBefore('/').substringBefore('?')
+            .substringBefore('#').substringAfterLast('@').substringBefore(':')
+        return when (host) {
+            in ID_HOSTS -> idParam(token)
+            GALAXY_STORE -> token.substringAfter("/detail/", "").substringBefore('?').substringBefore('#')
+                .substringBefore('/').trim().takeIf { it.matches(PACKAGE) }
+            else -> null
+        }
+    }
+
+    /** The value of an `id` query parameter, when it is a package. */
+    private fun idParam(token: String): String? {
+        val start = listOf("?id=", "&id=").map { token.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: return null
+        val id = token.substring(start + 4).substringBefore('&').substringBefore('#').trim()
         return id.takeIf { it.matches(PACKAGE) }
     }
 }
