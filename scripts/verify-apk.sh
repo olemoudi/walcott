@@ -32,8 +32,13 @@ grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' <<<"$verify" 
 
 current="$(lineage_digest "$repo/signing/walcott.lineage" last)"
 [[ -n "$current" ]] || fail "could not read the current key from signing/walcott.lineage"
-grep -qE "Signer #1 certificate SHA-256 digest: $current" <<<"$verify" \
-  || fail "not signed with the current key ($current)"
+# Every signer apksigner reports, whatever it calls them ("Signer #1", or "Signer (minSdkVersion=…)"
+# in newer build-tools), must be the current key: one signer, and it is the newest in the lineage.
+signers="$(grep -oP 'certificate SHA-256 digest: \K[0-9a-f]{64}' <<<"$verify" | sort -u)"
+if [[ "$signers" != "$current" ]]; then
+  grep -E 'Signer|Verified using' <<<"$verify" >&2 || true
+  fail "not signed with the current key only (expected $current, saw: ${signers//$'\n'/ })"
+fi
 
 original="$(lineage_digest "$apk" first)"
 [[ -n "$original" ]] || fail "the APK carries no signing lineage"
