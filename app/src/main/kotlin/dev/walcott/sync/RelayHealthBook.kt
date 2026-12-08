@@ -80,6 +80,21 @@ object RelayHealthBook {
         update { it.copy(relays = it.relays + (key(relay) to health(relay).proven(nowMs))) }
     }
 
+    /**
+     * [relay] took a publish and answered with its clock: proof of life, and the end of any
+     * refusal of the family (see [RelayHealth.refusingPublishes]). Always written when it ends one.
+     */
+    fun recordPublished(relay: String, nowMs: Long = System.currentTimeMillis()) {
+        val before = health(relay)
+        if (!before.refusingPublishes && before.failure == RelayFailure.NONE &&
+            nowMs - before.lastPublishedMs in 0 until PROOF_WRITE_EVERY_MS
+        ) {
+            return
+        }
+        if (before.refusingPublishes) DebugLog.i(TAG, "$relay takes publishes again")
+        update { it.copy(relays = it.relays + (key(relay) to health(relay).published(nowMs))) }
+    }
+
     /** [relay] answered with [code] (not a success). Bodies are read for the daily-quota code only. */
     fun recordHttpFailure(relay: String, code: Int, body: String = "", nowMs: Long = System.currentTimeMillis()) {
         val kind = RelayOutcome.ofHttp(code, body) ?: return
@@ -95,7 +110,9 @@ object RelayHealthBook {
     fun forgetRefusal(relay: String) {
         val before = health(relay)
         if (before.failure != RelayFailure.AUTH) return
-        update { it.copy(relays = it.relays + (key(relay) to before.copy(failure = RelayFailure.NONE, failuresInRow = 0))) }
+        update {
+            it.copy(relays = it.relays + (key(relay) to before.copy(failure = RelayFailure.NONE, failuresInRow = 0, authRefusalsInRow = 0, lastRefusedMs = 0)))
+        }
     }
 
     /** This phone has no working network right now (see [Book.lastOfflineMs]). */

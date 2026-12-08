@@ -157,8 +157,11 @@ internal fun rememberRepointScanner(viewModel: WalcottViewModel): () -> Unit {
     val launcher = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let { text -> scope.launch { announceRepoint(context, viewModel.acceptRepointCode(text)) } }
     }
-    return { launcher.launch(ScanOptions().setBeepEnabled(false).setOrientationLocked(false)) }
+    return { launcher.launch(familyScanOptions()) }
 }
+
+/** How this app opens the in-app scanner, for pairing and re-connection codes alike. */
+internal fun familyScanOptions(): ScanOptions = ScanOptions().setBeepEnabled(false).setOrientationLocked(false)
 
 /** What a scanned re-connection code did, said to whoever scanned it. */
 internal fun announceRepoint(context: android.content.Context, result: SyncManager.RepointResult) {

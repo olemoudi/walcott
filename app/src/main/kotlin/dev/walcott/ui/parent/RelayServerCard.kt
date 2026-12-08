@@ -60,7 +60,10 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     val relayHealth by viewModel.relayHealth.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var addingBackup by remember { mutableStateOf(false) }
-    var showingCode by remember { mutableStateOf(false) }
+    val showingCode by viewModel.repointOpen.collectAsStateWithLifecycle()
+    val attention by viewModel.relayAttention.collectAsStateWithLifecycle()
+    val switchOpen by viewModel.relaySwitchOpen.collectAsStateWithLifecycle()
+    val switchProgress by viewModel.relaySwitchProgress.collectAsStateWithLifecycle()
     val primaryRefused = relayHealth.relays[server]?.let {
         it.failure == dev.walcott.sync.RelayFailure.AUTH && it.lastFailureMs > it.lastProofMs
     } == true
@@ -135,13 +138,18 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                     modifier = Modifier.padding(top = spacing.sm),
                 )
             }
+            RelayAttention(
+                attention = attention,
+                switching = switchProgress?.done == false,
+                onSwitch = viewModel::openRelaySwitch,
+            )
             BackupRelays(
                 backups = plan.backups(server),
                 health = relayHealth.relays,
                 canAdd = plan.relays.size < dev.walcott.sync.RelayPlan.MAX_RELAYS,
                 onAdd = { addingBackup = true },
                 onRemove = { url -> scope.launch { viewModel.removeBackupRelay(url) } },
-                onShowCode = { showingCode = true },
+                onShowCode = viewModel::openRepointCode,
             )
             if (tooLarge || health.failing) {
                 val color = MaterialTheme.colorScheme.error
@@ -170,7 +178,6 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     if (editing) {
         RelayServerDialog(
             current = server,
-            currentToken = plan.tokenFor(server),
             onDismiss = { editing = false },
             onSave = { typed, token ->
                 // The same server with a token is the family's credentials changing, which every
@@ -187,22 +194,64 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                 }
             },
             onMigrate = { typed, token -> viewModel.migrateRelay(typed, token) },
-            blockers = { viewModel.relayMoveBlockers() },
+            blockers = { typed, token -> viewModel.relayMoveBlockers(typed, token) },
             scopeLaunch = { block -> scope.launch { block() } },
         )
     }
     if (addingBackup) {
         AddBackupRelayDialog(viewModel, onDismiss = { addingBackup = false })
     }
+    if (switchOpen) {
+        RelaySwitchSheet(viewModel, onDismiss = viewModel::closeRelaySwitch)
+    }
     if (showingCode) {
-        RepointCodeDialog(viewModel, onDismiss = { showingCode = false })
+        val code by viewModel.repointCode.collectAsStateWithLifecycle()
+        RepointCodeDialog(code, onDismiss = viewModel::closeRepointCode)
     }
 }
 
 /**
- * The family's backup relays (see [dev.walcott.sync.RelayPlan]) — where the phones meet when the
- * primary stops answering — each with what this phone last learned of it, and the re-connection
- * code for a phone that can reach none of them.
+ * What is wrong with the relay itself, if anything, and the way to another one (see
+ * [RelaySwitchSheet]): failing — the same thing the urgent notice says — or every phone silent
+ * while it answers, which is only said here; and a switch in progress, to watch the phones follow.
+ */
+@Composable
+private fun RelayAttention(
+    attention: dev.walcott.sync.RelaySwitchPrompt.Level,
+    switching: Boolean,
+    onSwitch: () -> Unit,
+) {
+    val spacing = Tokens.spacing
+    val line = when {
+        switching -> R.string.relay_switch_in_progress
+        attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT -> R.string.relay_attention_failing
+        attention == dev.walcott.sync.RelaySwitchPrompt.Level.CHILDREN_SILENT -> R.string.relay_attention_children_silent
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(top = spacing.sm)) {
+        line?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (it == R.string.relay_attention_failing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT && !switching) {
+            androidx.compose.material3.Button(onClick = onSwitch, modifier = Modifier.padding(top = spacing.xs)) {
+                Text(stringResource(R.string.relay_switch_open))
+            }
+        } else {
+            TextButton(onClick = onSwitch) {
+                Text(stringResource(if (switching) R.string.relay_switch_see_phones else R.string.relay_switch_open))
+            }
+        }
+    }
+}
+
+/**
+ * The family's own backup relays (see [dev.walcott.sync.RelayPlan]) — offered first when the
+ * family has to switch, before the public mirrors — each with what this phone last learned of it,
+ * and the re-connection code for a phone that can reach none of them.
  */
 @Composable
 private fun BackupRelays(
@@ -366,12 +415,12 @@ private fun AddBackupRelayDialog(viewModel: WalcottViewModel, onDismiss: () -> U
 }
 
 /**
- * The re-connection code (see [dev.walcott.sync.RepointCode]): drawn off the main thread, from a
- * plan edition minted for it, so it is always newer than what any child holds.
+ * The re-connection code (see [dev.walcott.sync.RepointCode]), from a plan edition minted for it
+ * when the dialog opened (see [WalcottViewModel.openRepointCode]), so it is always newer than what
+ * any child holds. Drawn off the main thread.
  */
 @Composable
-private fun RepointCodeDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
-    val code by androidx.compose.runtime.produceState<String?>(initialValue = null) { value = viewModel.issueRepointCode() }
+private fun RepointCodeDialog(code: String?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.relay_repoint_title)) },
@@ -397,15 +446,16 @@ private fun RepointCodeDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit
 @Composable
 private fun RelayServerDialog(
     current: String,
-    currentToken: String,
     onDismiss: () -> Unit,
     onSave: suspend (String, String) -> SyncManager.RelayChangeResult,
     onMigrate: suspend (String, String) -> SyncManager.RelayChangeResult,
-    blockers: suspend () -> List<String>,
+    blockers: suspend (String, String) -> List<String>,
     scopeLaunch: (suspend () -> Unit) -> Unit,
 ) {
     var typed by remember { mutableStateOf(current) }
-    var token by remember { mutableStateOf(currentToken) }
+    // Empty, not the current relay's token: a token typed for one server must never be sent to
+    // another, and a blank field keeps whatever the plan already holds (see SyncManager.migrateRelay).
+    var token by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
     // The phones that would be left behind, named, when a move is refused for them.
     var tooOld by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -471,7 +521,7 @@ private fun RelayServerDialog(
                             SyncManager.RelayChangeResult.MIGRATION_RUNNING ->
                                 error = R.string.relay_error_migrating
                             SyncManager.RelayChangeResult.TOO_OLD -> {
-                                tooOld = blockers()
+                                tooOld = blockers(typed, token)
                                 error = R.string.relay_error_too_old
                             }
                         }
@@ -507,7 +557,7 @@ private fun RelayServerDialog(
                                 SyncManager.RelayChangeResult.HAS_CHILDREN -> error = R.string.relay_error_locked
                                 // Named, so the parent knows which phones to update first.
                                 SyncManager.RelayChangeResult.TOO_OLD -> {
-                                    tooOld = blockers()
+                                    tooOld = blockers(typed, token)
                                     error = R.string.relay_error_too_old
                                 }
                             }

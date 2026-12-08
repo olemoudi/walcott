@@ -33,6 +33,19 @@ class IdentityStore(context: Context, familyId: String = FamilyIds.DEFAULT) {
         dataStore.edit { it[key] = json.encodeToString(serializer, identity) }
     }
 
+    /**
+     * Reads, transforms and writes in one DataStore edit, and answers what was written: for a
+     * change computed from what is stored, which a save of an earlier read would race.
+     */
+    suspend fun update(transform: (FamilyIdentity) -> FamilyIdentity): FamilyIdentity {
+        var written = FamilyIdentity()
+        dataStore.edit { prefs ->
+            written = transform(decode(prefs[key]))
+            prefs[key] = json.encodeToString(serializer, written)
+        }
+        return written
+    }
+
     private companion object {
         const val FILE = "walcott_identity"
     }

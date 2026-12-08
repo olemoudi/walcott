@@ -2368,10 +2368,10 @@
     <string name="play_store_name">Google Play</string>
 
     <!-- Backup relays, relay outages and re-connection codes (0.121) -->
-    <string name="relay_outage_title">El relay de tu familia no funciona</string>
-    <string name="relay_outage_title_family">%1$s: el relay no funciona</string>
-    <string name="relay_outage_refused">El relay está rechazando a tu familia: puede que ahora pida una cuenta. Los móviles conservan las últimas reglas que recibieron y, si un hijo necesita algo, puedes darle un código de rescate. Añade un servidor de respaldo o enseña el código de reconexión desde los ajustes.</string>
-    <string name="relay_outage_unreachable">No se puede llegar al relay. Los móviles conservan las últimas reglas que recibieron y, si un hijo necesita algo, puedes darle un código de rescate. Añade un servidor de respaldo en los ajustes.</string>
+    <string name="relay_outage_title">%1$s no funciona</string>
+    <string name="relay_outage_title_family">%1$s: %2$s no funciona</string>
+    <string name="relay_outage_refused">Está rechazando a tu familia: puede que ahora pida una cuenta. Elige un servidor de respaldo para que los móviles vuelvan a hablar entre ellos. Mientras tanto conservan sus últimas reglas y, si un hijo necesita algo, puedes darle un código de rescate.</string>
+    <string name="relay_outage_unreachable">No se puede llegar a él. Elige un servidor de respaldo para que los móviles vuelvan a hablar entre ellos. Mientras tanto conservan sus últimas reglas y, si un hijo necesita algo, puedes darle un código de rescate.</string>
     <string name="channel_offline_title_no_network">Este móvil no tiene conexión</string>
     <string name="channel_offline_desc_no_network">No llega nada desde %1$s. Las reglas y peticiones se pondrán al día cuando vuelva la conexión.</string>
     <string name="channel_offline_title_refused">El servidor de tu familia está rechazando este móvil</string>
@@ -2394,7 +2394,7 @@
     <string name="lost_mode_pin_body">El mensaje desaparece de la pantalla de bloqueo y el móvil deja de enviar dónde está cada minuto.</string>
     <string name="lost_mode_pin_confirm">Quitar</string>
     <string name="relay_backups_title">Servidores de respaldo</string>
-    <string name="relay_backups_desc">Si este servidor deja de funcionar, tus móviles se encuentran en uno de respaldo. Se pasan solos tras unas horas sin él.</string>
+    <string name="relay_backups_desc">Tus propios servidores, que se ofrecen primero si alguna vez tienes que mudar a la familia de este.</string>
     <string name="relay_backup_add">Añadir un servidor de respaldo</string>
     <string name="relay_backup_remove">Quitar %1$s</string>
     <string name="relay_backup_add_title">Añadir un servidor de respaldo</string>
@@ -2437,4 +2437,38 @@
     </plurals>
     <string name="device_of">%2$s de %1$s</string>
     <string name="dashboard_used_today_all">Usado hoy, todos los dispositivos</string>
+
+    <!-- Switching relay when the family's own dies (0.121) -->
+    <string name="relay_switch_title">Elige un servidor de respaldo</string>
+    <string name="relay_switch_desc">%1$s no está llevando los mensajes de tu familia. Elige otro servidor: se avisa a todos los móviles para que se muden allí, y los que no te oyen buscan ese aviso en estos servidores por su cuenta.</string>
+    <string name="relay_switch_probe_failed">Ese servidor no ha aceptado y devuelto un mensaje de prueba. Prueba con otro.</string>
+    <string name="relay_switch_switching">Comprobando el servidor y avisando a los móviles…</string>
+    <string name="relay_switch_checking">Comprobando qué servidores responden…</string>
+    <string name="relay_switch_check_again">Volver a comprobar</string>
+    <string name="relay_switch_confirm_title">¿Mudar a la familia a %1$s?</string>
+    <string name="relay_switch_confirm_body">El aviso de mudanza sale primero, en todos los servidores donde un móvil pueda estar escuchando. Cada móvil se muda en cuanto lo oye; las reglas y las claves de la familia no cambian.</string>
+    <string name="relay_switch_too_small">Tus reglas no caben en un mensaje en este servidor, así que parte no llegaría a los móviles. Elige uno que admita mensajes grandes.</string>
+    <string name="relay_switch_confirm">Mudar</string>
+    <string name="relay_switch_recommended">Recomendado</string>
+    <string name="relay_switch_yours">Tu servidor</string>
+    <string name="relay_switch_fits">Caben tus reglas</string>
+    <string name="relay_switch_small">Demasiado pequeño para tus reglas</string>
+    <string name="relay_switch_progress_title">Mudándose a %1$s</string>
+    <string name="relay_switch_done_title">Todos los móviles están en %1$s</string>
+    <string name="relay_switch_done_desc">La mudanza ha terminado. Tu familia vuelve a estar en contacto.</string>
+    <string name="relay_switch_finish">Hecho</string>
+    <string name="relay_switch_moved">Mudado</string>
+    <string name="relay_switch_ignored">Sin esperarlo</string>
+    <string name="relay_switch_waiting">Esperando: se oyó por última vez %1$s</string>
+    <string name="relay_switch_waiting_never">Esperando: todavía no se ha oído</string>
+    <string name="relay_switch_ignore">No esperar</string>
+    <string name="relay_switch_in_progress">Tu familia se está mudando a otro servidor.</string>
+    <string name="relay_attention_failing">Este servidor no funciona. Elige otro para que los móviles puedan hablar entre ellos.</string>
+    <string name="relay_attention_children_silent">No se oye a ningún móvil desde hace dos horas, aunque este servidor responde. Si no llegan a él, puedes mudar a la familia.</string>
+    <string name="relay_switch_open">Cambiar de servidor</string>
+    <string name="relay_switch_see_phones">Ver los móviles</string>
+    <plurals name="relay_switch_progress_desc">
+        <item quantity="one">%1$d de %2$d móvil se ha mudado. El aviso se vuelve a enviar cada hora hasta que lo hayan seguido todos.</item>
+        <item quantity="other">%1$d de %2$d móviles se han mudado. El aviso se vuelve a enviar cada hora hasta que lo hayan seguido todos.</item>
+    </plurals>
 </resources>

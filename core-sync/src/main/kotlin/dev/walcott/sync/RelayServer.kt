@@ -19,14 +19,37 @@ object RelayServer {
     const val DEFAULT = "https://ntfy.sh"
 
     /**
+     * Public ntfy servers a family can switch to when its own relay stops working, in the order
+     * they are offered and searched (see [RelayHunt.candidates] and the parent's switch screen).
+     *
+     * Verified on 2026-12-08 with `scripts/check-relays.py`: health, a WebSocket opened and
+     * delivering live, a publish answered with its id and time, polls with `since=all` and
+     * `since=<time>`, and a 6 kB body coming back as an attachment on the same host under `/file/`
+     * with identical bytes — so every one of them carries large messages. Servers that refuse
+     * attachments are left out on purpose. Like ntfy.sh, some write their cache in batches: a
+     * poll a second or two after a publish may not see it yet.
+     *
+     * None of them is ours, and any can disappear: they are where a family LOOKS when its relay
+     * dies, never where it goes without the parent saying so. The crypto does not care which
+     * relay carries it: the same topic, family key and parent signature on every one.
+     */
+    val PUBLIC_MIRRORS: List<RelaySpec> = listOf(
+        RelaySpec("https://ntfy.envs.net", largeMessages = true),
+        RelaySpec("https://ntfy.adminforge.de", largeMessages = true),
+        RelaySpec("https://ntfy.hostux.net", largeMessages = true),
+        RelaySpec("https://ntfy.mzte.de", largeMessages = true),
+    )
+
+    /**
      * Whether [server] keeps a message longer than one ntfy message (4,096 bytes) as a file the
      * phones can fetch, rather than refusing it. The hosted relay does — measured: a 5,000-byte
-     * publish is answered 200 with the body moved to `/file/<id>` — and a server of a family's own
-     * only does if its admin turned attachments on, which nothing here can see; so only the
-     * hosted one is counted on.
+     * publish is answered 200 with the body moved to `/file/<id>` — and so do the [PUBLIC_MIRRORS]
+     * (verified the same way); a server of a family's own only does if its admin turned
+     * attachments on, which nothing here can see, so it is not counted on.
      */
     fun keepsLargeMessages(server: String): Boolean =
-        runCatching { java.net.URI(server.trim()).host }.getOrNull().equals("ntfy.sh", ignoreCase = true)
+        runCatching { java.net.URI(server.trim()).host }.getOrNull().equals("ntfy.sh", ignoreCase = true) ||
+            PUBLIC_MIRRORS.any { it.largeMessages && it.url == server.trim().trimEnd('/') }
 
     /**
      * [input] as a usable relay base URL, or null when it isn't one.

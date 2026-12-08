@@ -305,6 +305,9 @@ class ChildDevice(
     /** Rebuilds the relay connection now — catch-up, then socket — as coverage coming back would. */
     fun reconnect() = seed("--es", "reconnect", "now")
 
+    /** Makes the child look for the parent's switch order now (see `SyncManager.huntNow`). */
+    fun huntNow() = seed("--es", "hunt", "now")
+
     /** Feeds [code] to the child as if scanned from its home (see `SyncManager.acceptRepointCode`). */
     fun scanRepoint(code: String) = seed("--es", "repoint", code)
 

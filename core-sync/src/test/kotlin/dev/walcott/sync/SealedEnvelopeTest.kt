@@ -136,6 +136,9 @@ class SealedEnvelopeTest {
         assertFalse(RemoteAction.parentSeals(emptyList()))
         assertFalse(RemoteAction.parentSeals(listOf(170, 169)))
         assertTrue(RemoteAction.parentSeals(listOf(170, 171)))
+        // A second parent phone still on 169 has to read this one's snapshots too.
+        assertFalse(RemoteAction.parentSeals(listOf(170, 171), otherParentVersionCodes = listOf(169)))
+        assertTrue(RemoteAction.parentSeals(listOf(170), otherParentVersionCodes = listOf(170)))
         val now = 100L * RemoteAction.PARENT_PHONE_LIVE_MS
         assertFalse(RemoteAction.childSeals(emptyMap(), now))
         assertFalse(RemoteAction.childSeals(mapOf("a" to ParentPhone(169, now)), now))

@@ -67,6 +67,9 @@ object SyncNotifications {
     const val DEST_APPS = "apps"
     const val DEST_APP_SETTINGS = "app_settings"
 
+    /** The relay settings with the switch screen open (see SyncManager.switchRelay). */
+    const val DEST_RELAY_SWITCH = "relay_switch"
+
     /** Prefix + childId: a tap lands on that child's detail screen instead of the bare home. */
     const val DEST_CHILD_PREFIX = "child:"
 
@@ -341,19 +344,24 @@ object SyncNotifications {
     )
 
     /**
-     * The family's relay is down — refusing the family, or out of reach — and every phone has gone
-     * quiet with it. One notice for the family, instead of one "may be unprotected" per child: the
-     * phones keep the last rules they received, and a child who needs something now can be given a
-     * rescue code. Tapping lands on the relay settings, where a backup or a re-connection code is.
+     * The family's relay has failed for half an hour — refusing the family, or out of reach — and
+     * the family has to choose another (see RelaySwitchPrompt). One notice, instead of one "may be
+     * unprotected" per child: the phones keep the last rules they received, and a child who needs
+     * something now can be given a rescue code. Tapping opens the switch screen.
      */
-    fun notifyRelayOutage(context: Context, family: String?, refused: Boolean) = post(
+    fun notifyRelayOutage(context: Context, family: String?, server: String, refused: Boolean) = post(
         context, URGENT_CHANNEL, R.string.urgent_channel_name,
-        title = family?.let { context.getString(R.string.relay_outage_title_family, it) }
-            ?: context.getString(R.string.relay_outage_title),
+        title = hostOf(server).let { host ->
+            family?.let { context.getString(R.string.relay_outage_title_family, it, host) }
+                ?: context.getString(R.string.relay_outage_title, host)
+        },
         text = context.getString(if (refused) R.string.relay_outage_refused else R.string.relay_outage_unreachable),
         notifId = RELAY_OUTAGE_NOTIF_ID,
-        dest = DEST_APP_SETTINGS,
+        dest = DEST_RELAY_SWITCH,
     )
+
+    /** A relay's address as a person reads it: its host. */
+    fun hostOf(server: String): String = runCatching { java.net.URI(server).host }.getOrNull() ?: server
 
     fun cancelRelayOutage(context: Context) {
         runCatching { NotificationManagerCompat.from(context).cancel(RELAY_OUTAGE_NOTIF_ID) }

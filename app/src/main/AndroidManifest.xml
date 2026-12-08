@@ -275,6 +275,12 @@
             android:name=".sync.ParentCheckReceiver"
             android:exported="false" />
 
+        <!-- A child's quarter-hourly look for the parent's switch order while its relay is dead
+             (see HuntAlarm); armed only while hunting. -->
+        <receiver
+            android:name=".sync.HuntReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".WalcottAdminReceiver"
             android:permission="android.permission.BIND_DEVICE_ADMIN"

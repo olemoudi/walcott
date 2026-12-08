@@ -725,15 +725,30 @@ object RemoteAction {
         childAppVersionCode >= RELAY_MIN_CHILD_VERSION
 
     /**
+     * The first child build that reads [RelayPlan] — and so the only one that can reach a relay
+     * needing a token: an older one ignores the plan, asks without the token, is refused, and stays
+     * behind for good. A move to such a relay, or a token for the current one, waits for it.
+     */
+    const val PLAN_MIN_CHILD_VERSION = 170
+
+    /** Whether a child on [childAppVersionCode] can follow the family to [target] (see [PLAN_MIN_CHILD_VERSION]). */
+    fun canFollowRelay(childAppVersionCode: Int, target: RelaySpec): Boolean =
+        canMigrateRelay(childAppVersionCode) && (target.token.isEmpty() || childAppVersionCode >= PLAN_MIN_CHILD_VERSION)
+
+    /**
      * The first build that reads the envelope with its metadata inside the ciphertext (see
      * [SyncProtocol.encodeParent]'s `sealed`). A sender uses it only once every phone that has to
      * read it is on this build or newer; until then it keeps the old one, which every build reads.
      */
     const val SEALED_MIN_VERSION = 170
 
-    /** Parent: whether every current phone of the family reads the sealed envelope. */
-    fun parentSeals(childAppVersionCodes: List<Int>): Boolean =
-        childAppVersionCodes.isNotEmpty() && childAppVersionCodes.all { it >= SEALED_MIN_VERSION }
+    /**
+     * Parent: whether every phone that reads its snapshots opens the sealed envelope — every
+     * current child, and every other parent phone of the family heard lately ([otherParentVersionCodes]).
+     */
+    fun parentSeals(childAppVersionCodes: List<Int>, otherParentVersionCodes: List<Int> = emptyList()): Boolean =
+        childAppVersionCodes.isNotEmpty() &&
+            (childAppVersionCodes + otherParentVersionCodes).all { it >= SEALED_MIN_VERSION }
 
     /**
      * Child: whether EVERY parent phone of the family reads the sealed envelope.

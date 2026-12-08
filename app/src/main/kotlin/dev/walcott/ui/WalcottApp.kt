@@ -174,6 +174,13 @@ fun WalcottApp(
             screen = Screen.APP_SETTINGS
             onDestConsumed()
         }
+        // The relay has failed and the family has to choose another: the relay settings, with the
+        // switch screen open over them.
+        if (startDest == SyncNotifications.DEST_RELAY_SWITCH && parentMode) {
+            screen = Screen.APP_SETTINGS
+            viewModel.openRelaySwitch()
+            onDestConsumed()
+        }
         // A request notification that outlived its request. The parent taps expecting a card to
         // answer and lands on a home without one — from which they cannot tell whether they
         // already dealt with it, the other parent did, or it simply ran out. Say which.

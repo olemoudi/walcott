@@ -20,8 +20,10 @@ import dev.walcott.sync.FamilyIdentity
 import dev.walcott.sync.SyncEngine
 import dev.walcott.sync.SyncManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -465,11 +467,103 @@ class WalcottViewModel(
 
     suspend fun removeBackupRelay(url: String): dev.walcott.sync.SyncManager.RelayChangeResult = sync.removeBackupRelay(url)
 
-    /** A re-connection code for the children (see [dev.walcott.sync.RepointCode]); null off a parent. */
-    suspend fun issueRepointCode(): String? = sync.issueRepointCode()
+    private val repointOpenFlow = MutableStateFlow(false)
+    private val repointCodeFlow = MutableStateFlow<String?>(null)
+    private var repointSession = 0
+
+    /** Whether the re-connection code is on screen; kept here so a rotation does not mint another. */
+    val repointOpen: StateFlow<Boolean> = repointOpenFlow.asStateFlow()
+
+    /** The re-connection code being shown (see [dev.walcott.sync.RepointCode]); null while it is made. */
+    val repointCode: StateFlow<String?> = repointCodeFlow.asStateFlow()
+
+    /**
+     * Shows the re-connection code: one new plan edition and one code per time the dialog is
+     * opened — not per recomposition or rotation — made off the main thread (it signs, fits and
+     * publishes a snapshot).
+     */
+    fun openRepointCode() {
+        if (repointOpenFlow.value) return
+        repointOpenFlow.value = true
+        repointCodeFlow.value = null
+        val session = ++repointSession
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val code = runCatching { sync.issueRepointCode() }.getOrNull()
+            if (session == repointSession) repointCodeFlow.value = code
+        }
+    }
+
+    // --- Switching relay (see SyncManager.switchRelay) ---
+
+    private val relaySwitchOpenFlow = MutableStateFlow(false)
+    private val switchCandidatesFlow = MutableStateFlow<List<dev.walcott.sync.SyncManager.SwitchCandidate>?>(null)
+    private val rulesFitFlow = MutableStateFlow(true)
+
+    /** Whether the switch screen is open; here so a rotation or a notification tap keeps it. */
+    val relaySwitchOpen: StateFlow<Boolean> = relaySwitchOpenFlow.asStateFlow()
+
+    /** The relays the family could switch to, probed when the screen opened; null while probing. */
+    val switchCandidates: StateFlow<List<dev.walcott.sync.SyncManager.SwitchCandidate>?> = switchCandidatesFlow.asStateFlow()
+
+    /** Whether the family's snapshot fits one ntfy message, for relays that keep no large ones. */
+    val rulesFitOneMessage: StateFlow<Boolean> = rulesFitFlow.asStateFlow()
+
+    /** The switch in progress or just finished (see [dev.walcott.sync.SyncManager.relaySwitchProgress]). */
+    val relaySwitchProgress: StateFlow<dev.walcott.sync.SyncManager.SwitchProgress?> = sync.relaySwitchProgress
+
+    /**
+     * What the relay card should say about the relay itself (see [dev.walcott.sync.RelaySwitchPrompt]):
+     * failing, or every child silent while it looks fine.
+     */
+    val relayAttention: StateFlow<dev.walcott.sync.RelaySwitchPrompt.Level> =
+        combine(sync.state, dev.walcott.sync.RelayHealthBook.book, sync.identity) { state, book, id ->
+            val now = System.currentTimeMillis()
+            val current = dev.walcott.sync.SyncEngine.currentDevices(state.children, state.lastSeen)
+            dev.walcott.sync.RelaySwitchPrompt.level(
+                book.relays[id.ntfyServer] ?: dev.walcott.sync.RelayHealth(),
+                state.primaryQuiet,
+                current.map { state.lastSeen[it.deviceId] ?: 0L },
+                now,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), dev.walcott.sync.RelaySwitchPrompt.Level.NONE)
+
+    /** Opens the switch screen and probes the candidates — the only time the mirrors hear from us outside a switch. */
+    fun openRelaySwitch() {
+        relaySwitchOpenFlow.value = true
+        refreshSwitchCandidates()
+    }
+
+    fun refreshSwitchCandidates() {
+        switchCandidatesFlow.value = null
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            rulesFitFlow.value = sync.rulesFitOneMessage()
+            switchCandidatesFlow.value = runCatching { sync.switchCandidates() }.getOrDefault(emptyList())
+        }
+    }
+
+    fun closeRelaySwitch() {
+        relaySwitchOpenFlow.value = false
+    }
+
+    /** Switches the family to [spec]; the probe's verdict, OK when the order is out. */
+    suspend fun switchRelay(spec: dev.walcott.sync.RelaySpec): dev.walcott.sync.SyncManager.RelayProbe =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { sync.switchRelay(spec) }
+
+    fun ignoreForSwitch(deviceId: String) = viewModelScope.launch { sync.ignoreForSwitch(deviceId) }
+
+    fun dismissRelaySwitch() = viewModelScope.launch {
+        sync.dismissRelaySwitch()
+        relaySwitchOpenFlow.value = false
+    }
+
+    fun closeRepointCode() {
+        repointSession++
+        repointOpenFlow.value = false
+        repointCodeFlow.value = null
+    }
 
     /** The phones a relay move would leave behind, by name (see [dev.walcott.sync.SyncManager.relayMoveBlockers]). */
-    suspend fun relayMoveBlockers(): List<String> = sync.relayMoveBlockers()
+    suspend fun relayMoveBlockers(server: String, token: String): List<String> = sync.relayMoveBlockers(server, token)
 
     /**
      * Whether this family's rules have outgrown one relay message (see [dev.walcott.sync.ParentFit]).

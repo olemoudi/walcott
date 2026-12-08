@@ -857,8 +857,15 @@ data class SyncState(
      * and when a child may stop listening to its backups (see [RelayFailover]).
      */
     val relayHeardAtMs: Map<String, Long> = emptyMap(),
-    /** Child: which backup relays are switched on (see [RelayFailover.childNext]). */
-    val failover: RelayFailover.ChildFailover = RelayFailover.ChildFailover(),
+    /**
+     * Parent: how long its primary relay has gone without answering, counted over this phone's
+     * online time and ticked on its catch-up alarm (see [RelayFailover.Quiet]).
+     */
+    val primaryQuiet: RelayFailover.Quiet = RelayFailover.Quiet(),
+    /** Child: its watch over the primary, and the hunt for the parent's switch order (see [RelayHunt]). */
+    val hunt: RelayHunt.Hunt = RelayHunt.Hunt(),
+    /** Parent: the switch of relay in progress, or the last one finished; null when none (see [RelaySwitchState]). */
+    val relaySwitch: RelaySwitchState? = null,
     /**
      * Child: when the parent was last heard — a parent snapshot that still spoke for its phone.
      * What lets a child stop waiting on the update canary for a parent it cannot hear (see
@@ -872,6 +879,12 @@ data class SyncState(
      * old relay fed for the whole week of the window.
      */
     val relayMoved: Set<String> = emptySet(),
+    /**
+     * Parent: the builds of the family's OTHER parent phones, by their [ParentSnapshot.parentInstanceId],
+     * with when each was last heard — so this one does not start sealing envelopes a second
+     * parent phone on an older build cannot open (see [RemoteAction.parentSeals]).
+     */
+    val otherParentBuilds: Map<String, ParentBuild> = emptyMap(),
     /** Parent: the relay outage last told about, by [RelayOutage.Reason] name; "" while none stands. */
     val relayOutageNotified: String = "",
 ) {
@@ -957,6 +970,25 @@ data class SyncState(
             events.filter { nowMs - it.atMs <= EVENT_RETENTION_MS }.takeLast(EVENT_LOG_MAX)
     }
 }
+
+/**
+ * Parent: a switch of the family's relay — the order sent, where to, and how the phones follow.
+ * The phones that have moved are the migration's (see [SyncState.relayMoved]); [ignored] are the
+ * ones the parent chose not to wait for. [doneAtMs] once every other current phone has moved.
+ */
+@Serializable
+data class RelaySwitchState(
+    val to: String,
+    val from: String,
+    val startedAtMs: Long,
+    val lastOrderAtMs: Long,
+    val ignored: Set<String> = emptySet(),
+    val doneAtMs: Long = 0,
+)
+
+/** Another parent phone's build, and when it was last heard (see [SyncState.otherParentBuilds]). */
+@Serializable
+data class ParentBuild(val versionCode: Int, val heardAtMs: Long)
 
 /**
  * One family's sync bookkeeping. [familyId] picks the file; a parent holding several families
