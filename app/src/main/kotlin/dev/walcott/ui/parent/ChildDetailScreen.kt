@@ -2075,8 +2075,8 @@ private fun RestrictionGapCard(keys: List<String>) {
                         modifier = Modifier.padding(top = spacing.xs),
                     )
                 }
-                // The other lock held back on purpose: Android 10 cannot switch location on past
-                // it (see DeviceRestrictions.locksLocationOff).
+                // The other lock held back on purpose: location that will not go on is never
+                // locked off (see DeviceRestrictions.locksLocationOff).
                 if (dev.walcott.enforcement.DeviceRestrictions.KEY_LOCATION in keys) {
                     Text(
                         stringResource(R.string.restriction_gap_location),
@@ -2270,7 +2270,10 @@ private fun RemoteFixCard(
             RemoteFixRow(
                 title = stringResource(R.string.remote_update_now),
                 description = stringResource(R.string.remote_update_desc),
-                emphasized = outdated || (snapshot.updateError.isNotBlank() && !waitingForParent),
+                emphasized = snapshot.updateError !in setOf(
+                        dev.walcott.update.UpdateErrors.INSTALLING,
+                        dev.walcott.update.UpdateErrors.PENDING_CONFIRMATION,
+                    ) && (outdated || (snapshot.updateError.isNotBlank() && !waitingForParent)),
                 onClick = {
                     onCommand(RemoteAction.UPDATE_NOW)
                     sentAtMs = System.currentTimeMillis()

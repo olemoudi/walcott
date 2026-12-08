@@ -751,6 +751,17 @@ object RemoteAction {
         return counted.isNotEmpty() && counted.all { it.versionCode >= SEALED_MIN_VERSION }
     }
 
+    /**
+     * The OLDEST build among the parent phones that must still understand this child: the ones
+     * heard within [PARENT_PHONE_LIVE_MS] (all on file when none was), or [fallback] (the highest
+     * build ever heard, from before 170 children kept one per phone) when there are none. What a
+     * child may say to its parents is bounded by the oldest of them, never the newest.
+     */
+    fun oldestParentVersion(parentPhones: Map<String, ParentPhone>, nowMs: Long, fallback: Int): Int {
+        val recent = parentPhones.values.filter { nowMs - it.heardAtMs <= PARENT_PHONE_LIVE_MS }
+        return recent.ifEmpty { parentPhones.values.toList() }.minOfOrNull { it.versionCode } ?: fallback
+    }
+
     /** How long a parent phone that has gone quiet still counts in [childSeals]: a week. */
     const val PARENT_PHONE_LIVE_MS = 7 * 24 * 60 * 60 * 1000L
 
