@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -153,8 +155,10 @@ private fun MemberKindRow(
 fun MemberKindSheet(onDismiss: () -> Unit) {
     val spacing = Tokens.spacing
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        // Scrolls: four paragraphs at a large font, or in landscape, are taller than the sheet.
         Column(
-            Modifier.padding(horizontal = spacing.screen).padding(bottom = spacing.xxl),
+            Modifier.verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screen).padding(bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             Text(stringResource(R.string.member_kind_sheet_title), style = MaterialTheme.typography.titleLarge)

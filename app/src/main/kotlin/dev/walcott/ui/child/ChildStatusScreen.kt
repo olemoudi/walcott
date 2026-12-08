@@ -2,6 +2,7 @@ package dev.walcott.ui.child
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.filled.MoreVert
@@ -847,7 +848,8 @@ private fun RingingCard(onStop: () -> Unit) {
             Spacer(Modifier.height(spacing.md))
             androidx.compose.material3.Button(
                 onClick = onStop,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                // A minimum, so a label wrapped by a large font grows the button instead of clipping.
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 Text(stringResource(R.string.ring_home_stop), style = MaterialTheme.typography.titleMedium)
             }
@@ -1649,6 +1651,7 @@ private fun HeroLimitLine(icon: androidx.compose.ui.graphics.vector.ImageVector,
  * per limited app, and a child with six of them was scrolling past six posters to reach
  * anything else on the screen.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AppCard(
     app: AppStatusUi,
@@ -1665,30 +1668,40 @@ private fun AppCard(
                 // The app is installed here, so this is a local lookup — no sync involved.
                 AppIcon(app.packageName, inventory, size = 32.dp)
                 Spacer(Modifier.width(spacing.md))
-                Text(
-                    app.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(spacing.sm))
-                if (app.blocked) {
-                    StatusPill(blocked = true)
-                } else {
-                    // The time left says "available" better than a pill ever did, so the pill
-                    // is gone from the ones that are.
+                // The name, then what is left of it — on the same line while both fit, with the
+                // time dropping under the name when they do not. A weighted name beside an
+                // unweighted time gave the time first claim on the row, and at a large font
+                // "1h 20m left" left the name a few letters wide.
+                FlowRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
-                        (app.remaining ?: Duration.ZERO).humanize(),
+                        app.label,
                         style = MaterialTheme.typography.titleSmall,
-                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterVertically).padding(end = spacing.sm),
                     )
-                    Spacer(Modifier.width(spacing.xs))
-                    Text(
-                        stringResource(R.string.label_remaining),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                        if (app.blocked) {
+                            StatusPill(blocked = true)
+                        } else {
+                            // The time left says "available" better than a pill ever did, so the
+                            // pill is gone from the ones that are.
+                            Text(
+                                (app.remaining ?: Duration.ZERO).humanize(),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = accent,
+                            )
+                            Spacer(Modifier.width(spacing.xs))
+                            Text(
+                                stringResource(R.string.label_remaining),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
             // Every card here is one the child can act on: the home only shows apps that are
