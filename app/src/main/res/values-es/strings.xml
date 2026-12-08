@@ -1261,13 +1261,13 @@
     <string name="unauthorized_app_title">App sin aprobar en el móvil de %1$s</string>
     <string name="unauthorized_app_text">Se instaló «%1$s» sin aprobación. Está bloqueada y se está eliminando.</string>
     <string name="unauthorized_app_text_held">Se instaló «%1$s» sin aprobación. Queda en pausa en su móvil hasta que decidas; si no, se quitará el %2$s.</string>
-    <string name="unauthorized_app_text_component">Se instaló «%1$s» sin aprobación, desde una tienda y sin icono propio: seguramente algo que el móvil necesita. Queda en pausa en su móvil hasta que decidas, y nunca se quita sola.</string>
+    <string name="unauthorized_app_text_component">Se instaló «%1$s» sin aprobación. No tiene icono propio y llegó desde una tienda. Queda en pausa en su móvil hasta que decidas, y no se quita automáticamente.</string>
     <string name="unauthorized_app_remove">Eliminar</string>
     <string name="unauthorized_app_allow">Dejarla</string>
     <string name="unauthorized_app_card_title">Se instaló «%1$s» sin aprobación</string>
     <string name="unauthorized_app_card_state">Está bloqueada en su móvil y se está eliminando.</string>
     <string name="unauthorized_app_card_state_held">En pausa en su móvil hasta que decidas. Si no, se quitará el %1$s.</string>
-    <string name="unauthorized_app_card_state_component">Sin icono propio e instalada por una tienda: seguramente algo que el móvil necesita. En pausa hasta que decidas, y nunca se quita sola.</string>
+    <string name="unauthorized_app_card_state_component">Sin icono propio, instalada desde una tienda. En pausa en su móvil hasta que decidas; no se quita automáticamente.</string>
     <string name="unauthorized_app_card_state_unsuspended">Su móvil no ha podido bloquearla — elimínala desde aquí.</string>
     <string name="unauthorized_app_card_stuck">Su móvil ha intentado eliminarla %1$d veces y sigue ahí. Continúa bloqueada y no se puede usar, pero solo se puede desinstalar desde ese móvil.</string>
     <string name="remote_result_removing">eliminándola</string>

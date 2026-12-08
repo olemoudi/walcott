@@ -1264,13 +1264,13 @@
     <string name="unauthorized_app_title">Unapproved app on %1$s\'s phone</string>
     <string name="unauthorized_app_text">"%1$s" was installed without approval. It\'s blocked and is being removed.</string>
     <string name="unauthorized_app_text_held">"%1$s" was installed without approval. It\'s paused on their phone until you decide — removed on %2$s if you don\'t.</string>
-    <string name="unauthorized_app_text_component">"%1$s" was installed without approval, by a store and with no icon of its own — probably something the phone needs. It\'s paused on their phone until you decide, and is never removed by itself.</string>
+    <string name="unauthorized_app_text_component">"%1$s" was installed without approval. It has no icon of its own and came from a store. It\'s paused on their phone until you decide, and is not removed automatically.</string>
     <string name="unauthorized_app_remove">Remove</string>
     <string name="unauthorized_app_allow">Let it stay</string>
     <string name="unauthorized_app_card_title">"%1$s" was installed without approval</string>
     <string name="unauthorized_app_card_state">It\'s blocked on their phone and is being removed.</string>
     <string name="unauthorized_app_card_state_held">Paused on their phone until you decide. Removed on %1$s if you don\'t.</string>
-    <string name="unauthorized_app_card_state_component">No icon of its own and installed by a store: probably something the phone needs. Paused until you decide, and never removed by itself.</string>
+    <string name="unauthorized_app_card_state_component">No icon of its own, installed by a store. Paused on their phone until you decide; not removed automatically.</string>
     <string name="unauthorized_app_card_state_unsuspended">Their phone couldn\'t block it — remove it from here.</string>
     <string name="unauthorized_app_card_stuck">Their phone has tried %1$d times to remove it and it is still there. It stays blocked and unusable, but it can only be uninstalled from that phone.</string>
     <string name="remote_result_removing">removing it</string>
