@@ -190,7 +190,11 @@ fun ChildDetailScreen(
 
     // Brief nulls are expected: right after "Add child" (store write in flight) or removal.
     val entry = settings.children.firstOrNull { it.childId == childId } ?: return
-    val snapshot = snapshots.firstOrNull { it.childId == childId }
+    // A child with more than one device in use: this page describes one of them at a time, the
+    // one heard from last until the parent picks another (see DevicePicker below).
+    val devices = dev.walcott.sync.SyncEngine.devicesOf(snapshots, childId)
+    var chosenDeviceId by rememberSaveable(childId) { mutableStateOf<String?>(null) }
+    val snapshot = devices.firstOrNull { it.deviceId == chosenDeviceId } ?: devices.firstOrNull()
 
     // The child's day, as the child's own clock has it: its counters are keyed to its calendar
     // day, and the time matters too because a weekend edge flips the day type mid-day and with
@@ -434,6 +438,18 @@ fun ChildDetailScreen(
                         nowMs = nowMs,
                         onRetire = { viewModel.retireDevice(it) },
                         onFree = { viewModel.releaseChildDevice(it) },
+                    )
+                }
+            }
+
+            // --- Which of their devices this page is about ---
+            if (devices.size > 1 && snapshot != null) {
+                item {
+                    DevicePicker(
+                        name = entry.name,
+                        devices = devices,
+                        selectedId = snapshot.deviceId,
+                        onSelect = { chosenDeviceId = it },
                     )
                 }
             }
@@ -1025,7 +1041,8 @@ fun ChildDetailScreen(
         RemoveChildDialog(
             name = entry.name,
             hasDevice = snapshot != null,
-            canRelease = snapshot != null && RemoteAction.canRelease(snapshot.appVersionCode),
+            // Every device of theirs is freed with them, so every one has to be able to be.
+            canRelease = devices.isNotEmpty() && devices.all { RemoteAction.canRelease(it.appVersionCode) },
             onDismiss = { showRemove = false },
             onRemove = { release ->
                 showRemove = false
@@ -2924,6 +2941,38 @@ private fun QrCard(bitmap: androidx.compose.ui.graphics.ImageBitmap?) {
                 }
             }
         }
+    }
+}
+
+/**
+ * The devices a child is using, one chip each, choosing which one the page below describes and
+ * acts on. Said in words too, because the decision ole took for two devices is "per device, but
+ * said clearly": each device keeps its own limits, and nothing here adds the two together.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DevicePicker(
+    name: String,
+    devices: List<dev.walcott.sync.ChildSnapshot>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+) {
+    val spacing = Tokens.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            for (device in devices) {
+                dev.walcott.ui.components.ChoiceChip(
+                    selected = device.deviceId == selectedId,
+                    onClick = { onSelect(device.deviceId) },
+                    label = deviceLabel(device),
+                )
+            }
+        }
+        Text(
+            pluralStringResource(R.plurals.detail_devices_per_device, devices.size, name, devices.size),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

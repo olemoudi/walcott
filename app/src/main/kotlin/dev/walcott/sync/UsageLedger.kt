@@ -51,6 +51,63 @@ object UsageLedger {
     fun keyOf(childId: String, deviceId: String): String = childId.ifBlank { deviceId }
 
     /**
+     * The key one device of a member also keeps its own ledger under, beside the member's
+     * [keyOf]; null for a device with no member, whose [keyOf] already is its own.
+     *
+     * The member's ledger is merged by MAX, which is right for one phone's counters arriving out
+     * of order and wrong for two devices: a child with two hours on the phone and one on the
+     * tablet read as two hours. Kept per device, the day is their sum (see [combined]); the
+     * member's own ledger stays, so the history written before this existed is not lost.
+     */
+    fun deviceKeyOf(childId: String, deviceId: String): String? =
+        childId.takeIf { it.isNotBlank() }?.let { "$it$DEVICE_SEPARATOR$deviceId" }
+
+    private const val DEVICE_SEPARATOR = '|'
+
+    /**
+     * [ledgers] as the screens read them: one per member, each day the SUM of that member's
+     * devices — or the member's own figure, where that is larger (days from before the devices
+     * kept their own, and a device that has since been forgotten).
+     */
+    fun combined(ledgers: Map<String, Map<Long, Long>>): Map<String, Map<Long, Long>> =
+        combineWith(ledgers, { a, b -> a + b }, ::maxOf)
+
+    /** [combined] for the per-app ledgers: per day and per app, summed across devices. */
+    fun combinedByApp(ledgers: Map<String, Map<Long, Map<String, Long>>>): Map<String, Map<Long, Map<String, Long>>> =
+        combineWith(
+            ledgers,
+            add = { a, b -> (a.keys + b.keys).associateWith { (a[it] ?: 0L) + (b[it] ?: 0L) } },
+            larger = { a, b -> (a.keys + b.keys).associateWith { maxOf(a[it] ?: 0L, b[it] ?: 0L) } },
+        )
+
+    private fun <V> combineWith(
+        ledgers: Map<String, Map<Long, V>>,
+        add: (V, V) -> V,
+        larger: (V, V) -> V,
+    ): Map<String, Map<Long, V>> {
+        if (ledgers.keys.none { DEVICE_SEPARATOR in it }) return ledgers
+        val result = ledgers.filterKeys { DEVICE_SEPARATOR !in it }.toMutableMap()
+        ledgers.filterKeys { DEVICE_SEPARATOR in it }
+            .entries.groupBy({ it.key.substringBefore(DEVICE_SEPARATOR) }, { it.value })
+            .forEach { (member, devices) ->
+                val summed = devices.reduce { acc, days ->
+                    (acc.keys + days.keys).associateWith { day ->
+                        val a = acc[day]
+                        val b = days[day]
+                        if (a != null && b != null) add(a, b) else a ?: b!!
+                    }
+                }
+                val own = result[member].orEmpty()
+                result[member] = (own.keys + summed.keys).associateWith { day ->
+                    val a = own[day]
+                    val b = summed[day]
+                    if (a != null && b != null) larger(a, b) else a ?: b!!
+                }
+            }
+        return result
+    }
+
+    /**
      * Merges a snapshot into [previous]: per-day totals from its history window plus today's
      * live counters. Counters only grow within a day, but replayed snapshots arrive out of
      * order, so the max wins. Days that fell out of [keepDays] are pruned.

@@ -106,6 +106,16 @@ object SyncNotifications {
         if (family.isNullOrBlank()) childName else "$childName · $family"
 
     /**
+     * [childName], or "Ana's Pixel 7" when [device]'s member has more than one device among
+     * [devices]: an alert that "Ana" has gone quiet is no use when Ana has a phone and a tablet.
+     */
+    fun deviceOwner(context: Context, childName: String, device: ChildSnapshot?, devices: List<ChildSnapshot>): String {
+        if (device == null || device.childId.isBlank()) return childName
+        if (devices.count { it.childId == device.childId } < 2) return childName
+        return context.getString(R.string.device_of, childName, dev.walcott.ui.parent.deviceLabel(context, device))
+    }
+
+    /**
      * Alert when a child device has been silent for a long time (see [Staleness]).
      *
      * [lastWord] is the phone's own account of why it went quiet, when it left one (see
@@ -316,11 +326,17 @@ object SyncNotifications {
      * rule changes stop reaching them until the rules shrink — or, on the hosted relay, until
      * every phone runs a build that reads larger messages (see ParentFit.messageCeiling).
      */
-    fun notifyPolicyTooLarge(context: Context, family: String?) = post(
+    fun notifyPolicyTooLarge(context: Context, family: String?, holdouts: List<String> = emptyList()) = post(
         context, URGENT_CHANNEL, R.string.urgent_channel_name,
         title = family?.let { context.getString(R.string.policy_too_large_title_family, it) }
             ?: context.getString(R.string.policy_too_large_title),
-        text = context.getString(R.string.policy_too_large_text),
+        // [holdouts]: the phones too old to take larger rules, by name, when updating them is what
+        // would let these through.
+        text = if (holdouts.isEmpty()) {
+            context.getString(R.string.policy_too_large_text)
+        } else {
+            context.getString(R.string.policy_too_large_holdouts, holdouts.joinToString(", "))
+        },
         notifId = POLICY_TOO_LARGE_NOTIF_ID,
     )
 

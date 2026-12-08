@@ -117,7 +117,12 @@ fun QuickActionsSheet(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val entry = settings.children.firstOrNull { it.childId == childId } ?: return
-    val snapshot = snapshots.firstOrNull { it.childId == childId }
+    // A child with a phone AND a tablet: what acts on one device (time, installs, catching up,
+    // tracking, finding) acts on the one chosen here — the one heard from last, until the parent
+    // picks. The rules (a pause, tonight's bedtime) travel to every device.
+    val devices = SyncEngine.devicesOf(snapshots, childId)
+    var chosenDeviceId by remember(childId) { mutableStateOf<String?>(null) }
+    val snapshot = devices.firstOrNull { it.deviceId == chosenDeviceId } ?: devices.firstOrNull()
     val exception = entry.overrides.todayException
 
     // The member's own rules, so the bedtime row can say what tonight looks like as it stands.
@@ -138,8 +143,8 @@ fun QuickActionsSheet(
 
     // An older build decodes the policy and simply ignores what it does not know, so the pause
     // would be sent, acknowledged and never applied. Say so instead.
-    val understandsExceptions = snapshot == null ||
-        SyncEngine.appliesTodayException(snapshot.appVersionCode)
+    // Every device of theirs, since the rules reach all of them.
+    val understandsExceptions = devices.all { SyncEngine.appliesTodayException(it.appVersionCode) }
 
     // Every action here closes the sheet. Slide it out rather than deleting it from under the
     // finger that tapped: the confirmation lands as the sheet leaves, which is one movement, and
@@ -168,7 +173,7 @@ fun QuickActionsSheet(
     // A child too old to understand a NEGATIVE delay reads it as no change at all, which is a
     // bedtime the parent moved earlier and a phone that did not (see RemoteAction).
     val understandsEarlierBedtime = understandsExceptions &&
-        (snapshot == null || RemoteAction.canBedtimeEarlier(snapshot.appVersionCode))
+        devices.all { RemoteAction.canBedtimeEarlier(it.appVersionCode) }
 
     // Installs. What the phone reports is the truth — it already leaves out the nightly update
     // hour, which is not the parent's to close — and what is still on its way there makes the
@@ -270,6 +275,23 @@ fun QuickActionsSheet(
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             Text(entry.name, style = MaterialTheme.typography.headlineSmall)
+
+            if (devices.size > 1) {
+                Text(
+                    stringResource(R.string.quick_device_pick, entry.name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    for (device in devices) {
+                        ChoiceChip(
+                            selected = device.deviceId == snapshot?.deviceId,
+                            onClick = { chosenDeviceId = device.deviceId },
+                            label = deviceLabel(device),
+                        )
+                    }
+                }
+            }
 
             if (snapshot == null) {
                 Text(

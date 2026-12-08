@@ -79,4 +79,40 @@ class UsageLedgerTest {
         assertEquals(15, avg.daysCounted)
         assertEquals(1500L, avg.seconds)
     }
+
+    // --- a child's devices, added up ---
+
+    @Test
+    fun `a child's two devices add up per day`() {
+        val phone = UsageLedger.deviceKeyOf("ana", "phone")!!
+        val tablet = UsageLedger.deviceKeyOf("ana", "tablet")!!
+        val ledgers = mapOf(
+            // The member's own ledger, merged by max: the phone's two hours on the busy day.
+            "ana" to mapOf(today - 1 to 7200L, today to 3600L),
+            phone to mapOf(today to 3600L),
+            tablet to mapOf(today to 1800L),
+        )
+        val out = UsageLedger.combined(ledgers)
+        assertEquals(setOf("ana"), out.keys)
+        assertEquals(5400L, out.getValue("ana")[today])
+        // A day from before the devices kept their own keeps the member's figure.
+        assertEquals(7200L, out.getValue("ana")[today - 1])
+    }
+
+    @Test
+    fun `a device with no member has no ledger of its own, and nothing changes for it`() {
+        assertNull(UsageLedger.deviceKeyOf("", "legacy"))
+        val ledgers = mapOf("legacy" to mapOf(today to 60L))
+        assertEquals(ledgers, UsageLedger.combined(ledgers))
+    }
+
+    @Test
+    fun `per app, a child's devices add up too`() {
+        val ledgers = mapOf(
+            "ana" to mapOf(today to mapOf("yt" to 600L)),
+            UsageLedger.deviceKeyOf("ana", "phone")!! to mapOf(today to mapOf("yt" to 600L)),
+            UsageLedger.deviceKeyOf("ana", "tablet")!! to mapOf(today to mapOf("yt" to 300L, "maps" to 60L)),
+        )
+        assertEquals(mapOf("yt" to 900L, "maps" to 60L), UsageLedger.combinedByApp(ledgers).getValue("ana")[today])
+    }
 }

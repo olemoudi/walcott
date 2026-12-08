@@ -111,6 +111,22 @@ object ParentFit {
             SnapshotFit.MAX_BYTES
         }
 
+    /** How recently a device must have been heard for its build to hold [messageCeiling] down. */
+    const val READER_HEARD_MS = 7 * 24 * 60 * 60 * 1000L
+
+    /**
+     * The devices that have to be able to read the parent's message: every one heard within
+     * [READER_HEARD_MS] — a child's older phone and a second device included. Counting only each
+     * child's current device let a tablet or a phone kept in a drawer on an older build be sent a
+     * file it cannot open, and it stopped hearing rules with nothing on either side to say so.
+     */
+    fun readers(children: List<ChildSnapshot>, lastSeen: Map<String, Long>, nowMs: Long): List<ChildSnapshot> =
+        children.filter { child -> lastSeen[child.deviceId]?.let { nowMs - it <= READER_HEARD_MS } == true }
+
+    /** Of [readers], the ones too old to read a message kept as a file: who holds the ceiling down. */
+    fun holdouts(readers: List<ChildSnapshot>): List<ChildSnapshot> =
+        readers.filter { it.appVersionCode < ATTACHMENT_MIN_CHILD_VERSION }
+
     /**
      * The ceiling when the message goes to several relays at once (the primary, a relay being
      * left, the backups): the smallest of them, since one copy refused is one relay deaf to it.

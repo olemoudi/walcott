@@ -605,23 +605,31 @@ class SyncManager(
         SyncNotifications.notifyRelayNearLimit(context, familyLabel(), sent)
     }
 
-    /** When the parent last republished for each child it saw was behind (see [republishIfBehind]). */
-    private val behindRepublishedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** The children this phone has republished for while they were behind (see [republishIfBehind]). */
+    private val behindRepublished = java.util.concurrent.ConcurrentHashMap<String, SyncEngine.Behind>()
 
     /**
      * Parent: a child just said it is on older rules than this phone has published — the snapshot
      * that would bring it up to date was lost, or sent before it was listening. Publishing again,
      * once in a while per child, is what the quarter-hourly re-emit used to do for everybody all
      * the time. Not straight after a publish of our own: the child may simply not have read it yet.
+     * And not for ever: a phone stuck through a few of them cannot take these rules, and the
+     * family's relay allowance is better spent elsewhere (see SyncEngine.republishFor).
      */
     private fun republishIfBehind(snapshot: ChildSnapshot, rulesVersion: Long) {
-        if (snapshot.appliedPolicyVersion !in 1 until rulesVersion) return
         val now = System.currentTimeMillis()
-        if (now - lastPublishAtMs in 0 until BEHIND_GRACE_MS) return
-        val last = behindRepublishedAt[snapshot.deviceId] ?: 0L
-        if (now - last < BEHIND_REPUBLISH_MIN_MS) return
-        behindRepublishedAt[snapshot.deviceId] = now
-        dev.walcott.debug.DebugLog.i(TAG, "${snapshot.deviceId} is behind (${snapshot.appliedPolicyVersion} < $rulesVersion); publishing again")
+        if (snapshot.appliedPolicyVersion in 1 until rulesVersion && now - lastPublishAtMs in 0 until BEHIND_GRACE_MS) return
+        val previous = behindRepublished[snapshot.deviceId]
+        val (go, next) = SyncEngine.republishFor(
+            previous, snapshot.appliedPolicyVersion, rulesVersion, now, BEHIND_REPUBLISH_MIN_MS,
+        )
+        if (next == null) behindRepublished.remove(snapshot.deviceId) else behindRepublished[snapshot.deviceId] = next
+        if (!go || next == null) return
+        dev.walcott.debug.DebugLog.i(
+            TAG,
+            "${snapshot.deviceId} is behind (${snapshot.appliedPolicyVersion} < $rulesVersion); publishing again" +
+                if (next.republishes >= SyncEngine.MAX_BEHIND_REPUBLISHES) " for the last time" else "",
+        )
         scope.launch { runCatching { publishSelf() } }
     }
 
@@ -3319,6 +3327,10 @@ class SyncManager(
      */
     suspend fun removeChildDevice(deviceId: String) {
         syncStore.update { s ->
+            // The device's own usage ledger goes with it: on the days it was a child's only device
+            // the child's ledger already holds the same figures (see UsageLedger.combined).
+            val deviceLedgerKey = s.children.firstOrNull { it.deviceId == deviceId }
+                ?.let { UsageLedger.deviceKeyOf(it.childId, deviceId) }
             s.copy(
                 children = s.children.filterNot { it.deviceId == deviceId },
                 // A phone written off cannot keep a migration open for ever.
@@ -3338,8 +3350,8 @@ class SyncManager(
                 diagReports = s.diagReports - deviceId,
                 diagHistory = s.diagHistory - deviceId,
                 // Only legacy devices ledger under their deviceId; child-keyed history stays.
-                usageHistory = s.usageHistory - deviceId,
-                usageByApp = s.usageByApp - deviceId,
+                usageHistory = s.usageHistory - deviceId - setOfNotNull(deviceLedgerKey),
+                usageByApp = s.usageByApp - deviceId - setOfNotNull(deviceLedgerKey),
                 blockLedgers = s.blockLedgers - deviceId,
                 // What else was kept about that phone. Not size so much as what it is: the
                 // messages it received, and its unlock PIN in clear, have no business staying
@@ -4785,10 +4797,12 @@ class SyncManager(
                 // the phones listening there without it.
                 val extras = extraTargets(id, everywhere)
                 val versions = SyncEngine.currentDevices(state.children, state.lastSeen).map { it.appVersionCode }
-                val ceiling = ParentFit.messageCeiling(
-                    (listOf(id.ntfyServer) + extras.mapNotNull { relayUrlOf(it) }).map { id.relayPlan.largeMessages(it) },
-                    versions,
-                )
+                // Every device heard this week has to read it, not only each child's current one
+                // (see ParentFit.readers): a second device on an older build is a reader too.
+                val readers = ParentFit.readers(state.children, state.lastSeen, nowMs)
+                val relaysKeepLarge = (listOf(id.ntfyServer) + extras.mapNotNull { relayUrlOf(it) })
+                    .map { id.relayPlan.largeMessages(it) }
+                val ceiling = ParentFit.messageCeiling(relaysKeepLarge, readers.map { it.appVersionCode })
                 val fitted = ParentFit.encode(
                     snapshot, familyKey, signingKey(id), rotation, maxBytes = ceiling,
                     sealed = RemoteAction.parentSeals(versions),
@@ -4800,7 +4814,15 @@ class SyncManager(
                     syncStore.update { st -> st.copy(policyTooLarge = fitted.oversize) }
                     // Said out loud the moment it starts: from here on no rule change reaches any
                     // phone, and the only other place that says so is the relay card in settings.
-                    if (fitted.oversize) SyncNotifications.notifyPolicyTooLarge(context, familyLabel())
+                    // Naming the phones that keep the ceiling low, where updating them is the cure.
+                    if (fitted.oversize) {
+                        val holdouts = if (relaysKeepLarge.all { it }) ParentFit.holdouts(readers) else emptyList()
+                        val names = holdouts.map { d ->
+                            d.displayName.ifBlank { d.deviceId.take(8) } +
+                                d.deviceModel.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                        }
+                        SyncNotifications.notifyPolicyTooLarge(context, familyLabel(), names)
+                    }
                 }
                 if (fitted.oversize) {
                     dev.walcott.debug.DebugLog.e(
@@ -6232,7 +6254,10 @@ class SyncManager(
         // family has its own — and neither does a device with a single family, where the suffix
         // would be pure noise (familyLabel returns null there).
         val family = familyLabel()
-        val who = SyncNotifications.who(snapshot.displayName, family)
+        // Naming the device too when the child has more than one: every alert below is about a
+        // device (its battery, its filter, its silence), and "Ana" alone does not say which.
+        val siblings = before.children.filterNot { it.deviceId == snapshot.deviceId } + snapshot
+        val who = SyncNotifications.who(SyncNotifications.deviceOwner(context, snapshot.displayName, snapshot, siblings), family)
         val prevRequestIds = before.children.flatMap { it.requests }.map { it.requestId }.toSet()
         val prevAskIds = before.children.flatMap { it.asks }.map { it.requestId }.toSet()
         // How long since this phone was last heard, so a parent that was off for weeks takes the
@@ -6284,8 +6309,18 @@ class SyncManager(
             )
         }
 
-        // Fold this snapshot's usage into the per-child daily ledger (see UsageLedger).
+        // Fold this snapshot's usage into the per-child daily ledger (see UsageLedger), and into
+        // this device's own, which is what lets a child's two devices add up (UsageLedger.combined).
         val ledgerKey = UsageLedger.keyOf(snapshot.childId, snapshot.deviceId)
+        val deviceLedgerKey = UsageLedger.deviceKeyOf(snapshot.childId, snapshot.deviceId)
+        val deviceLedger = if (deviceLedgerKey == null) null else ledgerDay?.let {
+            UsageLedger.merge(
+                before.usageHistory[deviceLedgerKey].orEmpty(), snapshot.history, it, snapshot.usage.sumOf { e -> e.seconds },
+            )
+        }
+        val deviceByApp = if (deviceLedgerKey == null) null else ledgerDay?.let {
+            UsageLedger.mergeByApp(before.usageByApp[deviceLedgerKey].orEmpty(), snapshot.history, it, snapshot.usage)
+        }
         // Untouched rather than merged when the day is not believable: what is already on file is
         // a month of real history, and the alternative to leaving it alone is losing it.
         val ledger = ledgerDay?.let {
@@ -6345,8 +6380,10 @@ class SyncManager(
                 children = merged,
                 lastSeen = it.lastSeen + (snapshot.deviceId to maxOf(it.lastSeen[snapshot.deviceId] ?: 0L, heardAtMs)),
                 commands = if (ackedId != null) it.commands.filterNot { c -> c.id == ackedId } else it.commands,
-                usageHistory = if (ledger != null) it.usageHistory + (ledgerKey to ledger) else it.usageHistory,
-                usageByApp = if (byApp != null) it.usageByApp + (ledgerKey to byApp) else it.usageByApp,
+                usageHistory = (if (ledger != null) it.usageHistory + (ledgerKey to ledger) else it.usageHistory)
+                    .let { h -> if (deviceLedger != null && deviceLedgerKey != null) h + (deviceLedgerKey to deviceLedger) else h },
+                usageByApp = (if (byApp != null) it.usageByApp + (ledgerKey to byApp) else it.usageByApp)
+                    .let { h -> if (deviceByApp != null && deviceLedgerKey != null) h + (deviceLedgerKey to deviceByApp) else h },
                 blockLedgers = if (blocks != null) it.blockLedgers + (ledgerKey to blocks) else it.blockLedgers,
                 installWindowSeen = when {
                     installWindowOpen && snapshot.deviceId !in it.installWindowSeen ->

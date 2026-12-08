@@ -126,11 +126,12 @@ internal fun ParentPinCard(viewModel: WalcottViewModel) {
                 settings.children.forEach { entry ->
                     AdoptionRow(
                         name = entry.name,
-                        adoption = policyAdoption(
-                            appliedPolicyVersion = snapshots
-                                .firstOrNull { it.childId == entry.childId }?.appliedPolicyVersion,
-                            parentVersion = parentVersion,
-                            rulesVersion = rulesVersion,
+                        // Every device of theirs: the PIN guards each one, and "up to date"
+                        // has to be true of all of them to be said (see leastAdopted).
+                        adoption = leastAdopted(
+                            snapshots.filter { it.childId == entry.childId }.map {
+                                policyAdoption(it.appliedPolicyVersion, parentVersion, rulesVersion)
+                            },
                         ),
                     )
                 }
@@ -233,6 +234,15 @@ private fun RevealPinDialog(viewModel: WalcottViewModel, pin: String, onDismiss:
 
 /** Whether a child's phone is known to be running the parent's current rules. */
 internal enum class PolicyAdoption { UP_TO_DATE, PENDING, AHEAD, UNKNOWN }
+
+/**
+ * One answer for a member with several devices: the one furthest from "up to date" — a device
+ * ignoring this phone first, then one still waiting, then one that cannot say. No device at all
+ * is [PolicyAdoption.UNKNOWN].
+ */
+internal fun leastAdopted(adoptions: List<PolicyAdoption>): PolicyAdoption =
+    listOf(PolicyAdoption.AHEAD, PolicyAdoption.PENDING, PolicyAdoption.UNKNOWN).firstOrNull { it in adoptions }
+        ?: if (adoptions.isEmpty()) PolicyAdoption.UNKNOWN else PolicyAdoption.UP_TO_DATE
 
 /**
  * Read-side mirror of [dev.walcott.sync.SyncEngine.adoptsPolicy]: a child only ever adopts a

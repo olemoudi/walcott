@@ -2384,4 +2384,11 @@
     <string name="handed_over_body">Dejaste la familia en manos del otro móvil. Las reglas que cambies aquí se quedan en este móvil y no llegan a nadie. Para volver a gestionar la familia desde aquí, recupérala.</string>
     <string name="detail_rules_elsewhere">Sigue las reglas de otro móvil: los cambios hechos aquí no le llegan</string>
     <string name="takeover_last_heard">Ese móvil envió las reglas de esta familia por última vez %1$s.</string>
+    <string name="policy_too_large_holdouts">Los cambios de reglas no llegan a los móviles. Estos tienen que actualizar Walcott para recibir reglas más grandes: %1$s. Quitar límites que ya no necesites también ayuda.</string>
+    <string name="quick_device_pick">%1$s tiene más de un dispositivo. El tiempo extra, las instalaciones, ponerse al día, el seguimiento y buscarlo actúan sobre el elegido; una pausa y la hora de dormir se aplican a todos.</string>
+    <plurals name="detail_devices_per_device">
+        <item quantity="one">%1$s usa %2$d dispositivo. Esta página lo muestra.</item>
+        <item quantity="other">%1$s usa %2$d dispositivos. Los límites se aplican en cada dispositivo por separado: una hora al día es una hora en cada uno. Esta página muestra el elegido.</item>
+    </plurals>
+    <string name="device_of">%2$s de %1$s</string>
 </resources>

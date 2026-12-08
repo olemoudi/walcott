@@ -2393,4 +2393,11 @@
     <string name="handed_over_body">You left the family with the other phone. Rules you change here stay on this phone and don\'t reach anyone. To manage the family from here again, take it back.</string>
     <string name="detail_rules_elsewhere">Following another phone\'s rules — changes made here don\'t reach it</string>
     <string name="takeover_last_heard">That phone last sent this family\'s rules %1$s.</string>
+    <string name="policy_too_large_holdouts">Rule changes are not reaching the phones. These need to update Walcott to take larger rules: %1$s. Removing limits you no longer need helps too.</string>
+    <string name="quick_device_pick">%1$s has more than one device. Time, installs, catching up, tracking and finding act on the one chosen; a pause and bedtime apply to all of them.</string>
+    <plurals name="detail_devices_per_device">
+        <item quantity="one">%1$s uses %2$d device. This page shows it.</item>
+        <item quantity="other">%1$s uses %2$d devices. Limits apply on each device separately: an hour a day is an hour on each. This page shows the one chosen.</item>
+    </plurals>
+    <string name="device_of">%1$s\'s %2$s</string>
 </resources>

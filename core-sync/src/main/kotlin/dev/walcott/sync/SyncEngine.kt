@@ -263,6 +263,41 @@ object SyncEngine {
     fun devicesOf(current: List<ChildSnapshot>, childId: String): List<ChildSnapshot> =
         if (childId.isBlank()) emptyList() else current.filter { it.childId == childId }
 
+    /**
+     * Parent: what it knows about one child that reported being behind on the rules, for
+     * [republishFor]: where it was stuck, against which rules, and how often this phone has
+     * published again for it.
+     */
+    data class Behind(val applied: Long, val rules: Long, val republishes: Int, val lastAtMs: Long)
+
+    /** How many times the parent publishes again for a child stuck at the same version. */
+    const val MAX_BEHIND_REPUBLISHES = 3
+
+    /**
+     * Whether a child reporting [applied] against this phone's [rules] is worth publishing again
+     * for, and the bookkeeping to keep.
+     *
+     * Behind once is a snapshot lost on the way, and publishing again is the cure. Behind through
+     * [MAX_BEHIND_REPUBLISHES] of them is a phone that cannot take these rules — too old to read
+     * them, too full to save them — and publishing again at every check-in of it was two dozen
+     * messages a day of the family's relay allowance for nothing. It starts over when the child
+     * moves or the rules do.
+     */
+    fun republishFor(
+        previous: Behind?,
+        applied: Long,
+        rules: Long,
+        nowMs: Long,
+        minIntervalMs: Long,
+    ): Pair<Boolean, Behind?> {
+        if (applied !in 1 until rules) return false to null
+        val tracked = previous?.takeIf { it.applied == applied && it.rules == rules }
+            ?: Behind(applied, rules, republishes = 0, lastAtMs = 0L)
+        if (tracked.republishes >= MAX_BEHIND_REPUBLISHES) return false to tracked
+        if (tracked.lastAtMs > 0 && nowMs - tracked.lastAtMs in 0 until minIntervalMs) return false to tracked
+        return true to tracked.copy(republishes = tracked.republishes + 1, lastAtMs = nowMs)
+    }
+
     /** Child side: keep the newest parent snapshot. */
     fun mergeParent(current: ParentSnapshot?, incoming: ParentSnapshot): ParentSnapshot =
         if (current == null || incoming.version >= current.version) incoming else current

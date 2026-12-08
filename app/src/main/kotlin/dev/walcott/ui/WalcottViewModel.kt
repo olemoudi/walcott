@@ -1266,12 +1266,17 @@ class WalcottViewModel(
      * place a month of app-by-app history exists, since a child's snapshot carries seven days.
      */
     val usageByApp: StateFlow<Map<String, Map<Long, Map<String, Long>>>> =
-        sync.state.map { it.usageByApp }
+        // Per member, a child's devices added up (see UsageLedger.combined).
+        sync.state.map { it.usageByApp }.distinctUntilChanged()
+            .map { dev.walcott.sync.UsageLedger.combinedByApp(it) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Per-child daily usage ledger (see [dev.walcott.sync.UsageLedger]), for the dashboard average. */
     val usageLedgers: StateFlow<Map<String, Map<Long, Long>>> =
-        sync.state.map { it.usageHistory }
+        sync.state.map { it.usageHistory }.distinctUntilChanged()
+            .map { dev.walcott.sync.UsageLedger.combined(it) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Per-child ledger of what the filter and the rules blocked (see [dev.walcott.sync.BlockLedger]). */

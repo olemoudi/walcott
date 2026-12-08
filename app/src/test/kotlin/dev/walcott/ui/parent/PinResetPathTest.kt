@@ -93,4 +93,18 @@ class PolicyAdoptionTest {
         // Legacy children send 0; calling that "updating" would be a permanent false alarm.
         assertEquals(PolicyAdoption.UNKNOWN, policyAdoption(appliedPolicyVersion = 0, parentVersion = 12))
     }
+
+    @Test
+    fun `a member's two devices are up to date only when both are`() {
+        assertEquals(PolicyAdoption.UP_TO_DATE, leastAdopted(listOf(PolicyAdoption.UP_TO_DATE, PolicyAdoption.UP_TO_DATE)))
+        assertEquals(PolicyAdoption.PENDING, leastAdopted(listOf(PolicyAdoption.UP_TO_DATE, PolicyAdoption.PENDING)))
+        assertEquals(PolicyAdoption.AHEAD, leastAdopted(listOf(PolicyAdoption.PENDING, PolicyAdoption.AHEAD)))
+        assertEquals(PolicyAdoption.UNKNOWN, leastAdopted(emptyList()))
+    }
+
+    @Test
+    fun `a ring after the rules does not make a child pending`() {
+        // The rules went out at 12; a ring took the counter to 15.
+        assertEquals(PolicyAdoption.UP_TO_DATE, policyAdoption(appliedPolicyVersion = 12, parentVersion = 15, rulesVersion = 12))
+    }
 }
