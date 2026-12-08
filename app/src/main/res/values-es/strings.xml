@@ -306,6 +306,7 @@
     <string name="enroll_mode_fallback">Instalación simple</string>
     <string name="enroll_do_title">1 · Configurar con protección total</string>
     <string name="enroll_do_instructions">La mejor opción: borra el móvil del hijo (restablecimiento de fábrica). En la primera pantalla de bienvenida, toca la pantalla 6 veces para abrir el lector de códigos y escanea este código. Walcott se instala solo, con una protección que el hijo no puede quitar.</string>
+    <string name="enroll_do_troubleshoot">Si el móvil dice «No se puede configurar el dispositivo», restablécelo y vuelve a probar. Lo de tocar seis veces solo funciona en móviles con el asistente de configuración de Google: en uno sin servicios de Google, usa «Instalación simple» (o adb desde un ordenador). Puede que un móvil gestionado no acepte la cuenta de Google supervisada de un niño (Family Link): añádela después de la configuración o usa una cuenta de adolescente o de adulto.</string>
     <string name="pairing_step_download">1 · Instala la app</string>
     <string name="pairing_step_link">2 · Vincula el dispositivo</string>
     <string name="enroll_next">Siguiente</string>

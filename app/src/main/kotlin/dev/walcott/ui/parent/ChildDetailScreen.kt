@@ -1492,6 +1492,12 @@ private fun EnrollInstallStep(mode: EnrollMode) {
         Text(stringResource(R.string.enroll_do_instructions), style = MaterialTheme.typography.bodyMedium)
         val payload = remember(context) { DeviceOwnerProvisioning.qrPayload(context) }
         QrCard(rememberQrBitmap(payload, size = 200.dp))
+        // What goes wrong on real phones, under the code so the first read stays three steps.
+        Text(
+            stringResource(R.string.enroll_do_troubleshoot),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     } else {
         Text(stringResource(R.string.pairing_step_download), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.qr_instructions), style = MaterialTheme.typography.bodyMedium)
