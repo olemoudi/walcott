@@ -57,7 +57,6 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -125,6 +124,7 @@ import dev.walcott.ui.format.humanize
 import dev.walcott.ui.format.relativeAge
 import dev.walcott.ui.qr.rememberQrBitmap
 import dev.walcott.ui.theme.SectionAccent
+import dev.walcott.ui.components.WalcottAlertDialog
 import dev.walcott.ui.theme.Tokens
 import java.time.Duration
 import java.time.LocalDate
@@ -1134,7 +1134,7 @@ fun ChildDetailScreen(
         )
     }
     if (showInheritAll) {
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { showInheritAll = false },
             title = { Text(stringResource(R.string.override_inherit_all_title)) },
             text = { Text(stringResource(R.string.override_inherit_all_body, entry.name)) },
@@ -1782,7 +1782,9 @@ private fun UsageTodayCard(
 @Composable
 private fun HistoryCard(snapshot: ChildSnapshot, position: CardPosition = CardPosition.Single) {
     val spacing = Tokens.spacing
-    val formatter = remember { DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()) }
+    // Keyed on the app's locale, so a language changed in settings renames the days at once.
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d", locale) }
     val days = snapshot.history.sortedByDescending { it.epochDay }.take(7)
     WalcottCard(position = position) {
         Column(Modifier.padding(spacing.lg)) {
@@ -2153,7 +2155,7 @@ private fun PanicRequestCard(request: PanicRequest, onDeny: () -> Unit) {
     }
 
     if (confirming) {
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.panic_deny_action)) },
             text = { Text(stringResource(R.string.panic_deny_confirm)) },
@@ -2373,7 +2375,7 @@ private fun RemoteFixCard(
     }
 
     if (confirmRelease) {
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { confirmRelease = false },
             title = { Text(stringResource(R.string.orphan_release)) },
             text = { Text(stringResource(R.string.orphan_release_confirm, snapshot.displayName)) },
@@ -2996,7 +2998,7 @@ private fun RemoveChildDialog(
 ) {
     // Never pre-ticked on a build that cannot be released: the box is disabled there.
     var release by remember { mutableStateOf(canRelease) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.remove_child)) },
         text = {
@@ -3049,7 +3051,7 @@ private fun RemoveChildDialog(
 @Composable
 private fun RenameDialog(initial: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    WalcottAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename_child)) },
         text = {
@@ -3190,7 +3192,7 @@ private fun OldPhoneCard(
         }
     }
     freeing?.let { device ->
-        AlertDialog(
+        WalcottAlertDialog(
             onDismissRequest = { freeing = null },
             title = { Text(stringResource(R.string.orphan_release)) },
             text = { Text(stringResource(R.string.orphan_release_confirm, deviceLabel(device))) },

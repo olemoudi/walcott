@@ -1893,8 +1893,6 @@
     <string name="quick_plus_minutes">+%1$d min</string>
     <string name="quick_minutes">%1$d min</string>
     <string name="quick_hours">%1$d h</string>
-    <string name="quick_gave_time">%2$s tiene %1$d minutos más</string>
-    <!-- Replaces quick_gave_time once QuickActionsSheet uses it (the count needs a plural). -->
     <plurals name="quick_gave_time_minutes">
         <item quantity="one">%2$s tiene %1$d minuto más</item>
         <item quantity="many">%2$s tiene %1$d minutos más</item>

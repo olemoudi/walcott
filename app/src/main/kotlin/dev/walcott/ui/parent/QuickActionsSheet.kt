@@ -1,5 +1,8 @@
 package dev.walcott.ui.parent
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -275,8 +278,11 @@ fun QuickActionsSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // Scrolls: on a small phone, in landscape or with large text the rows at the bottom
+        // (ringing, lost mode, locating, the member's page) were out of reach.
         Column(
-            Modifier.padding(horizontal = spacing.lg).padding(bottom = spacing.lg)
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.lg).padding(bottom = spacing.lg)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
@@ -328,7 +334,7 @@ fun QuickActionsSheet(
                     QuickRow(Icons.Outlined.MoreTime, stringResource(R.string.quick_give_time)) {
                         BONUS_MINUTES.forEach { minutes ->
                             val label = stringResource(R.string.quick_plus_minutes, minutes)
-                            val said = stringResource(R.string.quick_gave_time, minutes, entry.name)
+                            val said = pluralStringResource(R.plurals.quick_gave_time_minutes, minutes, minutes, entry.name)
                             ActionChip(label) {
                                 viewModel.giveBonus(snapshot.deviceId, ExtraTime.ALL_APPS, minutes)
                                 done(said)
