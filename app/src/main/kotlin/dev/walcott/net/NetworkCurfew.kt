@@ -129,6 +129,7 @@ object NetworkCurfew {
                     rescued = rescued,
                     usageToday = if (counted) repository.usageNow() else emptyMap(),
                     extraTime = if (counted) repository.effectiveExtraNow() else emptyMap(),
+                    navigation = if (counted) repository.inventory.navigationPackages() else emptySet(),
                 )
             }.onFailure {
                 // Once per outage, not once per lookup: this sits in the path of every DNS query.

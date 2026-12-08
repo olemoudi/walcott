@@ -99,4 +99,17 @@ class ScreenBudgetCurfewTest {
         assertFalse(standing.windowOpen)
         assertEquals(emptySet<String>(), standing.with(setOf("com.oem.video")))
     }
+
+    @Test
+    fun `maps keep working when only the total is spent, not at bedtime`() {
+        val maps = "com.google.android.apps.maps"
+        val total = config()
+        assertTrue(maps in RuleEngine.unmanagedExemptions(total, afternoon, used(2), navigation = setOf(maps)))
+        val standing = Curfew.standing(total, browsers + maps, afternoon, usageToday = used(2), navigation = setOf(maps))
+        assertEquals(browsers, standing.packages, "the browser goes, the maps stay")
+        assertEquals(browsers, standing.with(setOf(maps)), "and lingering on the way home does not cut them either")
+
+        val night = config(bedtime = TimeWindow(LocalTime.of(16, 0), LocalTime.of(7, 0)))
+        assertFalse(maps in RuleEngine.unmanagedExemptions(night, afternoon, used(2), navigation = setOf(maps)))
+    }
 }

@@ -1126,7 +1126,11 @@ class EnforcementService : LifecycleService() {
                 // homework window allowed lost its DNS after two minutes of being used.
                 spared = dev.walcott.rules.Curfew.spared(
                     config,
-                    if (curfewWindow) RuleEngine.unmanagedExemptions(config, now, usage, extra) else emptySet(),
+                    if (curfewWindow) {
+                        RuleEngine.unmanagedExemptions(config, now, usage, extra, repo.inventory.navigationPackages())
+                    } else {
+                        emptySet()
+                    },
                 ),
             )
             if (cutOff != lastCutOff) {

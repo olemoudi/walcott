@@ -111,6 +111,31 @@ class AppInventory(private val context: Context) {
         return browsers
     }
 
+    @Volatile private var navigation: Set<String> = emptySet()
+    @Volatile private var navigationReadAt = 0L
+
+    /**
+     * The apps that find a way somewhere: whoever opens a `geo:` place and Google's turn-by-turn
+     * scheme. Spared by a spent day's total (see RuleEngine.unmanagedExemptions). Cached and
+     * dropped like [browserPackages].
+     */
+    fun navigationPackages(): Set<String> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (navigationReadAt == 0L || now - navigationReadAt > REACH_OUT_TTL_MS) {
+            val readAs = generation.get()
+            val fresh = runCatching {
+                listOf("geo:0,0?q=home", "google.navigation:q=home").flatMap { uri ->
+                    pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)), 0)
+                        .mapNotNull { it.activityInfo?.packageName }
+                }.filterTo(mutableSetOf()) { it != RESOLVER_PACKAGE && it != ownPackage }
+            }.getOrDefault(emptySet())
+            if (generation.get() != readAs) return fresh
+            navigation = fresh
+            navigationReadAt = now
+        }
+        return navigation
+    }
+
     private fun readBrowsers(): Set<String> = runCatching {
         val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.fromParts("http", "", null))
             .addCategory(Intent.CATEGORY_BROWSABLE)
@@ -177,6 +202,8 @@ class AppInventory(private val context: Context) {
         // browser un-cut through tonight's window.
         browsers = emptySet()
         browsersReadAt = 0L
+        navigation = emptySet()
+        navigationReadAt = 0L
         // And whatever runs the phone: a keyboard or alarm clock just installed is one already.
         infrastructureReadAt = 0L
     }

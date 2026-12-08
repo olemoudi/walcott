@@ -153,18 +153,24 @@ object RuleEngine {
     /**
      * What [shutForUnmanaged] leaves open: what the running window allows, or — when only the
      * day's total is spent — the apps the total never reaches ([AppPolicy.unlimited], the ones
-     * the family marked "never limit this"). Essentials and the messaging app are spared by the
-     * caller, as they are at bedtime.
+     * the family marked "never limit this") and the phone's [navigation] apps. Essentials and the
+     * messaging app are spared by the caller, as they are at bedtime.
+     *
+     * Navigation only for the total, because the total runs out at any hour: a child finding
+     * their way home at six in the evening is not the evening carrying on, and maps that lose
+     * their network mid-route is a rule doing harm nobody chose. Bedtime is a decision about the
+     * night, and keeps them.
      */
     fun unmanagedExemptions(
         config: FamilyConfig,
         now: LocalDateTime,
         usageToday: Map<String, Duration> = emptyMap(),
         extraTime: Map<String, Duration> = emptyMap(),
+        navigation: Set<String> = emptySet(),
     ): Set<String> = when {
         deviceWideBlock(config, now) != null -> windowExemptions(config, now)
         screenBudgetSpent(config, now, usageToday, extraTime) ->
-            config.perAppPolicies.filterValues { it.unlimited }.keys
+            config.perAppPolicies.filterValues { it.unlimited }.keys + navigation
         else -> emptySet()
     }
 
