@@ -1847,6 +1847,8 @@
     <string name="req_notification_access_body">Tu familia ha pedido guardar un registro de lo que llega a este móvil, para poder responder «¿ha llegado?» sin que tengas que leerles la pantalla. Solo tú puedes darlo. Si Android dice que el ajuste está restringido, abre la información de la app de Walcott, toca ⋮, elige «Permitir ajustes restringidos» y vuelve a intentarlo.</string>
     <string name="req_dnd_access_title">Permite a Walcott quitar el modo No molestar</string>
     <string name="req_dnd_access_body">Tu familia ha pedido que este móvil siga sonando para poder localizarte siempre. El modo No molestar silencia las llamadas igualmente, y solo tú puedes permitir que Walcott lo quite. Si Android dice que el ajuste está restringido, abre la información de la app de Walcott, toca ⋮, elige «Permitir ajustes restringidos» y vuelve a intentarlo.</string>
+    <string name="req_install_unknown_title">Permite que Walcott se actualice</string>
+    <string name="req_install_unknown_body">Las actualizaciones de Walcott no llegan desde una tienda de apps, así que Android pide permitirlas una vez: activa «Permitir de esta fuente». Hasta entonces, cada actualización se queda esperando.</string>
 
     <string name="restriction_group_tamper">Manipulación</string>
     <string name="restriction_group_settings">Ajustes que se cambian sin querer</string>

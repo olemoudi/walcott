@@ -57,6 +57,7 @@ object DeviceSetupProbe {
             assistedWithoutRules = settings != null &&
                 settings.isAssistedMember(identity?.childId) &&
                 !settings.toFamilyConfig(emptySet()).hasAnyRule,
+            unknownAppsAllowed = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(true),
             oemKillsApps = OemPowerSettings.thisPhone() != null,
             oemBackgroundVisited = runCatching { DeviceSetupStore(context).oemBackgroundVisitedAt.first() > 0L }
                 .getOrDefault(true),
@@ -130,6 +131,9 @@ object DeviceSetupProbe {
             // The list of apps with Do Not Disturb access; like the listener list, there is no
             // per-app page to link to.
             DeviceRequirement.DND_ACCESS -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            // This app's own switch in "Install unknown apps".
+            DeviceRequirement.INSTALL_UNKNOWN_APPS ->
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             DeviceRequirement.BATTERY_OPTIMIZATION ->
                 // The list, not the permission-gated direct prompt: no extra permission needed.
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)

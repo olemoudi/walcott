@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Timer
@@ -409,6 +410,7 @@ internal fun iconFor(requirement: DeviceRequirement): ImageVector = when (requir
     DeviceRequirement.WEB_FILTER -> Icons.Outlined.Language
     DeviceRequirement.LOCATION_PERMISSION, DeviceRequirement.LOCATION_SERVICE -> Icons.Outlined.LocationOff
     DeviceRequirement.DND_ACCESS -> Icons.Outlined.DoNotDisturbOn
+    DeviceRequirement.INSTALL_UNKNOWN_APPS -> Icons.Outlined.SystemUpdate
     DeviceRequirement.BATTERY_OPTIMIZATION -> Icons.Outlined.BatteryAlert
     DeviceRequirement.BACKGROUND_RESTRICTION -> Icons.Outlined.BatteryAlert
     DeviceRequirement.OEM_BACKGROUND -> Icons.Outlined.RestartAlt

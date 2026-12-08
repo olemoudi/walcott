@@ -94,6 +94,18 @@ enum class DeviceRequirement(
     ),
 
     /**
+     * Child without Device Owner: "Install unknown apps" for Walcott, which is how its own
+     * updates get onto the phone. A Device Owner installs silently and needs nothing; anywhere
+     * else, without it, every update stopped at a settings screen nobody had been told about,
+     * and the phone quietly stayed on the build it was enrolled with.
+     */
+    INSTALL_UNKNOWN_APPS(
+        critical = false,
+        titleRes = R.string.req_install_unknown_title,
+        bodyRes = R.string.req_install_unknown_body,
+    ),
+
+    /**
      * Both: "Restricted" in the app's own battery settings — one tap, on the screen that just
      * told somebody how much battery Walcott uses.
      *
@@ -190,6 +202,8 @@ data class DeviceFacts(
      * availability: an adult the family HAS given a bedtime needs the blocker like anybody else.
      */
     val assistedWithoutRules: Boolean = false,
+    /** Android lets Walcott install its own updates here (`canRequestPackageInstalls`). */
+    val unknownAppsAllowed: Boolean = true,
     /** This phone's maker runs its own app killer (see OemPowerSettings). */
     val oemKillsApps: Boolean = false,
     /** Someone has opened that maker's settings for Walcott from here (see DeviceSetupStore). */
@@ -251,6 +265,8 @@ object DeviceSetup {
                 if (!facts.deviceOwner) applicable += DeviceRequirement.LOCATION_PERMISSION
                 applicable += DeviceRequirement.LOCATION_SERVICE
             }
+            // A Device Owner updates itself silently; anywhere else the update needs this.
+            if (!facts.deviceOwner) applicable += DeviceRequirement.INSTALL_UNKNOWN_APPS
         }
         // Battery optimisation is the system's to decide on a fully managed device: Settings
         // lists Walcott as "Battery optimization not available" and offers no switch, because
@@ -277,6 +293,7 @@ object DeviceSetup {
         DeviceRequirement.LOCATION_PERMISSION -> facts.locationPermissionGranted
         DeviceRequirement.LOCATION_SERVICE -> facts.locationServiceEnabled
         DeviceRequirement.DND_ACCESS -> facts.dndAccessGranted
+        DeviceRequirement.INSTALL_UNKNOWN_APPS -> facts.unknownAppsAllowed
         DeviceRequirement.BATTERY_OPTIMIZATION -> facts.ignoringBatteryOptimizations
         DeviceRequirement.BACKGROUND_RESTRICTION -> !facts.backgroundRestricted
         DeviceRequirement.OEM_BACKGROUND -> facts.oemBackgroundVisited
