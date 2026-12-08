@@ -1330,7 +1330,7 @@
     </plurals>
     <string name="restriction_gap_child">Algunas protecciones están encendidas pero no en vigor en este móvil: %1$s</string>
     <string name="restriction_gap_mobile_data">Ese móvil tiene los datos móviles apagados, y bloquear los ajustes de red le quitaría la pantalla donde se vuelven a encender, así que se ha dejado sin bloquear. Enciende ahí los datos móviles y esto se aplica solo.</string>
-    <string name="restriction_gap_location">Si la ubicación está desactivada en ese móvil, actívala allí: en Android 10 Walcott no puede hacerlo por sí mismo, así que deja el ajuste sin bloquear antes que bloquearlo apagado.</string>
+    <string name="restriction_gap_location">Si la ubicación está desactivada en ese móvil, actívala allí: Walcott deja el ajuste sin bloquear antes que bloquearlo apagado, y lo bloquea en cuanto la ubicación esté activada.</string>
     <string name="restriction_unavailable">No disponible en Android %1$s</string>
     <plurals name="downtime_child">
         <item quantity="one">Walcott no estuvo funcionando en este móvil durante %1$d minuto mientras se usaba (%2$s), así que no se aplicó ninguna regla. Puede que el fabricante lo esté cerrando: en el móvil, deja que Walcott se inicie automáticamente; su lista de configuración indica dónde.</item>

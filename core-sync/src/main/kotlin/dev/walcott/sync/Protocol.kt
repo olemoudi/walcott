@@ -1115,9 +1115,9 @@ data class ChildSnapshot(
     val sdkInt: Int = 0,
     val androidRelease: String = "",
     /**
-     * Device-protection keys (from `DeviceRestrictions`) this phone's Android cannot honour in
-     * full — the default-apps lock before Android 14, the Wi-Fi on/off half before 13 — so the
-     * parent's switch can say so instead of looking like it works. Empty from a child before 170.
+     * Device-protection keys (from `DeviceRestrictions`) this phone's Android cannot honour at
+     * all — the default-apps lock before Android 14 — so the parent's switch can say so instead
+     * of looking like it works. Empty from a child before 170.
      */
     val unavailableKeys: List<String> = emptyList(),
     /**

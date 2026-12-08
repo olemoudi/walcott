@@ -1333,7 +1333,7 @@
     </plurals>
     <string name="restriction_gap_child">Some protections are switched on but not in force on this phone: %1$s</string>
     <string name="restriction_gap_mobile_data">Mobile data is off on that phone, and locking the mobile settings would take away the screen where anybody turns it back on — so it has been left unlocked. Switch mobile data on there and this applies itself.</string>
-    <string name="restriction_gap_location">If location is switched off on that phone, switch it on there: on Android 10 Walcott cannot do it itself, so it leaves the setting unlocked rather than lock it off.</string>
+    <string name="restriction_gap_location">If location is switched off on that phone, switch it on there: Walcott leaves the setting unlocked rather than lock it off, and locks it once location is on.</string>
     <string name="restriction_unavailable">Not available on Android %1$s</string>
     <plurals name="downtime_child">
         <item quantity="one">Walcott wasn\'t running on this phone for %1$d minute while it was in use (%2$s), so no rule applied. The phone\'s maker may be closing it: on the phone, let Walcott start automatically — its setup list shows where.</item>

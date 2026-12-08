@@ -136,10 +136,8 @@ class DeviceRestrictionsTest {
 
     @Test
     fun `the locks an older Android cannot honour are named, and nothing else`() {
-        assertEquals(
-            setOf(DeviceRestrictions.KEY_DEFAULT_APPS, DeviceRestrictions.KEY_WIFI),
-            DeviceRestrictions.unavailableKeys(29),
-        )
+        // The Wi-Fi lock still locks the networks below 13, so it is not flagged.
+        assertEquals(setOf(DeviceRestrictions.KEY_DEFAULT_APPS), DeviceRestrictions.unavailableKeys(29))
         assertEquals(setOf(DeviceRestrictions.KEY_DEFAULT_APPS), DeviceRestrictions.unavailableKeys(33))
         assertEquals(emptySet<String>(), DeviceRestrictions.unavailableKeys(34))
         assertEquals(emptySet<String>(), DeviceRestrictions.unavailableKeys(36))
