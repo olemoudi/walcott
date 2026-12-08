@@ -476,6 +476,8 @@ data class SyncState(
      */
     val clockAnchorZone: String = "",
     val zoneShiftMs: Long = 0,
+    /** The zone seen on the last look, so a zone the network changes is told from one standing still. */
+    val clockLastZone: String = "",
     /**
      * What the rules have just done here, waiting to be seen by the parent (see [ChildEvent]).
      * Bounded by [ChildEventLog]; there is no acknowledgement, the parent folds each in by id.

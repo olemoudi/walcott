@@ -2929,30 +2929,26 @@ class SyncManager(
 
     /**
      * Child, from the enforcement loop: has the time zone been picked by hand? See
-     * [ClockGuard.zoneShiftMs] for why the wall clock cannot see it and
-     * [ClockGuard.zoneChangeIsTampering] for why travel is not it. A zone set by the network is
-     * taken as right and becomes the anchor; one picked by hand is measured against the anchor,
-     * and putting it back (or turning automatic time zone on) clears it.
+     * [ClockGuard.zoneShiftMs] for why the wall clock cannot see it and [ClockGuard.judgeZone] for
+     * what moves the reference: only a zone the network changes, coming back to it, or the
+     * parent's PIN (see clearClockVerdict) — never automatic zone merely being switched on.
      */
     private suspend fun checkTimeZone() {
         val zone = java.util.TimeZone.getDefault().id
-        val fromNetwork = autoZoneOn()
         val s = syncStore.current()
-        val shift = if (fromNetwork) 0L else ClockGuard.zoneShiftMs(s.clockAnchorZone, zone, System.currentTimeMillis()) ?: 0L
-        val tampering = ClockGuard.zoneChangeIsTampering(shift, fromNetwork)
-        val reanchor = s.clockAnchorZone.isBlank() || (!tampering && s.clockAnchorZone != zone)
-        val recorded = if (tampering) shift else 0L
-        if (!reanchor && recorded == s.zoneShiftMs) return
-        val flipped = ClockGuard.isTampered(recorded) != ClockGuard.isTampered(s.zoneShiftMs)
+        val verdict = ClockGuard.judgeZone(s.clockAnchorZone, s.clockLastZone, zone, autoZoneOn(), System.currentTimeMillis())
+        if (verdict.anchorZone == s.clockAnchorZone && verdict.lastZone == s.clockLastZone && verdict.shiftMs == s.zoneShiftMs) return
+        val flipped = ClockGuard.isTampered(verdict.shiftMs) != ClockGuard.isTampered(s.zoneShiftMs)
         syncStore.update {
             it.copy(
-                clockAnchorZone = if (reanchor) zone else it.clockAnchorZone,
-                zoneShiftMs = recorded,
+                clockAnchorZone = verdict.anchorZone,
+                clockLastZone = verdict.lastZone,
+                zoneShiftMs = verdict.shiftMs,
                 childVersion = if (flipped) it.childVersion + 1 else it.childVersion,
             )
         }
         if (flipped) {
-            dev.walcott.debug.DebugLog.w(TAG, "time zone now $zone, ${recorded / 60_000} min from the last one known right")
+            dev.walcott.debug.DebugLog.w(TAG, "time zone now $zone, ${verdict.shiftMs / 60_000} min from the last one known right")
             runCatching { publishSelf() }
         }
     }
