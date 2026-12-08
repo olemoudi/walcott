@@ -246,6 +246,14 @@ object DeviceRestrictions {
     fun locksOutOfMobileData(simReady: Boolean, mobileDataEnabled: Boolean): Boolean =
         simReady && !mobileDataEnabled
 
+    /**
+     * Whether locking location would lock it OFF: below Android 11, where nothing switches system
+     * location on once `DISALLOW_CONFIG_LOCATION` is in force, with location still off after the
+     * attempt to switch it on. From Android 11 the admin call switches it on past the lock.
+     */
+    fun locksLocationOff(sdkInt: Int, locationOn: Boolean): Boolean =
+        sdkInt < Build.VERSION_CODES.R && !locationOn
+
     /** [enabledKeys] minus the install block while a PIN-gated exemption window is open. */
     fun effectiveKeys(enabledKeys: Set<String>, installExemptUntilMs: Long, nowMs: Long): Set<String> =
         if (nowMs < installExemptUntilMs) enabledKeys - KEY_INSTALLS else enabledKeys
@@ -278,7 +286,20 @@ object DeviceRestrictions {
                 "not locking the mobile settings: this phone's mobile data is off and the lock would close the way back",
             )
         }
-        val effective = if (stranding) asked - KEY_MOBILE_NETWORKS else asked
+        // Android 10 only (see [locksLocationOff]): location goes on before it is locked, here,
+        // because there is no call that switches it on past the lock afterwards. If it will not
+        // go on, the lock is held back like the mobile one: locked off is worse than unlocked.
+        val locationStuckOff = KEY_LOCATION in asked && locksLocationOff(
+            Build.VERSION.SDK_INT,
+            locationOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
+                dev.walcott.location.LocationPolicy.turnLocationOn(context, dpm, admin),
+        )
+        if (locationStuckOff) {
+            dev.walcott.debug.DebugLog.w(TAG, "not locking location: it is off and this Android cannot switch it on")
+        }
+        val effective = asked -
+            (if (stranding) setOf(KEY_MOBILE_NETWORKS) else emptySet()) -
+            (if (locationStuckOff) setOf(KEY_LOCATION) else emptySet())
 
         // Every write below is made only when the system says the state differs. This runs from
         // the policy observer and from the watchdog every fifteen minutes, and it used to issue
@@ -323,7 +344,9 @@ object DeviceRestrictions {
             }
         }
         // What the system would not do, plus what this phone would not ask it to.
-        val refused = refusedFeatures(dpm, admin, effective) + if (stranding) setOf(KEY_MOBILE_NETWORKS) else emptySet()
+        val refused = refusedFeatures(dpm, admin, effective) +
+            (if (stranding) setOf(KEY_MOBILE_NETWORKS) else emptySet()) +
+            (if (locationStuckOff) setOf(KEY_LOCATION) else emptySet())
         if (refused.isNotEmpty()) {
             dev.walcott.debug.DebugLog.w(TAG, "restrictions not in force after applying: ${refused.sorted().joinToString()}")
         }
@@ -332,9 +355,7 @@ object DeviceRestrictions {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // Skip when location is already on: each admin setLocationEnabled(true) re-posts the
             // system's "enabled by your admin" notification, and apply() runs on every policy sync.
-            if (KEY_LOCATION in enabledKeys && !dev.walcott.location.LocationPolicy.locationEnabled(context)) {
-                runCatching { dpm.setLocationEnabled(admin, true) }
-            }
+            if (KEY_LOCATION in enabledKeys) dev.walcott.location.LocationPolicy.turnLocationOn(context, dpm, admin)
             if (KEY_DATETIME in enabledKeys) {
                 runCatching { dpm.setAutoTimeEnabled(admin, true) }
                 runCatching { dpm.setAutoTimeZoneEnabled(admin, true) }

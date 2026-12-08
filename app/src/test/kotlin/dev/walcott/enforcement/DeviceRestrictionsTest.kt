@@ -122,4 +122,15 @@ class DeviceRestrictionsTest {
         assertFalse(DeviceRestrictions.locksOutOfMobileData(simReady = false, mobileDataEnabled = false))
         assertFalse(DeviceRestrictions.locksOutOfMobileData(simReady = false, mobileDataEnabled = true))
     }
+
+    @Test
+    fun `on Android 10 location is locked only once it is on`() {
+        // Android 10 has no admin call that switches location on past DISALLOW_CONFIG_LOCATION,
+        // so "Keep location on" used to lock it OFF on a phone whose child had switched it off.
+        assertTrue(DeviceRestrictions.locksLocationOff(sdkInt = 29, locationOn = false))
+        assertFalse(DeviceRestrictions.locksLocationOff(sdkInt = 29, locationOn = true))
+        // From Android 11 the lock never strands it: setLocationEnabled works past it.
+        assertFalse(DeviceRestrictions.locksLocationOff(sdkInt = 30, locationOn = false))
+        assertFalse(DeviceRestrictions.locksLocationOff(sdkInt = 36, locationOn = false))
+    }
 }

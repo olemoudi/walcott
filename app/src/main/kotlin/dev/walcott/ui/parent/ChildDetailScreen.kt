@@ -1988,6 +1988,16 @@ private fun RestrictionGapCard(keys: List<String>) {
                         modifier = Modifier.padding(top = spacing.xs),
                     )
                 }
+                // The other lock held back on purpose: Android 10 cannot switch location on past
+                // it (see DeviceRestrictions.locksLocationOff).
+                if (dev.walcott.enforcement.DeviceRestrictions.KEY_LOCATION in keys) {
+                    Text(
+                        stringResource(R.string.restriction_gap_location),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = color,
+                        modifier = Modifier.padding(top = spacing.xs),
+                    )
+                }
             }
         }
     }

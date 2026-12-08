@@ -58,10 +58,34 @@ object LocationPolicy {
         // Only flip location on when it is actually off: every admin setLocationEnabled(true)
         // re-posts the system's "location enabled by your admin" notification, and this runs on
         // every service (re)start, so calling it unconditionally spammed the child with it.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !locationEnabled(context)) {
-            runCatching { dpm.setLocationEnabled(admin, true) }
-        }
+        turnLocationOn(context, dpm, admin)
     }
+
+    /**
+     * Switches system location on if it is off, as the Device Owner [admin]; answers whether it is
+     * on afterwards. Only when it is off: every admin setLocationEnabled(true) re-posts the
+     * system's "location enabled by your admin" notification.
+     *
+     * Android 10 has no setLocationEnabled. Its way to the same state is the secure setting a
+     * device owner may still write there (deprecated from Android 11, which has the call). Without
+     * it "Keep location on" only ever locked location in whatever state it was — off, on a phone
+     * whose child had switched it off before the lock went on.
+     */
+    fun turnLocationOn(context: Context, dpm: DevicePolicyManager, admin: android.content.ComponentName): Boolean {
+        if (locationEnabled(context)) return true
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                dpm.setLocationEnabled(admin, true)
+            } else {
+                // Settings.Secure.LOCATION_MODE_HIGH_ACCURACY, deprecated (and absent from newer stubs' intent).
+                @Suppress("DEPRECATION")
+                dpm.setSecureSetting(admin, android.provider.Settings.Secure.LOCATION_MODE, LOCATION_MODE_HIGH_ACCURACY)
+            }
+        }.onFailure { dev.walcott.debug.DebugLog.w("WalcottLocation", "could not switch location on", it) }
+        return locationEnabled(context)
+    }
+
+    private const val LOCATION_MODE_HIGH_ACCURACY = "3"
 
     /** Whether system location is currently on (the admin toggle is only needed when it isn't). */
     fun locationEnabled(context: Context): Boolean = runCatching {
