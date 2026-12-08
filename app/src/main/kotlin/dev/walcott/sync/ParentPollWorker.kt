@@ -50,17 +50,11 @@ object ParentPoll {
         for (message in messages) family.syncManager.applyIncoming(message.body, message.timeSec)
         if (messages.isNotEmpty()) DebugLog.i(TAG, "poll applied ${messages.size} message(s) to ${family.id}")
 
-        // The family's backups, on the same cadence: a cheap GET each, and the only way a parent
-        // hears a child that has switched to one (see RelayFailover). A backup never read before
-        // is read from the same window a child's first connection reads.
-        for (backup in id.relayPlan.backups(id.ntfyServer)) {
-            val cursor = family.syncManager.relayCursor(backup.url)
-            val from = if (cursor > 0) cursor else System.currentTimeMillis() / 1000 - NtfyTransport.MAX_BACKLOG_SEC
-            val fromBackup = poll(client, backup.url, id.topic, from.toString(), backup.token)
-            for (message in fromBackup) family.syncManager.applyIncoming(message.body, message.timeSec, relay = backup.url)
-            if (fromBackup.isNotEmpty()) DebugLog.i(TAG, "poll applied ${fromBackup.size} message(s) from ${backup.url}")
-        }
+        // The primary's silence, whether to ask the family to choose another relay, and a switch in
+        // progress: all on this alarm. Nothing here touches a backup or a mirror outside a switch.
         family.syncManager.tickPrimaryQuiet()
+        runCatching { family.syncManager.checkRelaySwitchPrompt() }.onFailure { DebugLog.w(TAG, "relay prompt check failed", it) }
+        runCatching { family.syncManager.advanceRelaySwitch() }.onFailure { DebugLog.w(TAG, "relay switch step failed", it) }
     }
 
     /** One poll of [topic] on [server] from [since], with what it says about the relay written down. */

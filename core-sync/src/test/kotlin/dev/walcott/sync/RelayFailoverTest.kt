@@ -4,138 +4,16 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-/** When a phone starts listening to backup relays, when it goes further down the list, and when it stops. */
+/** How a relay's silence is counted: over this phone's time online only. */
 class RelayFailoverTest {
 
     private val hour = 60 * 60 * 1000L
     private val t0 = 1_800_000_000_000L
-    private val primary = "https://ntfy.sh"
-
-    private fun step(
-        state: RelayFailover.ChildFailover,
-        nowMs: Long,
-        primaryParentMs: Long = 0,
-        primaryRefusing: Boolean = false,
-        backupParentMs: List<Long> = listOf(0, 0),
-        lastOfflineMs: Long = 0,
-    ) = RelayFailover.childNext(state, primary, backupParentMs, primaryParentMs, primaryRefusing, lastOfflineMs, nowMs)
-
-    /** Half-hourly heartbeats from [from] to [to] (inclusive), as the phone's alarm runs them. */
-    private fun run(
-        state: RelayFailover.ChildFailover,
-        from: Long,
-        to: Long,
-        primaryParentMs: (Long) -> Long = { 0 },
-        backupParentMs: (Long) -> List<Long> = { listOf(0, 0) },
-        lastOfflineMs: (Long) -> Long = { 0 },
-    ): RelayFailover.ChildFailover {
-        var s = state
-        var t = from
-        while (t <= to) {
-            s = step(s, t, primaryParentMs = primaryParentMs(t), backupParentMs = backupParentMs(t), lastOfflineMs = lastOfflineMs(t))
-            t += hour / 2
-        }
-        return s
-    }
 
     @Test
-    fun `a primary that carries the parent never switches a backup on`() {
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 48 * hour, primaryParentMs = { it - 20 * 60_000 })
-        assertEquals(0, s.depth)
-    }
-
-    @Test
-    fun `the first backup comes on after four quiet hours`() {
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 3 * hour + 30 * 60_000)
-        assertEquals(0, s.depth)
-        assertEquals(1, step(s, t0 + 4 * hour).depth)
-    }
-
-    @Test
-    fun `a relay that answers but never carries the parent is left all the same`() {
-        // Keepalives are no use when the parent's snapshots never come through (its quota spent,
-        // writes refused): what counts is the parent arriving.
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 4 * hour, primaryParentMs = { 0 })
-        assertEquals(1, s.depth)
-    }
-
-    @Test
-    fun `a primary refusing this phone's publishes is left at once`() {
-        val s = step(step(RelayFailover.ChildFailover(), t0), t0 + hour / 2, primaryRefusing = true)
-        assertEquals(1, s.depth)
-    }
-
-    @Test
-    fun `time offline pauses the count instead of starting it again`() {
-        // A blip offline every hour: before, each one restarted the four hours, and a phone like
-        // that never failed over. The intervals that saw the blip are not counted; the rest are.
-        val tenMin = 10 * 60_000L
-        val blips = { t: Long -> Math.floorDiv(t - t0 - tenMin, hour).let { k -> if (k < 0) 0L else t0 + k * hour + tenMin } }
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 10 * hour, lastOfflineMs = blips)
-        assertEquals(1, s.depth)
-    }
-
-    @Test
-    fun `a long time offline counts for nothing`() {
-        val offlineUntil = t0 + 6 * hour
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 6 * hour, lastOfflineMs = { minOf(it, offlineUntil) })
-        assertEquals(0, s.depth)
-        assertEquals(0L, s.primaryQuiet.ms)
-    }
-
-    @Test
-    fun `the next backup comes on only when the one before it is quiet too`() {
-        var s = run(RelayFailover.ChildFailover(), t0, t0 + 4 * hour)
-        assertEquals(1, s.depth)
-        // The parent comes through backup 1: stay on it.
-        s = run(s, t0 + 4 * hour + hour / 2, t0 + 12 * hour, backupParentMs = { listOf(it - 60_000, 0) })
-        assertEquals(1, s.depth)
-        // Backup 1 quiet for four hours: try backup 2.
-        s = run(s, t0 + 12 * hour + hour / 2, t0 + 16 * hour + hour / 2, backupParentMs = { listOf(t0 + 12 * hour, 0) })
-        assertEquals(2, s.depth)
-        // And there is no third.
-        assertEquals(2, run(s, t0 + 17 * hour, t0 + 40 * hour).depth)
-    }
-
-    @Test
-    fun `backups are dropped once the primary has carried the parent for a day`() {
-        var s = run(RelayFailover.ChildFailover(), t0, t0 + 4 * hour)
-        val back = t0 + 10 * hour
-        s = run(s, back, back + 23 * hour, primaryParentMs = { it })
-        assertEquals(1, s.depth)
-        assertEquals(back, s.primaryBackSinceMs)
-        s = step(s, back + 24 * hour, primaryParentMs = back + 24 * hour)
-        assertEquals(0, s.depth)
-    }
-
-    @Test
-    fun `a primary that goes quiet again starts the day over`() {
-        var s = run(RelayFailover.ChildFailover(), t0, t0 + 4 * hour)
-        val back = t0 + 10 * hour
-        s = run(s, back, back + 10 * hour, primaryParentMs = { it })
-        s = run(s, back + 10 * hour + hour / 2, back + 14 * hour + hour / 2, primaryParentMs = { back + 10 * hour })
-        assertEquals(0L, s.primaryBackSinceMs)
-        assertEquals(true, s.depth >= 1)
-    }
-
-    @Test
-    fun `a new primary starts a new watch`() {
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 4 * hour)
-        val moved = RelayFailover.childNext(s, "https://relay.example.org", listOf(0, 0), 0, false, 0, t0 + 5 * hour)
-        assertEquals(0, moved.depth)
-        assertEquals(0L, moved.primaryQuiet.ms)
-    }
-
-    @Test
-    fun `no backups, nothing to switch on`() {
-        val s = run(RelayFailover.ChildFailover(), t0, t0 + 99 * hour, backupParentMs = { emptyList() })
-        assertEquals(0, s.depth)
-    }
-
-    @Test
-    fun `a clock moved back starts the count again instead of counting negative time`() {
-        val q = RelayFailover.tick(RelayFailover.Quiet(3 * hour, t0 + 10 * hour), 0, 0, t0)
-        assertEquals(RelayFailover.Quiet(0, t0), q)
+    fun `a first tick, or a clock moved back, starts from nothing`() {
+        assertEquals(RelayFailover.Quiet(0, t0), RelayFailover.tick(RelayFailover.Quiet(), 0, 0, t0))
+        assertEquals(RelayFailover.Quiet(0, t0), RelayFailover.tick(RelayFailover.Quiet(3 * hour, t0 + 10 * hour), 0, 0, t0))
     }
 
     @Test
@@ -145,27 +23,15 @@ class RelayFailoverTest {
     }
 
     @Test
-    fun `a re-connection code switches every backup on at once`() {
-        val s = RelayFailover.childAllOn(RelayFailover.ChildFailover(), primary, backups = 3, nowMs = t0)
-        assertEquals(3, s.depth)
-        assertEquals(t0, s.activeSinceMs)
-    }
-
-    @Test
-    fun `the parent publishes where the family was heard this week, or everywhere once its primary is silent`() {
-        val backups = listOf("https://a.example", "https://b.example", "https://c.example")
-        val heard = mapOf("https://a.example" to t0 - 6 * 24 * hour, "https://b.example" to t0 - 8 * 24 * hour)
-        assertEquals(listOf("https://a.example"), RelayFailover.parentTargets(backups, heard, primarySilent = false, nowMs = t0))
-        assertEquals(backups, RelayFailover.parentTargets(backups, heard, primarySilent = true, nowMs = t0))
-        assertEquals(emptyList<String>(), RelayFailover.parentTargets(backups, emptyMap(), primarySilent = false, nowMs = t0))
-    }
-
-    @Test
-    fun `a primary that keeps its socket but refuses the parent's publishes counts as silent`() {
-        val refusing = RelayHealth().published(t0).failed(RelayFailure.QUOTA, t0 + hour).proven(t0 + 2 * hour)
-        assertEquals(true, RelayFailover.parentPrimarySilent(RelayFailover.Quiet(), refusing))
-        assertEquals(false, RelayFailover.parentPrimarySilent(RelayFailover.Quiet(), refusing.published(t0 + 3 * hour)))
-        assertEquals(true, RelayFailover.parentPrimarySilent(RelayFailover.Quiet(4 * hour, t0), RelayHealth().proven(t0)))
+    fun `time offline pauses the count instead of starting it again`() {
+        var q = RelayFailover.tick(RelayFailover.Quiet(), 0, 0, t0)
+        q = RelayFailover.tick(q, 0, 0, t0 + hour)
+        // Offline at some moment in the next hour: that hour is not counted, the first one stays.
+        q = RelayFailover.tick(q, 0, t0 + hour + 60_000, t0 + 2 * hour)
+        assertEquals(hour, q.ms)
+        q = RelayFailover.tick(q, 0, t0 + hour + 60_000, t0 + 5 * hour)
+        assertEquals(4 * hour, q.ms)
+        assertEquals(true, q.silent)
     }
 }
 

@@ -56,15 +56,9 @@ class StaleChildWorker(context: Context, params: WorkerParameters) : CoroutineWo
         // wrong story — the phones are still enforcing, it is the channel that is gone. They are
         // only held back, not marked as sent, so a phone still silent once the relay is back
         // alerts then.
+        // (The notice itself — choose another relay — is the catch-up alarm's: see
+        // SyncManager.checkRelaySwitchPrompt.)
         val outage = relayOutage(family, state, now)
-        if ((outage?.name ?: "") != state.relayOutageNotified) {
-            if (outage != null) {
-                SyncNotifications.notifyRelayOutage(context, label, refused = outage == RelayOutage.Reason.REFUSED)
-            } else {
-                SyncNotifications.cancelRelayOutage(context)
-            }
-            syncStore.update { it.copy(relayOutageNotified = outage?.name ?: "") }
-        }
         val toAlert = if (outage != null) emptyMap() else Staleness.devicesToAlert(state.lastSeen, state.staleNotifiedLastSeen, now)
         for ((deviceId, seenMs) in toAlert) {
             val snapshot = state.children.firstOrNull { it.deviceId == deviceId }

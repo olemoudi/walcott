@@ -2332,10 +2332,10 @@
     <string name="play_store_name">Google Play</string>
 
     <!-- Backup relays, relay outages and re-connection codes (0.121) -->
-    <string name="relay_outage_title">Your family\'s relay isn\'t working</string>
-    <string name="relay_outage_title_family">%1$s: the relay isn\'t working</string>
-    <string name="relay_outage_refused">The relay is refusing your family — it may now need an account. The phones keep the last rules they received, and a child who needs something can be given a rescue code. Add a backup server or show the re-connection code in settings.</string>
-    <string name="relay_outage_unreachable">The relay can\'t be reached. The phones keep the last rules they received, and a child who needs something can be given a rescue code. Add a backup server in settings.</string>
+    <string name="relay_outage_title">%1$s isn\'t working</string>
+    <string name="relay_outage_title_family">%1$s: %2$s isn\'t working</string>
+    <string name="relay_outage_refused">It is refusing your family — it may now need an account. Choose a backup server so the phones can reach each other again. Until then they keep their last rules, and a child who needs something can be given a rescue code.</string>
+    <string name="relay_outage_unreachable">It can\'t be reached. Choose a backup server so the phones can reach each other again. Until then they keep their last rules, and a child who needs something can be given a rescue code.</string>
     <string name="channel_offline_title_no_network">This phone is offline</string>
     <string name="channel_offline_desc_no_network">Nothing has arrived since %1$s. Rules and requests will catch up when the connection comes back.</string>
     <string name="channel_offline_title_refused">Your family\'s server is refusing this phone</string>
@@ -2358,7 +2358,7 @@
     <string name="lost_mode_pin_body">The message comes off the lock screen and the phone stops sending where it is every minute.</string>
     <string name="lost_mode_pin_confirm">Turn off</string>
     <string name="relay_backups_title">Backup servers</string>
-    <string name="relay_backups_desc">If this server stops working, your phones meet on a backup instead. They switch over by themselves after a few hours without it.</string>
+    <string name="relay_backups_desc">Your own servers, offered first if you ever have to move the family off this one.</string>
     <string name="relay_backup_add">Add a backup server</string>
     <string name="relay_backup_remove">Remove %1$s</string>
     <string name="relay_backup_add_title">Add a backup server</string>
@@ -2380,4 +2380,38 @@
     <string name="relay_repoint_title">Re-connection code</string>
     <string name="relay_repoint_body">For a phone that can no longer reach the family: on it, open Walcott and tap “Scan a re-connection code”. It tells the phone which servers your family uses now. It can\'t change any rule or free the phone.</string>
     <string name="relay_error_too_old">These phones need to update Walcott before the family can move: %1$s</string>
+
+    <!-- Switching relay when the family's own dies (0.121) -->
+    <string name="relay_switch_title">Choose a backup server</string>
+    <string name="relay_switch_desc">%1$s isn\'t carrying your family\'s messages. Pick another server: every phone is told to move there, and phones that can\'t hear you look for that order on these servers by themselves.</string>
+    <string name="relay_switch_probe_failed">That server didn\'t take a test message and give it back. Try another one.</string>
+    <string name="relay_switch_switching">Checking the server and telling the phones…</string>
+    <string name="relay_switch_checking">Checking which servers answer…</string>
+    <string name="relay_switch_check_again">Check again</string>
+    <string name="relay_switch_confirm_title">Move the family to %1$s?</string>
+    <string name="relay_switch_confirm_body">The order to move goes out first, on every server a phone might be listening on. Each phone moves as soon as it hears it; the rules and the family\'s keys stay as they are.</string>
+    <string name="relay_switch_too_small">Your rules don\'t fit in one message on this server, so some of them wouldn\'t reach the phones. Choose one that carries large messages.</string>
+    <string name="relay_switch_confirm">Move</string>
+    <string name="relay_switch_recommended">Recommended</string>
+    <string name="relay_switch_yours">Your server</string>
+    <string name="relay_switch_fits">Carries your rules</string>
+    <string name="relay_switch_small">Too small for your rules</string>
+    <string name="relay_switch_progress_title">Moving to %1$s</string>
+    <string name="relay_switch_done_title">Every phone is on %1$s</string>
+    <string name="relay_switch_done_desc">The move is finished. Your family is back in touch.</string>
+    <string name="relay_switch_finish">Done</string>
+    <string name="relay_switch_moved">Moved</string>
+    <string name="relay_switch_ignored">Not waited for</string>
+    <string name="relay_switch_waiting">Waiting — last heard %1$s</string>
+    <string name="relay_switch_waiting_never">Waiting — not heard from yet</string>
+    <string name="relay_switch_ignore">Don\'t wait</string>
+    <string name="relay_switch_in_progress">Your family is moving to another server.</string>
+    <string name="relay_attention_failing">This server isn\'t working. Choose another so the phones can reach each other.</string>
+    <string name="relay_attention_children_silent">No phone has been heard for two hours, although this server answers. If they can\'t reach it, you can move the family.</string>
+    <string name="relay_switch_open">Switch server</string>
+    <string name="relay_switch_see_phones">See the phones</string>
+    <plurals name="relay_switch_progress_desc">
+        <item quantity="one">%1$d of %2$d phone has moved. The order is sent again every hour until every phone has followed.</item>
+        <item quantity="other">%1$d of %2$d phones have moved. The order is sent again every hour until every phone has followed.</item>
+    </plurals>
 </resources>

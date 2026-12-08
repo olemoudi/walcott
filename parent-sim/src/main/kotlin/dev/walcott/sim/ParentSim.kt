@@ -95,6 +95,9 @@ class ParentSim(
     private val locationRequests = CopyOnWriteArrayList<LocationRequest>()
     private val iconRequests = CopyOnWriteArrayList<String>()
 
+    /** The relay plan every snapshot carries (see `RelayPlan`); null for a family that has none. */
+    @Volatile private var relayPlan: dev.walcott.sync.RelayPlan? = null
+
     /** Every child snapshot received, oldest first — the record a scenario asserts against. */
     val childHistory = CopyOnWriteArrayList<ChildSnapshot>()
     val iconPayloads = CopyOnWriteArrayList<IconPayload>()
@@ -244,6 +247,7 @@ class ParentSim(
             commands = commands.toList(),
             iconRequests = iconRequests.toList(),
             parentVersionCode = PARENT_VERSION_CODE,
+            relayPlan = relayPlan,
         )
         publishRaw(SyncProtocol.encodeParent(snapshot, familyKey, signingPair.private, rotationCert))
         return snapshot
@@ -268,6 +272,15 @@ class ParentSim(
             signingPair.private,
         )
 
+    /**
+     * Publishes [plan] in a new snapshot: a family's backups (the relays a child looks on when its
+     * own dies), or — naming another primary — the switch order itself.
+     */
+    fun setRelayPlan(plan: dev.walcott.sync.RelayPlan): ParentSnapshot {
+        relayPlan = plan
+        return publishSnapshot()
+    }
+
     /** The version the next [pushPolicy] will use — for scenarios that need to aim at it. */
     fun currentVersion(): Long = version.get()
 
@@ -291,6 +304,7 @@ class ParentSim(
         signingPair = other.signingPair
         rotationCert = other.rotationCert
         version.set(other.version.get())
+        relayPlan = other.relayPlan
     }
 
     /**
@@ -334,6 +348,7 @@ class ParentSim(
             commands = commands.toList(),
             iconRequests = iconRequests.toList(),
             parentVersionCode = PARENT_VERSION_CODE,
+            relayPlan = relayPlan,
         )
         publishRaw(SyncProtocol.encodeParent(snapshot, familyKey, signingPair.private, rotationCert))
         return snapshot

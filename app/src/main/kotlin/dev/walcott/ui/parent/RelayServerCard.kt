@@ -61,6 +61,9 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     var editing by remember { mutableStateOf(false) }
     var addingBackup by remember { mutableStateOf(false) }
     val showingCode by viewModel.repointOpen.collectAsStateWithLifecycle()
+    val attention by viewModel.relayAttention.collectAsStateWithLifecycle()
+    val switchOpen by viewModel.relaySwitchOpen.collectAsStateWithLifecycle()
+    val switchProgress by viewModel.relaySwitchProgress.collectAsStateWithLifecycle()
     val primaryRefused = relayHealth.relays[server]?.let {
         it.failure == dev.walcott.sync.RelayFailure.AUTH && it.lastFailureMs > it.lastProofMs
     } == true
@@ -136,6 +139,11 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                     modifier = Modifier.padding(top = spacing.sm),
                 )
             }
+            RelayAttention(
+                attention = attention,
+                switching = switchProgress?.done == false,
+                onSwitch = viewModel::openRelaySwitch,
+            )
             BackupRelays(
                 backups = plan.backups(server),
                 health = relayHealth.relays,
@@ -194,6 +202,9 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     if (addingBackup) {
         AddBackupRelayDialog(viewModel, onDismiss = { addingBackup = false })
     }
+    if (switchOpen) {
+        RelaySwitchSheet(viewModel, onDismiss = viewModel::closeRelaySwitch)
+    }
     if (showingCode) {
         val code by viewModel.repointCode.collectAsStateWithLifecycle()
         RepointCodeDialog(code, onDismiss = viewModel::closeRepointCode)
@@ -201,9 +212,47 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
 }
 
 /**
- * The family's backup relays (see [dev.walcott.sync.RelayPlan]) — where the phones meet when the
- * primary stops answering — each with what this phone last learned of it, and the re-connection
- * code for a phone that can reach none of them.
+ * What is wrong with the relay itself, if anything, and the way to another one (see
+ * [RelaySwitchSheet]): failing — the same thing the urgent notice says — or every phone silent
+ * while it answers, which is only said here; and a switch in progress, to watch the phones follow.
+ */
+@Composable
+private fun RelayAttention(
+    attention: dev.walcott.sync.RelaySwitchPrompt.Level,
+    switching: Boolean,
+    onSwitch: () -> Unit,
+) {
+    val spacing = Tokens.spacing
+    val line = when {
+        switching -> R.string.relay_switch_in_progress
+        attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT -> R.string.relay_attention_failing
+        attention == dev.walcott.sync.RelaySwitchPrompt.Level.CHILDREN_SILENT -> R.string.relay_attention_children_silent
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(top = spacing.sm)) {
+        line?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (it == R.string.relay_attention_failing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT && !switching) {
+            androidx.compose.material3.Button(onClick = onSwitch, modifier = Modifier.padding(top = spacing.xs)) {
+                Text(stringResource(R.string.relay_switch_open))
+            }
+        } else {
+            TextButton(onClick = onSwitch) {
+                Text(stringResource(if (switching) R.string.relay_switch_see_phones else R.string.relay_switch_open))
+            }
+        }
+    }
+}
+
+/**
+ * The family's own backup relays (see [dev.walcott.sync.RelayPlan]) — offered first when the
+ * family has to switch, before the public mirrors — each with what this phone last learned of it,
+ * and the re-connection code for a phone that can reach none of them.
  */
 @Composable
 private fun BackupRelays(

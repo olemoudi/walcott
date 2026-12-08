@@ -384,6 +384,12 @@ class PolicySeedReceiver : BroadcastReceiver() {
                     dev.walcott.sync.HeartbeatAlarm.runCheckIn(context)
                     DebugLog.i("WalcottSeed", "heartbeat check-in done")
                 }
+                // `--es hunt now`: looks for the parent's switch order on every candidate relay at
+                // once (see SyncManager.huntCheck), instead of after an hour without the parent.
+                if (intent.getStringExtra("hunt") != null) {
+                    target.syncManager.huntNow()
+                    DebugLog.i("WalcottSeed", "hunted for a switch order")
+                }
                 // `--es repoint <code>`: what scanning a re-connection code from the child's home
                 // does (see SyncManager.acceptRepointCode), without a camera.
                 intent.getStringExtra("repoint")?.let { code ->

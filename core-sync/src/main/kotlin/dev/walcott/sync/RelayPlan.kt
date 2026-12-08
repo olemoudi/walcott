@@ -57,6 +57,12 @@ data class RelaySpec(
 data class RelayPlan(
     val version: Long = 0,
     val relays: List<RelaySpec> = emptyList(),
+    /**
+     * The relay the parent publishes on, as of this edition; empty from editions that did not say.
+     * A plan naming a primary other than the one a child is on is the parent's switch order —
+     * what a child whose relay has died goes looking for (see [RelayHunt]).
+     */
+    val primary: String = "",
 ) {
     fun specFor(url: String): RelaySpec? = relays.firstOrNull { it.url == url }
 
@@ -72,12 +78,12 @@ data class RelayPlan(
     fun with(spec: RelaySpec, nowMs: Long): RelayPlan {
         val index = relays.indexOfFirst { it.url == spec.url }
         val next = if (index >= 0) relays.toMutableList().also { it[index] = spec } else relays + spec
-        return RelayPlan(nextVersion(nowMs), next.take(MAX_RELAYS))
+        return RelayPlan(nextVersion(nowMs), next.take(MAX_RELAYS), primary)
     }
 
     /** The entry for [url] removed, as a new edition. */
     fun without(url: String, nowMs: Long): RelayPlan =
-        RelayPlan(nextVersion(nowMs), relays.filterNot { it.url == url })
+        RelayPlan(nextVersion(nowMs), relays.filterNot { it.url == url }, primary)
 
     /**
      * The version of the next edition: the wall clock, or one past this one if the clock is behind.
@@ -88,7 +94,10 @@ data class RelayPlan(
 
     /** This plan with every entry a phone can use, and nothing else (see [RelaySpec.sanitized]). */
     fun sanitized(cleartextAllowed: Boolean): RelayPlan =
-        copy(relays = relays.mapNotNull { it.sanitized(cleartextAllowed) }.distinctBy { it.url }.take(MAX_RELAYS))
+        copy(
+            relays = relays.mapNotNull { it.sanitized(cleartextAllowed) }.distinctBy { it.url }.take(MAX_RELAYS),
+            primary = primary.takeIf { it.isNotBlank() }?.let { RelayServer.normalize(it, cleartextAllowed) }.orEmpty(),
+        )
 
     companion object {
         /**
