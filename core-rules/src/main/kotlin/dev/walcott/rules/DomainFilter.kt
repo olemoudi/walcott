@@ -76,6 +76,10 @@ object DomainFilter {
 
         val h = DomainMatcher.normalize(host)
 
+        // The ways round this filter that are only names (see [ENCRYPTED_DNS]). Whatever app asks
+        // and whatever the family allowed: nothing anybody needs lives behind them.
+        if (ENCRYPTED_DNS_MATCHER.matches(h)) return true
+
         val allowOnlyForHost = appRules.filter { it.allowOnlyFromApp && matches(h, it.domain) }
         if (allowOnlyForHost.isNotEmpty()) {
             // Domain is restricted to a set of apps; block unless this app is one of them.
@@ -139,6 +143,41 @@ object DomainFilter {
         blockedDomains: Set<String>,
         appRules: List<DomainAppRule>,
     ): Boolean = isBlocked(host, packageName, DomainMatcher.of(blockedDomains), appRules)
+
+    /**
+     * Refused whenever the filter is up, list or no list: Firefox's canary and the hostnames the
+     * best-known encrypted-DNS (DoH) services are reached by.
+     *
+     * The filter sees plain DNS, so a browser that resolves over HTTPS instead is not filtered at
+     * all. That used to be answered only by the optional bypass list, so a family that had not
+     * turned it on — most of them; it can break VPN apps — had a filter a settings switch in
+     * Chrome or Firefox walked straight past. These names are not that list: they are the doors
+     * themselves, they serve nothing but encrypted DNS, and refusing them only makes the browser
+     * fall back to the phone's resolver, which is this one. Firefox goes further and switches its
+     * automatic DoH off when the canary does not resolve.
+     *
+     * Nothing Android or Walcott needs is here. Android's own Private DNS in automatic mode talks
+     * to the network's resolver by ADDRESS, not by any of these names; the public resolvers' bare
+     * addresses are already captured by the tunnel (see `PublicResolvers`); and Walcott's own
+     * sockets do not go through the tunnel at all. Suffix-matched, like every rule here, so a
+     * provider's per-customer names (`abc123.dns.nextdns.io`) go with it.
+     */
+    val ENCRYPTED_DNS: Set<String> = setOf(
+        "use-application-dns.net",
+        "dns.google", "dns64.dns.google",
+        "cloudflare-dns.com", "one.one.one.one", "1dot1dot1dot1.cloudflare-dns.com",
+        "dns.quad9.net", "dns9.quad9.net", "dns10.quad9.net", "dns11.quad9.net",
+        "doh.opendns.com", "doh.familyshield.opendns.com",
+        "dns.adguard.com", "dns.adguard-dns.com", "dns-family.adguard.com", "dns-unfiltered.adguard.com",
+        "dns.nextdns.io",
+        "doh.cleanbrowsing.org",
+        "doh.dns.sb",
+        "dns.mullvad.net", "doh.mullvad.net",
+        "dns0.eu",
+        "freedns.controld.com",
+    )
+
+    private val ENCRYPTED_DNS_MATCHER: DomainMatcher = DomainMatcher.of(ENCRYPTED_DNS)
 
     private fun matches(host: String, domain: String): Boolean {
         val d = domain.lowercase().trimEnd('.')

@@ -262,13 +262,18 @@ reaches slots already spent, and a sibling who hears it has nothing.
   encrypted DNS or hard-coded addresses — notably YouTube and some browsers — can get around
   it. Blocking those properly needs full traffic inspection, which Walcott does not do. The
   best-known public resolvers (Google, Cloudflare, Quad9, OpenDNS, AdGuard and a few more) are
-  routed through the filter by their IPv4 and IPv6 addresses, so asking one of them directly — or
-  pointing a browser's secure DNS at one — is filtered or refused rather than a way round. A
-  resolver the list does not name is not. Bedtime's cut to the browser
-  rides on this same filter, so it has the same limits.
+  routed through the filter by their IPv4 and IPv6 addresses, so plain DNS sent to one of them
+  directly is filtered rather than a way round. Encrypted DNS (DoH) is answered in three parts,
+  and none of them is complete: while the filter is up the names of the best-known DoH services
+  and Firefox's canary never resolve, so a browser set to one of them falls back to the filter;
+  Chrome (every channel) is told by policy not to use secure DNS at all; and a DoH service reached
+  by an address on the list above is refused. A DoH service with a name and an address Walcott
+  does not know — typed into a browser other than Chrome — still gets around it, as does a VPN
+  app unless the bypass list is on. Bedtime's cut to the browser rides on this same filter, so it
+  has the same limits.
   The phone's own **Private DNS** setting would get around it too, from Settings and in two
-  taps, so "Protect the web filter" locks that setting as well and puts a strict private
-  resolver back to automatic while the filter is running.
+  taps, so "Protect the web filter" locks that setting as well, and a strict private resolver is
+  put back to automatic the moment it is set while the filter is running.
 - Per-app attribution of a domain lookup is best-effort; when a lookup can't be attributed,
   "only from this app" rules block rather than allow.
 - **App clones and second profiles.** Guest users, work profiles and private spaces cannot be

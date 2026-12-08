@@ -375,9 +375,27 @@ class WalcottVpnService : VpnService() {
         UnderlyingNetworks.best(candidates)
     }.getOrNull()
 
+    /**
+     * Watches the Private DNS setting while the filter runs, so a hostname typed into it is put
+     * back at once rather than at the next re-assert (see [VpnController.resetStrictPrivateDns]).
+     * The two keys are the platform's own names; they are hidden from the SDK as constants.
+     */
+    private val privateDnsObserver = object : android.database.ContentObserver(null) {
+        override fun onChange(selfChange: Boolean) {
+            runCatching { VpnController.resetStrictPrivateDns(this@WalcottVpnService) }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         cm = getSystemService(ConnectivityManager::class.java)
+        runCatching {
+            for (key in listOf("private_dns_mode", "private_dns_specifier")) {
+                contentResolver.registerContentObserver(
+                    android.provider.Settings.Global.getUriFor(key), false, privateDnsObserver,
+                )
+            }
+        }.onFailure { DebugLog.w(TAG, "could not watch the private DNS setting", it) }
         val repo = (application as WalcottApplication).repository
         repository = repo
         syncManager = (application as WalcottApplication).syncManager
@@ -1214,6 +1232,7 @@ class WalcottVpnService : VpnService() {
             stopTunnel()
         }
         runCatching { cm.unregisterNetworkCallback(underlyingCallback) }
+        runCatching { contentResolver.unregisterContentObserver(privateDnsObserver) }
         // After unregistering, so nothing is still being delivered to a looper that has gone.
         runCatching { callbackThread?.quitSafely() }
         callbackThread = null
