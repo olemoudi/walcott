@@ -181,6 +181,9 @@ object CrashBreaker {
             }
             if (active) openPhone(context)
         }.onFailure { DebugLog.e(TAG, "the crash breaker could not start", it) }
+        // A rescue update that died mid-install with the install block lifted by hand: nothing
+        // else would put it back on a phone that cannot read its rules (see Updater).
+        dev.walcott.update.Updater.restoreRawInstallBlock(context)
     }
 
     /**

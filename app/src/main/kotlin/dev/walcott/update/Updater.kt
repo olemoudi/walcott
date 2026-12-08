@@ -376,18 +376,16 @@ class Updater(private val context: Context) {
         val admin = dev.walcott.WalcottAdminReceiver.componentName(context)
         if (!dpm.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_INSTALL_APPS)) return Lift.NONE
         DebugLog.w(TAG, "the rules are unreadable; lifting the install block itself for this commit")
+        // Written first: nothing re-applies the rules on a phone that cannot read them, so a
+        // process that dies between here and the put-back leaves the next one to do it (see
+        // [restoreRawInstallBlock], which the crash breaker runs first thing in every process).
+        File(context.filesDir, RAW_LIFT_MARKER).writeText("1")
         dpm.clearUserRestriction(admin, android.os.UserManager.DISALLOW_INSTALL_APPS)
         Lift.RAW
     }.getOrDefault(Lift.NONE)
 
     private fun putRawInstallBlockBack() {
-        runCatching {
-            val dpm = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
-            dpm.addUserRestriction(
-                dev.walcott.WalcottAdminReceiver.componentName(context),
-                android.os.UserManager.DISALLOW_INSTALL_APPS,
-            )
-        }.onFailure { DebugLog.e(TAG, "failed to put the install block back", it) }
+        restoreRawInstallBlock(context, force = true)
     }
 
     /**
@@ -600,6 +598,29 @@ class Updater(private val context: Context) {
         /** A download still arriving: `update-<digest prefix>.part` (see [download]). */
         private const val PART_PREFIX = "update-"
         private const val PART_SUFFIX = ".part"
+
+        /** Present while the install block is lifted without the rules (see [liftRawInstallBlock]). */
+        private const val RAW_LIFT_MARKER = "install-block-lifted"
+
+        /**
+         * Puts DISALLOW_INSTALL_APPS back after a raw lift, when [force] or when a marker says a
+         * process died holding one. Device Owner only; never throws.
+         */
+        fun restoreRawInstallBlock(context: Context, force: Boolean = false) {
+            runCatching {
+                val marker = File(context.filesDir, RAW_LIFT_MARKER)
+                if (!force && !marker.exists()) return
+                val dpm = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                if (dpm.isDeviceOwnerApp(context.packageName)) {
+                    dpm.addUserRestriction(
+                        dev.walcott.WalcottAdminReceiver.componentName(context),
+                        android.os.UserManager.DISALLOW_INSTALL_APPS,
+                    )
+                    if (!force) DebugLog.w(TAG, "put back an install block a dead process had lifted")
+                }
+                marker.delete()
+            }.onFailure { DebugLog.e(TAG, "failed to put the install block back", it) }
+        }
 
         /** The install attempts record (see [InstallAttempts]). */
         private const val ATTEMPTS_FILE = "update-attempts.txt"
