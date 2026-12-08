@@ -910,7 +910,7 @@ class WalcottVpnService : VpnService() {
             if (pkg != null && pkg in cutOff) {
                 respond(lookup, DnsMessage.RCODE_NAME_ERROR)
             } else {
-                forward(lookup)
+                forward(lookup, shortLived = needsAttribution(cutOff))
             }
             return
         }
@@ -936,7 +936,9 @@ class WalcottVpnService : VpnService() {
             if (firstOfLookup) dev.walcott.data.BlockCounters.recordNetworkBlock(host, pkg)
             respond(lookup, DnsMessage.RCODE_NAME_ERROR)
         } else {
-            forward(lookup)
+            // While a decision here turns on which app asked, the answer must not outlive it in the
+            // phone's shared cache (see DnsMessage.capTtls).
+            forward(lookup, shortLived = needsAttribution(cutOff))
         }
     }
 
@@ -956,7 +958,7 @@ class WalcottVpnService : VpnService() {
      * child experiences a phone whose internet has mysteriously become slow, with no clue that a
      * filter is involved. SERVFAIL fails immediately and lets the app say so.
      */
-    private fun forward(lookup: Lookup) {
+    private fun forward(lookup: Lookup, shortLived: Boolean = false) {
         val query = lookup.message
         val own = ownUpstreams
         val candidates = DnsUpstreams.ordered(upstreams, own, lastGoodUpstream)
@@ -985,7 +987,8 @@ class WalcottVpnService : VpnService() {
             // beat a slow router once must not take the router's place for the rest of the day.
             if (upstream in own && networkGeneration == generation) lastGoodUpstream = upstream
             failedLookups.succeeded()
-            relay(lookup, completed(upstream, query, answer, lookup.maxAnswer))
+            val whole = completed(upstream, query, answer, lookup.maxAnswer)
+            relay(lookup, if (shortLived) DnsMessage.capTtls(whole, PER_APP_TTL_SECONDS) else whole)
             return
         }
         refusal?.let {
@@ -1258,6 +1261,13 @@ class WalcottVpnService : VpnService() {
          * resolvers at the old single-shot timeout would have cost every lookup.
          */
         private const val UPSTREAM_TIMEOUT_MS = 2000
+
+        /**
+         * The longest an answer may be cached while a per-app decision is in force (see
+         * DnsMessage.capTtls): long enough that the several queries of one page load share it,
+         * short enough that another app cannot live off it.
+         */
+        private const val PER_APP_TTL_SECONDS = 5
 
         /** What the tunnel carries, and the ceiling every answer written back is measured against. */
         private const val MTU = 4096
