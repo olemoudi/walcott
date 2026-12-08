@@ -875,7 +875,7 @@ class EnforcementService : LifecycleService() {
                 // Read before anything is decided, so a poke that lands while the alarm is being
                 // armed still ends the park (see EnforcementWakeAlarm.pokeCount).
                 val pokedBefore = EnforcementWakeAlarm.pokeCount.value
-                armWakeForAppsDueBack(config, lastAppliedBlocked.orEmpty(), lastFailingClosed)
+                armWakeForAppsDueBack(config, lastAppliedBlocked.orEmpty(), managed, lastFailingClosed)
                 val parkStart = SystemClock.elapsedRealtime()
                 // Parked until the screen comes on, or until something is due back: the alarm at
                 // the minute the rules open an app, or a rule, a pause or a grant changing.
@@ -1308,7 +1308,13 @@ class EnforcementService : LifecycleService() {
                 // And a full sweep after an install: the enforcer remembers what it left each app
                 // as, and a new copy of an app it suspended is not suspended (see packageAdded).
                 val fullSweep = nowClock - lastFullSweepAt > FULL_SWEEP_MILLIS || freshInstall
+                // What closes now without being on screen: an app still playing in the background
+                // — music, a video's sound — whose suspension does not stop it by itself.
+                val shutBehind = lastAppliedBlocked?.let { blocked - it - onScreen.visible }.orEmpty()
                 enforcer.apply(managed + quarantined, blocked + quarantined, giveBack = reclaimable, fullSweep = fullSweep)
+                if (shutBehind.isNotEmpty() && !failingClosed && PlaybackStop.pauseMedia(this@EnforcementService)) {
+                    DebugLog.i(TAG, "paused the media playing as ${shutBehind.joinToString()} closed")
+                }
                 dev.walcott.debug.CrashBreaker.markEnforced()
                 firstPass = false
                 if (fullSweep) lastFullSweepAt = nowClock
@@ -1357,8 +1363,12 @@ class EnforcementService : LifecycleService() {
     }
 
     /**
-     * Arms the alarm for the next minute anything in [blocked] is due back (see
-     * [EnforcementWakeAlarm]), or cancels it when nothing is.
+     * Arms the alarm for the next minute anything in [blocked] is due back, or anything else in
+     * [managed] is due to close — whichever comes first (see [EnforcementWakeAlarm]) — or cancels
+     * it when neither is.
+     *
+     * Closing too, not only opening: an app playing music or a voice chat in a pocket is being
+     * used, and bedtime has to reach it at bedtime (see CloseWatch.nextClosing).
      *
      * Not while failing closed: a revoked permission or a moved clock ends when it is put right,
      * not at a minute on the clock, and the rules alone would answer "the next minute" for ever —
@@ -1368,6 +1378,7 @@ class EnforcementService : LifecycleService() {
     private suspend fun armWakeForAppsDueBack(
         config: dev.walcott.rules.FamilyConfig,
         blocked: Set<String>,
+        managed: Set<String>,
         failingClosed: Boolean,
     ) {
         val due = if (failingClosed) {
@@ -1375,9 +1386,12 @@ class EnforcementService : LifecycleService() {
         } else {
             runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    dev.walcott.rules.CloseWatch.nextOpening(config, blocked, LocalDateTime.now(), usageToday, extraToday)
+                    val now = LocalDateTime.now()
+                    val opening = dev.walcott.rules.CloseWatch.nextOpening(config, blocked, now, usageToday, extraToday)
+                    val closing = dev.walcott.rules.CloseWatch.nextClosing(config, managed - blocked, now, usageToday, extraToday)
+                    listOfNotNull(opening, closing).minOrNull()
                 }
-            }.onFailure { DebugLog.w(TAG, "could not work out when apps are due back", it) }.getOrNull()
+            }.onFailure { DebugLog.w(TAG, "could not work out when apps are due back or due to close", it) }.getOrNull()
         }
         EnforcementWakeAlarm.arm(
             this,
