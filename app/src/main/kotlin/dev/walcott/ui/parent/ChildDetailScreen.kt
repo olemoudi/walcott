@@ -172,6 +172,7 @@ fun ChildDetailScreen(
     val lastSeen by viewModel.lastSeen.collectAsStateWithLifecycle()
     val events by viewModel.recentEvents.collectAsStateWithLifecycle()
     val ledgers by viewModel.usageLedgers.collectAsStateWithLifecycle()
+    val appLedgers by viewModel.usageByApp.collectAsStateWithLifecycle()
     // The unlock PINs this phone has set, so the card can read one back to somebody who cannot get
     // into their own phone (see SyncState.lastLockPin). Device-local; it never travels.
     val lastLockPins by viewModel.lastLockPins.collectAsStateWithLifecycle()
@@ -868,6 +869,38 @@ fun ChildDetailScreen(
                             onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
                             onSetBudget = { dayType, minutes ->
                                 viewModel.setScreenBudget(dayType, minutes, childId)
+                            },
+                        )
+                    }
+                    // What those two rules cannot close on this phone, with the tap that lets them.
+                    // Only where there is a bedtime or a total to be undermined, and only for a
+                    // phone that can manage a preinstalled app at all.
+                    if (snapshot != null &&
+                        (childConfig.dailyScreenBudget.isNotEmpty() || childConfig.bedtime.isNotEmpty()) &&
+                        dev.walcott.sync.RemoteAction.canManageSystemApps(snapshot.appVersionCode)
+                    ) {
+                        val unmanaged = remember(snapshot.apps, childConfig, appLedgers, childNow.toLocalDate()) {
+                            dev.walcott.data.ChildStats.unmanagedPreinstalled(
+                                snapshot.apps,
+                                childConfig,
+                                dev.walcott.sync.UsageLedger.totalsByApp(
+                                    appLedgers[dev.walcott.sync.UsageLedger.keyOf(snapshot.childId, snapshot.deviceId)].orEmpty(),
+                                    childNow.toLocalDate().toEpochDay(),
+                                    days = 7,
+                                ),
+                                dev.walcott.data.AppInventory.PLATFORM_PACKAGES,
+                            )
+                        }
+                        UnmanagedAppsHint(
+                            name = entry.name,
+                            apps = unmanaged,
+                            // Into the rules this member actually follows: their own app list when
+                            // they have one, the family's otherwise — writing a one-app override
+                            // would drop every app rule they inherit.
+                            onManage = { pkg ->
+                                viewModel.setAppManageSystem(
+                                    pkg, true, childId.takeIf { entry.overrides.appPolicies != null },
+                                )
                             },
                         )
                     }

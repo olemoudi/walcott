@@ -1701,6 +1701,10 @@
     <string name="app_manage_system">Limit it even though it came with the phone</string>
     <string name="app_manage_system_hint">Apps that came with the phone are left alone by default. Turn this on and it gets closed like any other app. Some phones refuse to close certain built-in apps; if that happens you\'ll be told on the member\'s screen.</string>
     <string name="app_manage_system_old_child">%1$s needs to update Walcott before this works on their phone.</string>
+    <string name="unmanaged_hint_title">Apps that came with the phone</string>
+    <string name="unmanaged_hint_body">%1$s used these this week and they came with the phone, so bedtime and the day\'s total can\'t close them: they only lose their internet. Manage one and it closes like any other app.</string>
+    <string name="unmanaged_hint_used">%1$s this week</string>
+    <string name="unmanaged_hint_manage">Manage</string>
     <string name="app_limit_not_applied">This limit does nothing yet: the app came with the phone. Turn on the switch above to make it real.</string>
     <string name="app_keep_available">Always available</string>
     <string name="app_keep_available_hint">No rule ever limits it — not bedtime, not a pause, not a locked-down phone — just like calls and contacts. For apps that must never go quiet: medical, safety, a carer\'s.</string>

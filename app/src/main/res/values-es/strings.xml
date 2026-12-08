@@ -1698,6 +1698,10 @@
     <string name="app_manage_system">Limitarla aunque venga con el móvil</string>
     <string name="app_manage_system_hint">Las apps que vienen de fábrica no se tocan por defecto. Actívalo y se cerrará como cualquier otra. Algunos móviles no dejan cerrar ciertas apps de fábrica; si pasa, te lo digo en la pantalla del miembro.</string>
     <string name="app_manage_system_old_child">%1$s tiene que actualizar Walcott para que esto funcione en su móvil.</string>
+    <string name="unmanaged_hint_title">Apps que vienen con el móvil</string>
+    <string name="unmanaged_hint_body">%1$s ha usado estas apps esta semana y vienen de fábrica, así que ni la hora de dormir ni el límite diario pueden cerrarlas: solo se quedan sin internet. Si las gestionas, se cierran como cualquier otra.</string>
+    <string name="unmanaged_hint_used">%1$s esta semana</string>
+    <string name="unmanaged_hint_manage">Gestionar</string>
     <string name="app_limit_not_applied">Este límite no hace nada todavía: la app viene con el móvil. Activa el interruptor de arriba para que sea de verdad.</string>
     <string name="app_keep_available">Siempre disponible</string>
     <string name="app_keep_available_hint">Ninguna regla la limita nunca — ni la hora de dormir, ni una pausa, ni un móvil bloqueado —, igual que las llamadas y los contactos. Para apps que no pueden quedarse en silencio: médicas, de seguridad, de un cuidador.</string>

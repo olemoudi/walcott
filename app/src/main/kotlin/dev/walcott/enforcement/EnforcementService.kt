@@ -1063,8 +1063,10 @@ class EnforcementService : LifecycleService() {
             // that resolves nothing for days — with no rule on any screen that would explain it —
             // is a worse failure than the one it would be covering.
             val deviceBlock = RuleEngine.deviceWideBlock(config, now)
+            // A spent day's total shuts what cannot be suspended too, like bedtime (see
+            // RuleEngine.shutForUnmanaged); the parent's screen promises every app spends one clock.
             // No window while a rescue runs: it opens everything, browsers included.
-            val curfewWindow = deviceBlock != null && !rescued
+            val curfewWindow = !rescued && RuleEngine.shutForUnmanaged(config, now, usage, extra) != null
             // The same guard the usage counters use: consecutive sightings only, so the slow tick
             // cannot charge one app for time spent in another. `creditedUsage` also carries
             // `in tracked`, which is what keeps the launcher and Walcott itself out of this.
@@ -1084,7 +1086,10 @@ class EnforcementService : LifecycleService() {
                 // the messaging app, nor what the running window itself leaves open — the same
                 // set Curfew.standing spares, which this list had drifted from: a dictionary a
                 // homework window allowed lost its DNS after two minutes of being used.
-                spared = config.essentialPackages + config.reachOutPackages + RuleEngine.windowExemptions(config, now),
+                spared = dev.walcott.rules.Curfew.spared(
+                    config,
+                    if (curfewWindow) RuleEngine.unmanagedExemptions(config, now, usage, extra) else emptySet(),
+                ),
             )
             if (cutOff != lastCutOff) {
                 dev.walcott.net.NetworkCurfew.set(cutOff)

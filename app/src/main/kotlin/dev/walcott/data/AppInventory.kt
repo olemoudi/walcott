@@ -412,20 +412,23 @@ class AppInventory(private val context: Context) {
     private fun ApplicationInfo.isSystemApp(): Boolean =
         (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
 
-    private companion object {
+    companion object {
         /** How long the resolved apps are trusted; they change about as often as never. */
-        const val REACH_OUT_TTL_MS = 60 * 60 * 1000L
+        private const val REACH_OUT_TTL_MS = 60 * 60 * 1000L
 
         /** How long [infrastructurePackages] is trusted; enabling a keyboard sends no broadcast. */
-        const val INFRASTRUCTURE_TTL_MS = 5 * 60 * 1000L
+        private const val INFRASTRUCTURE_TTL_MS = 5 * 60 * 1000L
 
         /** Backstop only — the package receivers invalidate this the moment it goes stale. */
-        const val LAUNCHABLE_TTL_MS = 10 * 60 * 1000L
+        private const val LAUNCHABLE_TTL_MS = 10 * 60 * 1000L
 
         /** The system's "which app should open this?" chooser, not an app in its own right. */
-        const val RESOLVER_PACKAGE = "android"
+        private const val RESOLVER_PACKAGE = "android"
 
-        /** See [criticalPackages]: Play, Play services and its framework, and Settings. */
+        /**
+         * See [criticalPackages]: Play, Play services and its framework, and Settings. Public so
+         * the parent does not offer to manage one of them (see ChildStats.unmanagedPreinstalled).
+         */
         val PLATFORM_PACKAGES = setOf(
             "com.android.vending",
             "com.google.android.gms",

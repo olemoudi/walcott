@@ -118,6 +118,57 @@ object RuleEngine {
     }
 
     /**
+     * Whether the phone's own total for today is spent (see [FamilyConfig.dailyScreenBudget]).
+     * False when there is no total.
+     */
+    fun screenBudgetSpent(
+        config: FamilyConfig,
+        now: LocalDateTime,
+        usageToday: Map<String, Duration>,
+        extraTime: Map<String, Duration> = emptyMap(),
+    ): Boolean {
+        val left = config.screenTimeLeftAt(config.calendar.dayTypeOf(now), ScreenTime.of(usageToday), extraTime)
+        return left != null && left <= Duration.ZERO
+    }
+
+    /**
+     * What shuts the apps this phone does NOT manage right now — the ones that cannot be
+     * suspended and lose their network instead (see [Curfew]) — or null when nothing does.
+     *
+     * Everything [deviceWideBlock] answers, plus a spent day's total. The total is a promise about
+     * the whole phone ("every app spends the same clock"), and the apps it was failing on were
+     * exactly the ones a day disappears into: a browser or a video app that ships with the phone
+     * counts towards the total like any other and, unmanaged, kept working once it was spent.
+     * Not part of [deviceWideBlock] itself, which reads the clock alone and is asked by things
+     * that have no counters to hand (warnings, the parent's wall, the battery baseline).
+     */
+    fun shutForUnmanaged(
+        config: FamilyConfig,
+        now: LocalDateTime,
+        usageToday: Map<String, Duration> = emptyMap(),
+        extraTime: Map<String, Duration> = emptyMap(),
+    ): BlockReason? = deviceWideBlock(config, now)
+        ?: BlockReason.SCREEN_BUDGET.takeIf { screenBudgetSpent(config, now, usageToday, extraTime) }
+
+    /**
+     * What [shutForUnmanaged] leaves open: what the running window allows, or — when only the
+     * day's total is spent — the apps the total never reaches ([AppPolicy.unlimited], the ones
+     * the family marked "never limit this"). Essentials and the messaging app are spared by the
+     * caller, as they are at bedtime.
+     */
+    fun unmanagedExemptions(
+        config: FamilyConfig,
+        now: LocalDateTime,
+        usageToday: Map<String, Duration> = emptyMap(),
+        extraTime: Map<String, Duration> = emptyMap(),
+    ): Set<String> = when {
+        deviceWideBlock(config, now) != null -> windowExemptions(config, now)
+        screenBudgetSpent(config, now, usageToday, extraTime) ->
+            config.perAppPolicies.filterValues { it.unlimited }.keys
+        else -> emptySet()
+    }
+
+    /**
      * The apps a window running at [now] leaves open — what "device-wide" does NOT reach.
      *
      * Its own question because [deviceWideBlock] answers about the PHONE and this is about the
