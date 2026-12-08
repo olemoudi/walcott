@@ -6173,6 +6173,30 @@ class SyncManager(
         // their order.
         val queued = SyncEngine.newCommands(snapshot, deviceId, applied, before.appliedCommandMarks)
             .sortedBy { if (it.action == RemoteAction.DENY_PANIC) 0 else 1 }
+        // Older than one of their kind already run from the same phone: not run, but answered, so
+        // the parent's queue lets go of them instead of showing them pending for a week.
+        for (command in SyncEngine.supersededCommands(snapshot, deviceId, applied, before.appliedCommandMarks)) {
+            if (command.id in syncStore.current().appliedCommandIds || command.id in commandsRunUnrecorded) continue
+            dev.walcott.debug.DebugLog.i(TAG, "${command.action} ${command.id} is older than one already run; answering expired")
+            val ack = CommandAck(
+                id = command.id, action = command.action, ok = false,
+                detail = RemoteAction.DETAIL_EXPIRED, completedAtMs = nowCorrected, arg = command.arg,
+            )
+            val recorded = runCatching {
+                syncStore.update {
+                    it.copy(
+                        appliedCommandIds = SyncState.rememberApplied(it.appliedCommandIds, listOf(command.id)),
+                        lastCommandAck = ack,
+                        childVersion = it.childVersion + 1,
+                    )
+                }
+            }.isSuccess
+            if (!recorded) {
+                commandsRunUnrecorded = (commandsRunUnrecorded + command.id).toList().takeLast(UNRECORDED_COMMANDS_KEPT).toSet()
+                unrecordedAck = ack
+            }
+            publishSelf()
+        }
         for (command in queued) {
             // Re-check under the lock: a concurrent handler may have claimed it since.
             if (command.id in syncStore.current().appliedCommandIds || command.id in commandsRunUnrecorded) continue
@@ -6185,7 +6209,7 @@ class SyncManager(
                 syncStore.update {
                     it.copy(
                         appliedCommandIds = SyncState.rememberApplied(it.appliedCommandIds, listOf(command.id)),
-                        appliedCommandMarks = SyncEngine.markApplied(it.appliedCommandMarks, command),
+                        appliedCommandMarks = SyncEngine.markApplied(it.appliedCommandMarks, command, snapshot.parentInstanceId),
                     )
                 }
             }.onFailure {

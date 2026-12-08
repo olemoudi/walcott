@@ -200,4 +200,30 @@ class RemoteCommandTest {
         val marks = SyncEngine.markApplied(SyncEngine.markApplied(emptyMap(), newer), older)
         assertEquals(now, marks[RemoteAction.UPDATE_NOW])
     }
+
+    @Test
+    fun `marks are kept per parent phone, whose clocks need not agree`() {
+        // Mum's phone runs ten minutes ahead of Dad's. Her ring was applied; his, stamped by his
+        // own clock, is not older than anything HIS phone sent.
+        val mums = command("mum-ring", action = RemoteAction.RING_NOW, issuedAtMs = now)
+        val marks = SyncEngine.markApplied(emptyMap(), mums, instanceId = "mum")
+        val dads = command("dad-ring", action = RemoteAction.RING_NOW, issuedAtMs = now - 10 * 60_000)
+        val fromDad = parent(dads).copy(parentInstanceId = "dad")
+        assertEquals(listOf("dad-ring"), SyncEngine.newCommands(fromDad, "child-1", emptySet(), marks).map { it.id })
+        // But a ring older than one already run from Mum's phone is still a replay.
+        val fromMum = parent(command("old", action = RemoteAction.RING_NOW, issuedAtMs = now - 1)).copy(parentInstanceId = "mum")
+        assertTrue(SyncEngine.newCommands(fromMum, "child-1", emptySet(), marks).isEmpty())
+    }
+
+    @Test
+    fun `a command left out as a replay is still named, to be answered`() {
+        val marks = SyncEngine.markApplied(emptyMap(), command("newer", action = RemoteAction.RING_NOW), instanceId = "mum")
+        val snapshot = parent(
+            command("old", action = RemoteAction.RING_NOW, issuedAtMs = now - 1),
+            command("fresh", action = RemoteAction.RING_STOP),
+            command("done", action = RemoteAction.RING_NOW, issuedAtMs = now - 2),
+        ).copy(parentInstanceId = "mum")
+        assertEquals(listOf("old"), SyncEngine.supersededCommands(snapshot, "child-1", setOf("done"), marks).map { it.id })
+        assertEquals(listOf("fresh"), SyncEngine.newCommands(snapshot, "child-1", setOf("done"), marks).map { it.id })
+    }
 }

@@ -387,11 +387,15 @@ object SyncEngine {
      * Remote commands addressed to this device that it hasn't run yet, oldest first so a
      * queued pair applies in the order the parent issued them.
      *
-     * [marks] is the newest `issuedAtMs` already applied per action (see [markApplied]): a
-     * command older than the newest one of its kind this device has run is a replay, whatever
-     * its id — the applied ledger is bounded, and a captured envelope can be published long
-     * after the ids in it have fallen off the end. Same-instant commands of one action (a
-     * catch-up queues two at once) still pass on their ids.
+     * [marks] is the newest `issuedAtMs` already applied per action AND per parent phone (see
+     * [markApplied]): a command older than the newest one of its kind this device has run from
+     * the same phone is a replay, whatever its id — the applied ledger is bounded, and a captured
+     * envelope can be published long after the ids in it have fallen off the end. Same-instant
+     * commands of one action (a catch-up queues two at once) still pass on their ids.
+     *
+     * Per phone because the stamps are that phone's clock: one mark shared by two parent phones
+     * compared one phone's clock with the other's, and a phone a few minutes behind had every
+     * ring and locate it sent dropped in silence.
      */
     fun newCommands(
         parent: ParentSnapshot,
@@ -402,13 +406,39 @@ object SyncEngine {
         parent.commands
             .filter {
                 it.deviceId == deviceId && it.id !in alreadyApplied &&
-                    it.issuedAtMs >= (marks[it.action] ?: Long.MIN_VALUE)
+                    it.issuedAtMs >= (marks[markKey(parent.parentInstanceId, it.action)] ?: Long.MIN_VALUE)
             }
             .sortedBy { it.issuedAtMs }
 
-    /** [marks] with [command] recorded as the newest of its action this device has applied. */
-    fun markApplied(marks: Map<String, Long>, command: RemoteCommand): Map<String, Long> =
-        marks + (command.action to maxOf(marks[command.action] ?: Long.MIN_VALUE, command.issuedAtMs))
+    /**
+     * The commands for this device that [newCommands] leaves out for being older than one of
+     * their kind it already ran from the same phone: a "ring" from before the last ring.
+     *
+     * Not to be run — but answered, as expired: left unanswered, such a command sat in the
+     * parent's queue as "pending" for its whole week, re-sent in every snapshot.
+     */
+    fun supersededCommands(
+        parent: ParentSnapshot,
+        deviceId: String,
+        alreadyApplied: Set<String>,
+        marks: Map<String, Long>,
+    ): List<RemoteCommand> {
+        val live = newCommands(parent, deviceId, alreadyApplied, marks).map { it.id }.toSet()
+        return parent.commands.filter { it.deviceId == deviceId && it.id !in alreadyApplied && it.id !in live }
+    }
+
+    /** [marks] with [command], from the phone [instanceId], recorded as the newest of its action. */
+    fun markApplied(marks: Map<String, Long>, command: RemoteCommand, instanceId: String = ""): Map<String, Long> {
+        val key = markKey(instanceId, command.action)
+        return marks + (key to maxOf(marks[key] ?: Long.MIN_VALUE, command.issuedAtMs))
+    }
+
+    /**
+     * The key of a replay mark: the action, per parent phone. A parent build too old to name
+     * its phone keeps the bare action, which is also what every mark written before was.
+     */
+    private fun markKey(instanceId: String, action: String): String =
+        if (instanceId.isBlank()) action else "$instanceId|$action"
 
     /**
      * How many parent phones' histories a child keeps for [commandsLive]. A family has one parent
