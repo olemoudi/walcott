@@ -158,6 +158,33 @@ class ScreenBudgetScenarioTest : DeviceScenario() {
     }
 
     @Test
+    fun `a spent day cuts off the browser that came with the phone, like bedtime`() {
+        // The browser is a system app on nearly every phone, so the suspension never reaches it:
+        // it counted towards the total and went on working once the total was spent. Now it loses
+        // its DNS like at bedtime, and the filter works that out for itself (the standing half),
+        // so a reboot is not a way round it either.
+        val browser = device.defaultBrowser()
+        assumeTrue(browser.isNotBlank(), "this phone has no browser to cut off")
+        app = installFixtureApp(Fixture.STARTABLE)
+        parent.pushPolicy(PolicyJson.build(version = 2, screenBudgetMinutes = budgetWithHeadroom()))
+        childEventuallyReports { it.appliedPolicyVersion >= parent.currentVersion() }
+        assertTrue(browser !in device.curfewWindowNow(), "the browser cut off while the day still has time in it")
+
+        spendTheDay(app)
+        // The control: the day really is spent.
+        awaitDevice("the day actually spent", timeoutMs = APPLY_TIMEOUT_MS) { device.isSuspended(app) }
+        awaitDevice("the browser cut off by the filter itself once the day was spent", timeoutMs = APPLY_TIMEOUT_MS) {
+            browser in device.curfewWindowNow()
+        }
+
+        // More minutes give it back, as they give back everything else.
+        parent.grantBonus(deviceId, ALL_APPS, minutes = 20, epochDay = today())
+        awaitDevice("the browser back once the parent gave more time", timeoutMs = APPLY_TIMEOUT_MS) {
+            browser !in device.curfewWindowNow()
+        }
+    }
+
+    @Test
     fun `the phone says which of its apps reach a person`() {
         // The flag the parent's screens judge by: without it they would report the phone as out
         // of time under a family default, about a device that would never have blocked it.
