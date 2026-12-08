@@ -301,9 +301,7 @@ class EnforcementService : LifecycleService() {
                     // Waiting for the canary or for Wi-Fi is not a failure, but the parent should
                     // see WHY the child is behind; and a refusal the installer reported outlives
                     // the quieter checks after it (see reportedUpdateError).
-                    app.syncManager.recordUpdateError(
-                        reportedUpdateError(outcome, app.syncManager.currentUpdateError()),
-                    )
+                    app.syncManager.recordUpdateError { previous -> reportedUpdateError(outcome, previous) }
                 }.onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
                     DebugLog.e(TAG, "update check failed", it)

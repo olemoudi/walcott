@@ -978,6 +978,13 @@ object RemoteAction {
 
     /** Whether a child reporting [childAppVersionCode] can remove one of its other spaces on request. */
     fun canRemoveSpaces(childAppVersionCode: Int): Boolean = childAppVersionCode >= SPACES_MIN_CHILD_VERSION
+
+    /**
+     * The first parent build with words for a child's newer update states (installing, waiting
+     * for confirmation, refused, backing off, unreachable). An older parent is sent the closest
+     * code it already renders (see the app's UpdateErrors.forParent).
+     */
+    const val UPDATE_CODES_MIN_PARENT_VERSION = 170
 }
 
 /**

@@ -3133,8 +3133,20 @@ class SyncManager(
         runCatching { publishSelf() }
     }
 
-    /** What [recordUpdateError] last recorded (see [dev.walcott.update.reportedUpdateError]). */
-    suspend fun currentUpdateError(): String = syncStore.current().updateError
+    /**
+     * Records the update state [next] makes of the one on record, in one store update: the
+     * install receiver writes too, and a read-then-write here overwrote its "waiting for the
+     * child to confirm" with the "installing" of the check that caused it.
+     */
+    suspend fun recordUpdateError(next: (previous: String) -> String) {
+        var changed = false
+        syncStore.update { s ->
+            val value = next(s.updateError)
+            changed = value != s.updateError
+            if (changed) s.copy(updateError = value) else s
+        }
+        if (changed) runCatching { publishSelf() }
+    }
 
     /** Records how the last self-update went, so the parent can see why a child is stuck. */
     suspend fun recordUpdateError(error: String) {
@@ -5003,7 +5015,7 @@ class SyncManager(
                     batteryPercent = batteryPercent(),
                     charging = batteryCharging(),
                     storageFreeBytes = storageFreeBytes(),
-                    updateError = s.updateError,
+                    updateError = dev.walcott.update.UpdateErrors.forParent(s.updateError, s.parentAppVersionCode),
                     enforcementGaps = s.enforcementGaps,
                     restrictionGaps = s.restrictionGaps,
                     otherSpaces = s.otherSpaces,
@@ -5235,7 +5247,7 @@ class SyncManager(
             locationPermission = dev.walcott.location.LocationPolicy.hasFineLocation(context),
             batteryPercent = batteryPercent(),
             charging = batteryCharging(),
-            updateError = s.updateError,
+            updateError = dev.walcott.update.UpdateErrors.forParent(s.updateError, s.parentAppVersionCode),
             suspendFailures = dev.walcott.enforcement.Enforcer.recentSuspendFailures,
             databaseRebuilt = dev.walcott.data.WalcottDatabase.wasRebuilt,
             storageFreeBytes = storageFreeBytes(),
