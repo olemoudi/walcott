@@ -1153,6 +1153,10 @@ class SyncManager(
                 clockAnchorBoot = boot,
                 clockAnchorVerified = boot >= 0,
                 clockDriftAnchorWallMs = nowWall,
+                // A hand-picked time zone is the other half of the verdict: the zone on the
+                // phone now becomes the reference, or the next tick would close it again.
+                clockAnchorZone = java.util.TimeZone.getDefault().id,
+                zoneShiftMs = 0,
                 childVersion = it.childVersion + 1,
             )
         }
