@@ -41,8 +41,24 @@ object ExtraTime {
  * the child's own home screen prints as "screen time today".
  */
 object ScreenTime {
-    fun of(usageToday: Map<String, Duration>): Duration =
-        usageToday.values.fold(Duration.ZERO, Duration::plus)
+    /**
+     * The counter for time two or more apps shared the screen — a video in picture-in-picture
+     * over a game, split screen. Each app on screen spends its OWN time for those seconds (a game
+     * does not last twice as long under a floating video), but the phone was only used once, so
+     * the seconds counted more than once are kept here and taken off the day's total. Not a
+     * package name (it has no dot), and never reported as an app (see [apps]).
+     */
+    const val OVERLAP = "__overlap__"
+
+    fun of(usageToday: Map<String, Duration>): Duration {
+        var total = Duration.ZERO
+        for ((key, value) in usageToday) total = if (key == OVERLAP) total - value else total + value
+        return if (total.isNegative) Duration.ZERO else total
+    }
+
+    /** The counters that are apps — [usageToday] without [OVERLAP] — for anything that lists them. */
+    fun apps(usageToday: Map<String, Duration>): Map<String, Duration> =
+        if (OVERLAP in usageToday) usageToday - OVERLAP else usageToday
 }
 
 /** Parent-editable holidays, vacations and weekend edges; decides the day type. */

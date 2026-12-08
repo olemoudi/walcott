@@ -150,7 +150,7 @@ class WalcottRepository(
      * a dot — so the same filter stopped removing the detail and started removing everything. The
      * parent has been shown, and has been accumulating into its ledger, nothing but zeros since.
      */
-    suspend fun reportedUsageNow(): Map<String, Duration> = usageNow()
+    suspend fun reportedUsageNow(): Map<String, Duration> = dev.walcott.rules.ScreenTime.apps(usageNow())
 
     suspend fun extraNow(): Map<String, Duration> =
         db.usage().getExtraDay(today()).associate { it.categoryId to Duration.ofSeconds(it.seconds) }
@@ -170,7 +170,12 @@ class WalcottRepository(
     suspend fun usageBetween(startDay: Long, endDay: Long): Map<Long, Map<String, Duration>> {
         return db.usage().getRange(startDay, endDay)
             .groupBy { it.epochDay }
-            .mapValues { (_, rows) -> rows.associate { it.categoryId to Duration.ofSeconds(it.seconds) } }
+            .mapValues { (_, rows) ->
+                // Apps only: the shared-screen counter is a correction to the day's total, not an
+                // app anybody used (see ScreenTime.OVERLAP).
+                rows.filter { it.categoryId != dev.walcott.rules.ScreenTime.OVERLAP }
+                    .associate { it.categoryId to Duration.ofSeconds(it.seconds) }
+            }
     }
 
 

@@ -741,6 +741,12 @@ class EnforcementService : LifecycleService() {
         )
         var lastTick = SystemClock.elapsedRealtime()
         var lastForeground: String? = null
+        // Everything that was on screen last tick (see VisibleApps): time is credited to what was
+        // seen on two consecutive ticks, the app in front and any other window showing alike.
+        var lastVisible: Set<String> = emptySet()
+        // The milliseconds a tick's credit left over, so a tick of 2.9 s is not counted as 2 s for
+        // an evening (see creditSeconds below).
+        var creditRemainderMs = 0L
         // Tracks how long the child has been away from each app, so opening one after a real
         // gap can be told apart from switching between two (see AppOpeningBanner).
         val openingBanner = AppOpeningBanner()
@@ -864,6 +870,8 @@ class EnforcementService : LifecycleService() {
                     lastUsageFlushAt = SystemClock.elapsedRealtime()
                 }
                 lastForeground = null
+                lastVisible = emptySet()
+                creditRemainderMs = 0L
                 // Read before anything is decided, so a poke that lands while the alarm is being
                 // armed still ends the park (see EnforcementWakeAlarm.pokeCount).
                 val pokedBefore = EnforcementWakeAlarm.pokeCount.value
@@ -903,13 +911,24 @@ class EnforcementService : LifecycleService() {
             }
 
             val nowClock = SystemClock.elapsedRealtime()
-            val deltaSeconds = (nowClock - lastTick) / 1000
+            val deltaMs = nowClock - lastTick
+            val deltaSeconds = deltaMs / 1000
             lastTick = nowClock
 
             // Nobody is using an app with the screen off: the sampler would answer with the last one
             // that was in front, and a pass run for apps due back (see EnforcementWakeAlarm) must
             // not warn about that app's time or count down on it.
-            val foreground = if (screenOn.value) sampler.currentForeground() else null
+            //
+            // Nor while the screen is on and nobody can be using an app on it: behind the lock
+            // screen (the last app used to be charged for every minute the phone sat on it), or
+            // with the display switched off by the proximity sensor during a call — which sends no
+            // SCREEN_OFF, so a call held to the ear was screen time for whatever app placed it.
+            // Asked of the display rather than of the call: it covers every app that calls (the
+            // dialer, WhatsApp, Meet) with no phone-state permission, and the dialer with its
+            // screen lit on speaker is a screen somebody is looking at.
+            val sample = if (screenOn.value) sampler.sample() else UsageSampler.Sample.NOTHING
+            val onScreen = if (screenOn.value && displayOn() && !keyguardLocked()) sample else UsageSampler.Sample.NOTHING
+            val foreground = onScreen.primary
             // Fresh clock for rule evaluation: a screen-off park above can span minutes.
             val now = LocalDateTime.now()
 
@@ -950,20 +969,37 @@ class EnforcementService : LifecycleService() {
             }
 
             // Credit time only on consecutive sightings of the same app, so the slow idle tick
-            // can't attribute time actually spent elsewhere.
+            // can't attribute time actually spent elsewhere — of each app on screen, not only the
+            // one in front: a video in picture-in-picture spends its own time while a game is
+            // being played under it, and the game its own (see VisibleApps).
             //
             // Against `tracked`, not `managed`: counting is not enforcing. The managed set is
             // non-system apps only, so on a phone whose browser and video app ship as system apps
             // — most of them — the hours that actually went somewhere were the ones the parent
             // could not see. A parent decides to set a limit BECAUSE they saw the time; making
             // the limit a precondition for seeing it had that backwards.
-            val creditedUsage = foreground != null && foreground == lastForeground &&
-                foreground in tracked && deltaSeconds in 1..MAX_CREDIT_SECONDS
+            val credited = onScreen.visible.filterTo(mutableSetOf()) { it in lastVisible && it in tracked }
+            val creditedUsage = credited.isNotEmpty() && deltaMs > 0
+            // Whole seconds, with what is left over carried into the next tick: truncating every
+            // tick lost up to a second each time, a third of a two-second tick. Capped at twice
+            // the slow tick, so a pass that ran late is still counted rather than dropped whole
+            // (a 16-second pass used to count nothing at all against a 15-second cap), and a loop
+            // that stalled for minutes is not taken as minutes of use.
+            val creditMs = if (creditedUsage) creditRemainderMs + deltaMs.coerceAtMost(MAX_CREDIT_MILLIS) else 0L
+            val creditSeconds = creditMs / 1000
+            creditRemainderMs = creditMs % 1000
             // One counter per app, always: every limit is now an app's own, and an app with no
             // limit today may be given one tomorrow — a counter that only started then would
             // hand back a day the child already spent.
             val todayEpoch = java.time.LocalDate.now().toEpochDay()
-            if (creditedUsage) usageBatch.credit(foreground!!, todayEpoch, deltaSeconds)
+            if (creditSeconds > 0) {
+                credited.forEach { usageBatch.credit(it, todayEpoch, creditSeconds) }
+                // The phone was used once, however many apps it showed: the seconds counted more
+                // than once come off the day's total (see ScreenTime.OVERLAP).
+                if (credited.size > 1) {
+                    usageBatch.credit(dev.walcott.rules.ScreenTime.OVERLAP, todayEpoch, creditSeconds * (credited.size - 1))
+                }
+            }
             // Written down once a minute, when the app in front changes, and at midnight.
             if (!usageBatch.isEmpty && nowClock - lastUsageFlushFailedAt > USAGE_FLUSH_MILLIS && (
                     foreground != lastForeground ||
@@ -987,6 +1023,7 @@ class EnforcementService : LifecycleService() {
                 else -> null.also { openingBanner.stillOpen(foreground, nowClock) }
             }
             lastForeground = foreground
+            lastVisible = onScreen.visible
 
             // Fail CLOSED when the config needs the usage counter but usage access is revoked:
             // without it budgets never count down, so a child could disable the toggle for
@@ -1070,12 +1107,13 @@ class EnforcementService : LifecycleService() {
             // The same guard the usage counters use: consecutive sightings only, so the slow tick
             // cannot charge one app for time spent in another. `creditedUsage` also carries
             // `in tracked`, which is what keeps the launcher and Walcott itself out of this.
-            lingerSeconds = dev.walcott.rules.Curfew.accrue(
-                lingerSeconds,
-                foreground.takeIf { creditedUsage },
-                deltaSeconds,
-                windowOpen = curfewWindow,
-            )
+            lingerSeconds = if (credited.isEmpty() || creditSeconds == 0L) {
+                dev.walcott.rules.Curfew.accrue(lingerSeconds, null, 0, windowOpen = curfewWindow)
+            } else {
+                credited.fold(lingerSeconds) { acc, pkg ->
+                    dev.walcott.rules.Curfew.accrue(acc, pkg, creditSeconds, windowOpen = curfewWindow)
+                }
+            }
             val lingering = dev.walcott.rules.Curfew.lingering(lingerSeconds)
             val cutOff = dev.walcott.rules.Curfew.cutOff(
                 windowOpen = curfewWindow,
@@ -1309,8 +1347,12 @@ class EnforcementService : LifecycleService() {
             }.onFailure { DebugLog.w(TAG, "status notification failed", it) }
 
             // Tight cadence only while a managed app is actually in use (budget countdown
-            // needs it); blocked apps are already suspended, so idling can tick slowly.
-            delay(if (foreground != null && foreground in managed) TICK_ACTIVE_MILLIS else TICK_IDLE_MILLIS)
+            // needs it); blocked apps are already suspended, so idling can tick slowly. With a
+            // day's total, any counted app is spending it, and its last minute has to be caught
+            // as closely as an app's own.
+            val countingDown = onScreen.visible.any { it in managed } ||
+                (config.dailyScreenBudget.isNotEmpty() && onScreen.visible.any { it in tracked })
+            delay(if (countingDown) TICK_ACTIVE_MILLIS else TICK_IDLE_MILLIS)
         }
     }
 
@@ -1342,6 +1384,22 @@ class EnforcementService : LifecycleService() {
             due?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli(),
         )
     }
+
+    /**
+     * Whether the built-in display is actually lit. Not the same as [screenOn]: the proximity
+     * sensor darkens it during a call without any SCREEN_OFF broadcast. True when the platform
+     * will not say, which is how the loop behaved before it asked.
+     */
+    private fun displayOn(): Boolean = runCatching {
+        getSystemService(android.hardware.display.DisplayManager::class.java)
+            ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            ?.state != android.view.Display.STATE_OFF
+    }.getOrDefault(true)
+
+    /** Whether the lock screen is up — nobody is using an app behind it. False when unknown. */
+    private fun keyguardLocked(): Boolean = runCatching {
+        getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+    }.getOrDefault(false)
 
     /** What the ongoing notification currently says, so it is only re-posted when that changes. */
     @Volatile private var statusText: String? = null
@@ -1573,7 +1631,8 @@ class EnforcementService : LifecycleService() {
          */
         private const val FULL_SWEEP_MILLIS = 5 * 60_000L
         private const val TICK_IDLE_MILLIS = 15_000L
-        private const val MAX_CREDIT_SECONDS = 15L
+        /** The most one tick may credit (see creditSeconds in runLoop): twice the slow tick. */
+        private const val MAX_CREDIT_MILLIS = 2 * TICK_IDLE_MILLIS
         private const val UPDATE_CHECK_MILLIS = 6 * 60 * 60 * 1000L
         /** Managed-set cache TTL; the package receiver invalidates it instantly anyway. */
         private const val INVENTORY_TTL_MILLIS = 60_000L

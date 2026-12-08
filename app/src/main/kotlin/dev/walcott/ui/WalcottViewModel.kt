@@ -1391,7 +1391,7 @@ class WalcottViewModel(
                 val day = today.toEpochDay()
                 emit(
                     dev.walcott.data.Insights.forToday(
-                        today = it,
+                        today = dev.walcott.rules.ScreenTime.apps(it),
                         week = repository.usageBetween(day - 6, day),
                         month = repository.usageBetween(day - 29, day),
                         previousWeek = repository.usageBetween(day - 13, day - 7),
@@ -1406,7 +1406,7 @@ class WalcottViewModel(
     /** Everything this phone has been used for today, added up — the child's own headline. */
     val childScreenTimeToday: StateFlow<Duration> =
         repository.usageTodayAllFlow
-            .map { usage -> usage.values.fold(Duration.ZERO, Duration::plus) }
+            .map { usage -> dev.walcott.rules.ScreenTime.of(usage) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Duration.ZERO)
 
     val settings: StateFlow<PolicySettings> =
