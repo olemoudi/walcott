@@ -60,7 +60,7 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
     val relayHealth by viewModel.relayHealth.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var addingBackup by remember { mutableStateOf(false) }
-    var showingCode by remember { mutableStateOf(false) }
+    val showingCode by viewModel.repointOpen.collectAsStateWithLifecycle()
     val primaryRefused = relayHealth.relays[server]?.let {
         it.failure == dev.walcott.sync.RelayFailure.AUTH && it.lastFailureMs > it.lastProofMs
     } == true
@@ -142,7 +142,7 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
                 canAdd = plan.relays.size < dev.walcott.sync.RelayPlan.MAX_RELAYS,
                 onAdd = { addingBackup = true },
                 onRemove = { url -> scope.launch { viewModel.removeBackupRelay(url) } },
-                onShowCode = { showingCode = true },
+                onShowCode = viewModel::openRepointCode,
             )
             if (tooLarge || health.failing) {
                 val color = MaterialTheme.colorScheme.error
@@ -195,7 +195,8 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
         AddBackupRelayDialog(viewModel, onDismiss = { addingBackup = false })
     }
     if (showingCode) {
-        RepointCodeDialog(viewModel, onDismiss = { showingCode = false })
+        val code by viewModel.repointCode.collectAsStateWithLifecycle()
+        RepointCodeDialog(code, onDismiss = viewModel::closeRepointCode)
     }
 }
 
@@ -366,12 +367,12 @@ private fun AddBackupRelayDialog(viewModel: WalcottViewModel, onDismiss: () -> U
 }
 
 /**
- * The re-connection code (see [dev.walcott.sync.RepointCode]): drawn off the main thread, from a
- * plan edition minted for it, so it is always newer than what any child holds.
+ * The re-connection code (see [dev.walcott.sync.RepointCode]), from a plan edition minted for it
+ * when the dialog opened (see [WalcottViewModel.openRepointCode]), so it is always newer than what
+ * any child holds. Drawn off the main thread.
  */
 @Composable
-private fun RepointCodeDialog(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
-    val code by androidx.compose.runtime.produceState<String?>(initialValue = null) { value = viewModel.issueRepointCode() }
+private fun RepointCodeDialog(code: String?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.relay_repoint_title)) },

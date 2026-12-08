@@ -20,8 +20,10 @@ import dev.walcott.sync.FamilyIdentity
 import dev.walcott.sync.SyncEngine
 import dev.walcott.sync.SyncManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
@@ -455,8 +457,37 @@ class WalcottViewModel(
 
     suspend fun removeBackupRelay(url: String): dev.walcott.sync.SyncManager.RelayChangeResult = sync.removeBackupRelay(url)
 
-    /** A re-connection code for the children (see [dev.walcott.sync.RepointCode]); null off a parent. */
-    suspend fun issueRepointCode(): String? = sync.issueRepointCode()
+    private val repointOpenFlow = MutableStateFlow(false)
+    private val repointCodeFlow = MutableStateFlow<String?>(null)
+    private var repointSession = 0
+
+    /** Whether the re-connection code is on screen; kept here so a rotation does not mint another. */
+    val repointOpen: StateFlow<Boolean> = repointOpenFlow.asStateFlow()
+
+    /** The re-connection code being shown (see [dev.walcott.sync.RepointCode]); null while it is made. */
+    val repointCode: StateFlow<String?> = repointCodeFlow.asStateFlow()
+
+    /**
+     * Shows the re-connection code: one new plan edition and one code per time the dialog is
+     * opened — not per recomposition or rotation — made off the main thread (it signs, fits and
+     * publishes a snapshot).
+     */
+    fun openRepointCode() {
+        if (repointOpenFlow.value) return
+        repointOpenFlow.value = true
+        repointCodeFlow.value = null
+        val session = ++repointSession
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val code = runCatching { sync.issueRepointCode() }.getOrNull()
+            if (session == repointSession) repointCodeFlow.value = code
+        }
+    }
+
+    fun closeRepointCode() {
+        repointSession++
+        repointOpenFlow.value = false
+        repointCodeFlow.value = null
+    }
 
     /** The phones a relay move would leave behind, by name (see [dev.walcott.sync.SyncManager.relayMoveBlockers]). */
     suspend fun relayMoveBlockers(server: String, token: String): List<String> = sync.relayMoveBlockers(server, token)

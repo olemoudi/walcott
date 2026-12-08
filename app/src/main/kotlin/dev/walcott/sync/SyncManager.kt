@@ -954,7 +954,7 @@ class SyncManager(
         if (normalized == id.ntfyServer) {
             if (spec.token == id.relayPlan.tokenFor(normalized)) return RelayChangeResult.OK
             if (relayMoveBlockers(spec).isNotEmpty()) return RelayChangeResult.TOO_OLD
-            return saveRelayPlan(id.relayPlan.with(spec, System.currentTimeMillis()))
+            return saveRelayPlan { it.with(spec, System.currentTimeMillis()) }
         }
         // A phone too old to understand the instruction — or to reach a relay that needs a token —
         // would be left on the old relay for good.
@@ -969,17 +969,20 @@ class SyncManager(
         val now = System.currentTimeMillis()
         // The new relay's credentials ride in the same snapshot as the instruction, so a phone can
         // reach it the moment it is told to go there.
-        val plan = if (spec.token.isNotEmpty() || id.relayPlan.specFor(normalized) != null) {
-            id.relayPlan.with(spec, now)
-        } else {
-            id.relayPlan
-        }
         val devices = syncStore.current().children.map { it.deviceId }
         dev.walcott.debug.DebugLog.w(TAG, "moving this family to $normalized (${devices.size} device(s) to tell)")
         // Told first, on every relay they might be listening to, in ONE snapshot: a command per
         // device, each published on its own, was one publish per phone and an echo from every
         // child for each — on a relay that counts messages per day.
-        identityStore.save(id.copy(relayPlan = plan))
+        relayMutex.withLock {
+            identityStore.update { cur ->
+                if (spec.token.isNotEmpty() || cur.relayPlan.specFor(normalized) != null) {
+                    cur.copy(relayPlan = cur.relayPlan.with(spec, now))
+                } else {
+                    cur
+                }
+            }
+        }
         syncStore.update { s ->
             s.copy(
                 parentVersion = s.parentVersion + 1,
@@ -1023,15 +1026,18 @@ class SyncManager(
      * Parent: saves [plan] as the family's new edition and sends it to every phone. It rides in the
      * signed snapshot, which is published with a version bump so a child takes it at once.
      */
-    private suspend fun saveRelayPlan(plan: RelayPlan): RelayChangeResult {
-        val id = identityStore.current()
-        if (id.role != Role.PARENT) return RelayChangeResult.HAS_CHILDREN
-        for (spec in plan.relays) {
-            if (spec.token != id.relayPlan.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
+    private suspend fun saveRelayPlan(edit: (RelayPlan) -> RelayPlan): RelayChangeResult {
+        if (identityStore.current().role != Role.PARENT) return RelayChangeResult.HAS_CHILDREN
+        val (before, saved) = relayMutex.withLock {
+            var before = RelayPlan()
+            val saved = identityStore.update { cur -> before = cur.relayPlan; cur.copy(relayPlan = edit(cur.relayPlan)) }
+            before to saved
         }
-        identityStore.save(id.copy(relayPlan = plan))
+        for (spec in saved.relayPlan.relays) {
+            if (spec.token != before.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
+        }
         syncStore.update { it.copy(parentVersion = it.parentVersion + 1) }
-        dev.walcott.debug.DebugLog.i(TAG, "relay plan v${plan.version}: ${plan.backups(id.ntfyServer).map { it.url }}")
+        dev.walcott.debug.DebugLog.i(TAG, "relay plan v${saved.relayPlan.version}: ${saved.relayPlan.backups(saved.ntfyServer).map { it.url }}")
         connect(identityStore.current())
         // Everywhere: a backup just added has nobody heard on it yet, and the phones that will
         // listen there need to have been told about it on the relays they hear now.
@@ -1050,14 +1056,14 @@ class SyncManager(
         if (id.relayPlan.specFor(spec.url) == null && id.relayPlan.relays.size >= RelayPlan.MAX_RELAYS) {
             return RelayChangeResult.INVALID
         }
-        return saveRelayPlan(id.relayPlan.with(spec, System.currentTimeMillis()))
+        return saveRelayPlan { it.with(spec, System.currentTimeMillis()) }
     }
 
     /** Parent: removes [url] from the family's plan. */
     suspend fun removeBackupRelay(url: String): RelayChangeResult {
         val id = identityStore.current()
         if (id.relayPlan.specFor(url) == null) return RelayChangeResult.OK
-        return saveRelayPlan(id.relayPlan.without(url, System.currentTimeMillis()))
+        return saveRelayPlan { it.without(url, System.currentTimeMillis()) }
     }
 
     /** What a probe of a relay found (see [probeRelay]). */
@@ -1098,11 +1104,12 @@ class SyncManager(
         val id = identityStore.current()
         if (id.role != Role.PARENT) return null
         val now = System.currentTimeMillis()
-        val current = id.relayPlan
-        val plan = current.specFor(id.ntfyServer)?.let { current.copy(version = current.nextVersion(now)) }
-            ?: current.with(RelaySpec.of(id.ntfyServer), now)
-        saveRelayPlan(plan)
+        saveRelayPlan { current ->
+            current.specFor(id.ntfyServer)?.let { current.copy(version = current.nextVersion(now)) }
+                ?: current.with(RelaySpec.of(id.ntfyServer), now)
+        }
         val fresh = identityStore.current()
+        val plan = fresh.relayPlan
         val familyKey = FamilyCrypto.familyKeyFromBytes(FamilyCrypto.fromB64(fresh.familyKeyB64))
         val rotation = fresh.rotationCertB64.takeIf { it.isNotBlank() }?.let { KeyRotation.decode(it) }
         return RepointCode.encode(RepointBody(fresh.topic, fresh.ntfyServer, plan, now, rotation), familyKey, signingKey(fresh))
@@ -1251,31 +1258,58 @@ class SyncManager(
      * names. A relay whose token changed has its refusals forgotten: the next try is a new one.
      */
     private suspend fun adoptRelayPlan(incoming: RelayPlan?, allOn: Boolean = false): Boolean {
-        val id = identityStore.current()
-        if (id.role == Role.UNPAIRED || !RelayPlan.supersedes(incoming, id.relayPlan)) return false
-        val plan = incoming!!.sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
-        for (spec in plan.relays) {
-            if (spec.token != id.relayPlan.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
+        if (incoming == null) return false
+        val plan = incoming.sanitized(cleartextAllowed = dev.walcott.BuildConfig.DEBUG)
+        val id = relayMutex.withLock {
+            // Decided on what is stored at the moment of writing, not on an earlier read: a parent
+            // editing its plan, or a second snapshot, may have moved it on in between.
+            var before: RelayPlan? = null
+            val saved = identityStore.update { cur ->
+                if (cur.role == Role.UNPAIRED || !RelayPlan.supersedes(incoming, cur.relayPlan)) {
+                    cur
+                } else {
+                    before = cur.relayPlan
+                    cur.copy(relayPlan = plan)
+                }
+            }
+            val previous = before ?: return false
+            for (spec in plan.relays) {
+                if (spec.token != previous.tokenFor(spec.url)) RelayHealthBook.forgetRefusal(spec.url)
+            }
+            if (allOn) {
+                val backups = plan.backups(saved.ntfyServer).size
+                syncStore.update { it.copy(failover = RelayFailover.childAllOn(it.failover, saved.ntfyServer, backups, System.currentTimeMillis())) }
+            }
+            saved
         }
-        identityStore.save(id.copy(relayPlan = plan))
         dev.walcott.debug.DebugLog.i(TAG, "relay plan v${plan.version}: ${plan.backups(id.ntfyServer).size} backup(s)")
-        if (allOn) {
-            val backups = plan.backups(id.ntfyServer).size
-            syncStore.update { it.copy(failover = RelayFailover.childAllOn(it.failover, id.ntfyServer, backups, System.currentTimeMillis())) }
-        }
         connect(identityStore.current())
         return true
     }
 
+    /**
+     * Serialises every change of which relays this phone uses — a plan adopted or edited, a move
+     * to another primary — so a move found by a re-connection code's probe and a SET_RELAY, or a
+     * plan from a snapshot and one from a code, cannot interleave.
+     */
+    private val relayMutex = Mutex()
+
     /** Child: adopts the relay the parent named, and reconnects there. */
     private suspend fun adoptRelay(server: String) {
         val normalized = RelayServer.normalize(server, cleartextAllowed = dev.walcott.BuildConfig.DEBUG) ?: return
-        val id = identityStore.current()
-        if (normalized == id.ntfyServer) return
+        val moved = relayMutex.withLock {
+            var moved = false
+            identityStore.update { cur ->
+                if (normalized == cur.ntfyServer || !cur.isPaired) cur else cur.copy(ntfyServer = normalized).also { moved = true }
+            }
+            if (moved) {
+                syncStore.update { it.copy(ntfySinceSec = 0) }
+                sinceCache = 0
+            }
+            moved
+        }
+        if (!moved) return
         dev.walcott.debug.DebugLog.w(TAG, "the parent moved this family to $normalized")
-        identityStore.save(id.copy(ntfyServer = normalized))
-        syncStore.update { it.copy(ntfySinceSec = 0) }
-        sinceCache = 0
         connect(identityStore.current())
         publishSelf()
     }

@@ -91,7 +91,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import dev.walcott.BuildConfig
 import dev.walcott.R
 import dev.walcott.ui.labelRes
@@ -277,7 +276,7 @@ fun ChildStatusScreen(
     }
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val scan = { scanLauncher.launch(ScanOptions().setBeepEnabled(false).setOrientationLocked(false)) }
+    val scan = { scanLauncher.launch(familyScanOptions()) }
 
     if (clockPin) {
         ParentPinDialog(
@@ -310,7 +309,7 @@ fun ChildStatusScreen(
             if (identity.role == Role.UNPAIRED) {
                 item {
                     JoinFamilyCard(onLink = {
-                        scanLauncher.launch(ScanOptions().setBeepEnabled(false).setOrientationLocked(false))
+                        scanLauncher.launch(familyScanOptions())
                     })
                 }
             }
