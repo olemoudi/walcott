@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -210,8 +211,10 @@ fun AppAssignScreen(
                 }
             }
             Spacer(Modifier.width(spacing.sm))
+            // imePadding: searching brings the keyboard up, and the list must end above it or
+            // the last matches cannot be scrolled into view.
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = spacing.sm),
+                Modifier.fillMaxSize().imePadding().padding(horizontal = spacing.sm),
                 contentPadding = PaddingValues(vertical = spacing.sm),
             ) {
                 items(filtered, key = { it.app.packageName }) { row ->

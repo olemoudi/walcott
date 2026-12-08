@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -92,8 +93,10 @@ fun WebFilterScreen(
 
     Column(Modifier.fillMaxSize()) {
         WalcottTopBar(stringResource(R.string.nav_webfilter_title), onBack)
+        // imePadding: the add-a-rule field is the last thing in the list, so with the keyboard
+        // up the list must end above it rather than behind it.
         LazyColumn(
-            Modifier.fillMaxSize().padding(horizontal = spacing.screen),
+            Modifier.fillMaxSize().imePadding().padding(horizontal = spacing.screen),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             if (childName != null) {

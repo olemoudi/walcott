@@ -1,7 +1,6 @@
 package dev.walcott.ui
 
 import android.app.Activity
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.walcott.R
 import dev.walcott.data.Pin
 import dev.walcott.data.PinResult
+import dev.walcott.ui.components.CenteredScrollColumn
 import dev.walcott.ui.components.PinEntryField
 import dev.walcott.ui.theme.Tokens
 import kotlinx.coroutines.launch
@@ -112,10 +111,11 @@ fun AppLockScreen(viewModel: WalcottViewModel, onUnlocked: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.lg),
         )
-        Column(
-            Modifier.fillMaxSize().imePadding().padding(spacing.screen),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        // Scrolls once the keyboard leaves less room than the block needs (small phone, large
+        // font), so the error and the fingerprint button never end up out of reach.
+        CenteredScrollColumn(
+            Modifier.fillMaxSize().imePadding(),
+            contentModifier = Modifier.padding(spacing.screen),
         ) {
             Icon(
                 Icons.Filled.Lock, contentDescription = null,
