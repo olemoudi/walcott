@@ -885,6 +885,12 @@ data class SyncState(
      * parent phone on an older build cannot open (see [RemoteAction.parentSeals]).
      */
     val otherParentBuilds: Map<String, ParentBuild> = emptyMap(),
+    /**
+     * Parent: when each device was last heard on this phone's primary — not on a relay being left
+     * behind. What tells a switch that a phone has arrived, whatever it answered (see
+     * SyncManager.movedDevices).
+     */
+    val heardOnPrimaryAtMs: Map<String, Long> = emptyMap(),
     /** Parent: the relay outage last told about, by [RelayOutage.Reason] name; "" while none stands. */
     val relayOutageNotified: String = "",
 ) {
@@ -984,6 +990,8 @@ data class RelaySwitchState(
     val lastOrderAtMs: Long,
     val ignored: Set<String> = emptySet(),
     val doneAtMs: Long = 0,
+    /** Ended by running out of time (see [dev.walcott.sync.RemoteAction.RELAY_MIGRATION_WINDOW_MS]), not by every phone moving. */
+    val expired: Boolean = false,
 )
 
 /** Another parent phone's build, and when it was last heard (see [SyncState.otherParentBuilds]). */

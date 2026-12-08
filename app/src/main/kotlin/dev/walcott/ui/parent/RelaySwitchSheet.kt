@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +49,6 @@ import dev.walcott.sync.SyncNotifications
 import dev.walcott.ui.WalcottViewModel
 import dev.walcott.ui.components.WalcottCard
 import dev.walcott.ui.theme.Tokens
-import kotlinx.coroutines.launch
 
 /**
  * Where the family chooses another relay when its own has died (see [SyncManager.switchRelay]),
@@ -85,13 +83,14 @@ fun RelaySwitchSheet(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun SwitchChooser(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
     val spacing = Tokens.spacing
-    val scope = rememberCoroutineScope()
     val candidates by viewModel.switchCandidates.collectAsStateWithLifecycle()
     val rulesFit by viewModel.rulesFitOneMessage.collectAsStateWithLifecycle()
     val server by viewModel.relayServer.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf<SyncManager.SwitchCandidate?>(null) }
-    var switching by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<SyncManager.RelayProbe?>(null) }
+    // Held by the ViewModel: the switch outlives this part of the screen, which is replaced by the
+    // progress the moment the switch is recorded.
+    val switching by viewModel.switchBusy.collectAsStateWithLifecycle()
+    val failure by viewModel.switchOutcome.collectAsStateWithLifecycle()
 
     // The first that answers and can carry the rules: large messages, unless they fit in one.
     val recommended = candidates?.firstOrNull { it.probe == SyncManager.RelayProbe.OK && (it.spec.largeMessages || rulesFit) }
@@ -110,13 +109,17 @@ private fun SwitchChooser(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
         )
         failure?.let {
             Text(
-                stringResource(
-                    when (it) {
-                        SyncManager.RelayProbe.REFUSED -> R.string.relay_probe_refused
-                        SyncManager.RelayProbe.NO_NETWORK -> R.string.relay_probe_offline
-                        else -> R.string.relay_switch_probe_failed
-                    },
-                ),
+                when (it) {
+                    is SyncManager.SwitchOutcome.TooOld -> stringResource(R.string.relay_error_too_old, it.phones.joinToString())
+                    is SyncManager.SwitchOutcome.NotUsable -> stringResource(
+                        when (it.probe) {
+                            SyncManager.RelayProbe.REFUSED -> R.string.relay_probe_refused
+                            SyncManager.RelayProbe.NO_NETWORK -> R.string.relay_probe_offline
+                            else -> R.string.relay_switch_probe_failed
+                        },
+                    )
+                    else -> stringResource(R.string.relay_error_invalid)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = spacing.sm),
@@ -178,13 +181,7 @@ private fun SwitchChooser(viewModel: WalcottViewModel, onDismiss: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirming = null
-                    switching = true
-                    failure = null
-                    scope.launch {
-                        val result = viewModel.switchRelay(candidate.spec)
-                        switching = false
-                        if (result != SyncManager.RelayProbe.OK) failure = result
-                    }
+                    viewModel.switchRelay(candidate.spec)
                 }) { Text(stringResource(R.string.relay_switch_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.action_cancel)) } },
@@ -246,14 +243,20 @@ private fun SwitchProgressView(progress: SyncManager.SwitchProgress, viewModel: 
     Column(Modifier.fillMaxSize().padding(horizontal = spacing.screen)) {
         Text(
             stringResource(
-                if (progress.done) R.string.relay_switch_done_title else R.string.relay_switch_progress_title,
+                when {
+                    progress.expired -> R.string.relay_switch_expired_title
+                    progress.done -> R.string.relay_switch_done_title
+                    else -> R.string.relay_switch_progress_title
+                },
                 SyncNotifications.hostOf(progress.to),
             ),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(top = spacing.xl),
         )
         Text(
-            if (progress.done) {
+            if (progress.expired) {
+                stringResource(R.string.relay_switch_expired_desc)
+            } else if (progress.done) {
                 stringResource(R.string.relay_switch_done_desc)
             } else {
                 pluralStringResource(R.plurals.relay_switch_progress_desc, progress.devices.size, moved, progress.devices.size)
@@ -266,7 +269,9 @@ private fun SwitchProgressView(progress: SyncManager.SwitchProgress, viewModel: 
             Modifier.weight(1f).fillMaxWidth().padding(top = spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            items(progress.devices, key = { it.deviceId }) { device -> DeviceMoveRow(device, onIgnore = { viewModel.ignoreForSwitch(device.deviceId) }) }
+            items(progress.devices, key = { it.deviceId }) { device ->
+                DeviceMoveRow(device, ended = progress.done, onIgnore = { viewModel.ignoreForSwitch(device.deviceId) })
+            }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = spacing.md), horizontalArrangement = Arrangement.End) {
             if (progress.done) {
@@ -279,7 +284,7 @@ private fun SwitchProgressView(progress: SyncManager.SwitchProgress, viewModel: 
 }
 
 @Composable
-private fun DeviceMoveRow(device: SyncManager.SwitchDevice, onIgnore: () -> Unit) {
+private fun DeviceMoveRow(device: SyncManager.SwitchDevice, ended: Boolean, onIgnore: () -> Unit) {
     val spacing = Tokens.spacing
     WalcottCard(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.padding(horizontal = spacing.lg, vertical = spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -295,6 +300,7 @@ private fun DeviceMoveRow(device: SyncManager.SwitchDevice, onIgnore: () -> Unit
                 val line = when {
                     device.moved -> stringResource(R.string.relay_switch_moved)
                     device.ignored -> stringResource(R.string.relay_switch_ignored)
+                    ended -> stringResource(R.string.relay_switch_never_moved)
                     device.lastSeenMs > 0 -> stringResource(
                         R.string.relay_switch_waiting,
                         android.text.format.DateUtils.getRelativeTimeSpanString(device.lastSeenMs).toString(),
@@ -303,7 +309,7 @@ private fun DeviceMoveRow(device: SyncManager.SwitchDevice, onIgnore: () -> Unit
                 }
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!device.moved && !device.ignored) {
+            if (!device.moved && !device.ignored && !ended) {
                 TextButton(onClick = onIgnore) { Text(stringResource(R.string.relay_switch_ignore)) }
             }
         }

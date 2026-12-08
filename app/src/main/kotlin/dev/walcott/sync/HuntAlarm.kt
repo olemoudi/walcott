@@ -10,7 +10,8 @@ import dev.walcott.debug.DebugLog
 import dev.walcott.runHeld
 
 /**
- * The child's quarter-hourly look for the parent's switch order (see [RelayHunt]), armed only
+ * The child's look for the parent's switch order (see [RelayHunt]) — every quarter of an hour at
+ * first, then less often (see [RelayHunt.roundEveryMs]) — armed only
  * while it is hunting — a phone whose relay carries the parent never sets it, and the mirrors hear
  * nothing from it.
  *
@@ -43,13 +44,15 @@ object HuntAlarm {
     )
 }
 
-/** Fires every quarter of an hour while hunting; re-arms first, so a failed round keeps the chain. */
+/**
+ * Fires while hunting and runs a round. Re-armed by the check itself, and only while the phone is
+ * still hunting; a round that throws leaves it to the half-hourly heartbeat to arm again.
+ */
 class HuntReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        HuntAlarm.schedule(context)
         runHeld(holdMs = RECEIVER_BUDGET_MS) {
             val app = context.applicationContext as? WalcottApplication ?: return@runHeld
-            runCatching { app.syncManager.huntCheck() }
+            runCatching { app.syncManager.huntCheck(runRound = true) }
                 .onFailure { DebugLog.w("WalcottSync", "hunt round failed", it) }
         }
     }

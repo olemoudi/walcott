@@ -112,21 +112,60 @@ class RelayHuntTest {
         assertEquals("tk", RelayHunt.candidates(plan, primary).first().token)
     }
 
+    private fun snap(v: Long, newPrimary: String?, planVersion: Long = t0) =
+        ParentSnapshot(v, "{}", relayPlan = newPrimary?.let { RelayPlan(version = planVersion, primary = it) })
+
+    private fun pick(found: List<RelayHunt.Found>, held: Long = 0, now: Long = t0, live: (ParentSnapshot) -> Boolean = { true }) =
+        RelayHunt.pickOrder(found, primary, held, now, live)
+
     @Test
-    fun `the order is the newest live snapshot naming another primary`() {
-        fun snap(v: Long, newPrimary: String?) =
-            ParentSnapshot(v, "{}", relayPlan = newPrimary?.let { RelayPlan(version = v, primary = it) })
+    fun `the order is what the newest live snapshot says`() {
         val found = listOf(
             RelayHunt.Found("https://a.example", snap(5, "https://a.example")),
             RelayHunt.Found("https://b.example", snap(9, "https://a.example")),
-            RelayHunt.Found("https://c.example", snap(12, null)),
-            RelayHunt.Found("https://d.example", snap(14, primary)),
         )
-        assertEquals(9L, RelayHunt.pickOrder(found, primary) { true }!!.snapshot.version)
-        // The replay gate decides: a stale order out of a relay's backlog is not followed.
-        assertEquals(5L, RelayHunt.pickOrder(found, primary) { it.version < 9 }!!.snapshot.version)
-        assertNull(RelayHunt.pickOrder(found, primary) { false })
-        assertNull(RelayHunt.pickOrder(emptyList(), primary) { true })
+        assertEquals(9L, pick(found)!!.snapshot.version)
+        // The replay gate decides which snapshots count at all.
+        assertEquals(5L, pick(found) { it.version < 9 }!!.snapshot.version)
+        assertNull(pick(found) { false })
+        assertNull(pick(emptyList()))
+    }
+
+    @Test
+    fun `a move the parent has since undone is not followed`() {
+        // To M at v100, back to this relay at v110: M's backlog still holds the first order.
+        val found = listOf(
+            RelayHunt.Found("https://m.example", snap(100, "https://m.example")),
+            RelayHunt.Found("https://b.example", snap(110, primary)),
+        )
+        assertNull(pick(found))
+    }
+
+    @Test
+    fun `an order older than the plan held, or than the move window, is not followed`() {
+        val found = listOf(RelayHunt.Found("https://a.example", snap(9, "https://a.example", planVersion = t0 - minute)))
+        assertNull(pick(found, held = t0))
+        assertEquals(9L, pick(found, held = t0 - minute)!!.snapshot.version)
+        val window = RelayHunt.ORDER_MAX_AGE_MS
+        assertNull(pick(found, now = t0 - minute + window + 1))
+    }
+
+    @Test
+    fun `rounds slow down the longer the hunt goes on`() {
+        val hunting = RelayHunt.Hunt(primary = primary, sinceMs = t0)
+        assertEquals(15 * minute, RelayHunt.roundEveryMs(hunting, t0 + 11 * hour))
+        assertEquals(hour, RelayHunt.roundEveryMs(hunting, t0 + 13 * hour))
+        assertEquals(4 * hour, RelayHunt.roundEveryMs(hunting, t0 + 49 * hour))
+        val polled = hunting.copy(lastRoundMs = t0 + 13 * hour)
+        assertFalse(RelayHunt.roundDue(polled, t0 + 13 * hour + 30 * minute))
+        assertTrue(RelayHunt.roundDue(polled, t0 + 14 * hour))
+    }
+
+    @Test
+    fun `after the first round a candidate is read from where the last one stopped`() {
+        val hunt = RelayHunt.Hunt(sinceMs = t0, outageFromMs = t0 - 2 * hour, cursors = mapOf("https://a.example" to t0 / 1000 + 60))
+        assertEquals(t0 / 1000 + 60, RelayHunt.sinceSec(hunt, "https://a.example", t0 + hour))
+        assertEquals((t0 - 2 * hour) / 1000, RelayHunt.sinceSec(hunt, "https://b.example", t0 + hour))
     }
 }
 
@@ -144,9 +183,22 @@ class RelaySwitchPromptTest {
 
     @Test
     fun `publishes refused for half an hour ask too, whatever the keepalives say`() {
-        val refused = RelayHealth().published(t0).failed(RelayFailure.QUOTA, t0 + minute).proven(t0 + 2 * minute)
+        val refused = RelayHealth().published(t0).failed(RelayFailure.QUOTA, t0 + minute)
+            .failed(RelayFailure.QUOTA, t0 + 2 * minute).proven(t0 + 3 * minute)
         assertEquals(RelaySwitchPrompt.Level.NONE, RelaySwitchPrompt.level(refused, RelayFailover.Quiet(), emptyList(), t0 + 20 * minute))
-        assertEquals(RelaySwitchPrompt.Level.URGENT, RelaySwitchPrompt.level(refused, RelayFailover.Quiet(), emptyList(), t0 + 30 * minute))
+        assertEquals(RelaySwitchPrompt.Level.URGENT, RelaySwitchPrompt.level(refused, RelayFailover.Quiet(), emptyList(), t0 + 31 * minute))
+    }
+
+    @Test
+    fun `one refusal after a quiet hour, or right after an update, is not half an hour of refusals`() {
+        val once = RelayHealth().published(t0).failed(RelayFailure.QUOTA, t0 + 60 * minute)
+        assertEquals(RelaySwitchPrompt.Level.NONE, RelaySwitchPrompt.level(once, RelayFailover.Quiet(), emptyList(), t0 + 60 * minute))
+        val fresh = RelayHealth().failed(RelayFailure.AUTH, t0)
+        assertEquals(RelaySwitchPrompt.Level.NONE, RelaySwitchPrompt.level(fresh, RelayFailover.Quiet(), emptyList(), t0))
+        // Twice, but only a minute apart: counted from the first.
+        val twice = fresh.failed(RelayFailure.AUTH, t0 + minute)
+        assertEquals(RelaySwitchPrompt.Level.NONE, RelaySwitchPrompt.level(twice, RelayFailover.Quiet(), emptyList(), t0 + minute))
+        assertEquals(RelaySwitchPrompt.Level.URGENT, RelaySwitchPrompt.level(twice, RelayFailover.Quiet(), emptyList(), t0 + 30 * minute))
     }
 
     @Test

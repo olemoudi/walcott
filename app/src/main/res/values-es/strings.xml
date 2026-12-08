@@ -2482,4 +2482,8 @@
         <item quantity="one">%1$d de %2$d móvil se ha mudado. El aviso se vuelve a enviar cada hora hasta que lo hayan seguido todos.</item>
         <item quantity="other">%1$d de %2$d móviles se han mudado. El aviso se vuelve a enviar cada hora hasta que lo hayan seguido todos.</item>
     </plurals>
+    <string name="relay_switch_expired_title">La mudanza a %1$s ha terminado</string>
+    <string name="relay_switch_expired_desc">Ha pasado una semana, así que el aviso ya no se envía. Los móviles de abajo no se mudaron; cada uno lo hará en cuanto le enseñes el código de reconexión.</string>
+    <string name="relay_switch_never_moved">No se mudó</string>
+    <string name="relay_remove_token">Quitar el token de acceso</string>
 </resources>

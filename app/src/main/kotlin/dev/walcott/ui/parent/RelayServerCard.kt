@@ -195,6 +195,8 @@ fun RelayServerCard(viewModel: WalcottViewModel) {
             },
             onMigrate = { typed, token -> viewModel.migrateRelay(typed, token) },
             blockers = { typed, token -> viewModel.relayMoveBlockers(typed, token) },
+            hasToken = plan.tokenFor(server).isNotEmpty(),
+            onClearToken = { viewModel.clearRelayToken() },
             scopeLaunch = { block -> scope.launch { block() } },
         )
     }
@@ -222,9 +224,10 @@ private fun RelayAttention(
     onSwitch: () -> Unit,
 ) {
     val spacing = Tokens.spacing
+    // A relay failing outranks a switch in progress: the switch may be what went wrong.
     val line = when {
-        switching -> R.string.relay_switch_in_progress
         attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT -> R.string.relay_attention_failing
+        switching -> R.string.relay_switch_in_progress
         attention == dev.walcott.sync.RelaySwitchPrompt.Level.CHILDREN_SILENT -> R.string.relay_attention_children_silent
         else -> null
     }
@@ -236,7 +239,7 @@ private fun RelayAttention(
                 color = if (it == R.string.relay_attention_failing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT && !switching) {
+        if (attention == dev.walcott.sync.RelaySwitchPrompt.Level.URGENT) {
             androidx.compose.material3.Button(onClick = onSwitch, modifier = Modifier.padding(top = spacing.xs)) {
                 Text(stringResource(R.string.relay_switch_open))
             }
@@ -450,6 +453,8 @@ private fun RelayServerDialog(
     onSave: suspend (String, String) -> SyncManager.RelayChangeResult,
     onMigrate: suspend (String, String) -> SyncManager.RelayChangeResult,
     blockers: suspend (String, String) -> List<String>,
+    hasToken: Boolean,
+    onClearToken: suspend () -> SyncManager.RelayChangeResult,
     scopeLaunch: (suspend () -> Unit) -> Unit,
 ) {
     var typed by remember { mutableStateOf(current) }
@@ -503,6 +508,21 @@ private fun RelayServerDialog(
                     modifier = Modifier.padding(top = Tokens.spacing.xs),
                 ) {
                     Text(stringResource(R.string.relay_use_default))
+                }
+                // A blank token field keeps the token the plan holds; taking it away is its own act.
+                if (hasToken) {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            busy = true
+                            scopeLaunch {
+                                if (onClearToken() == SyncManager.RelayChangeResult.OK) onDismiss()
+                                busy = false
+                            }
+                        },
+                    ) {
+                        Text(stringResource(R.string.relay_remove_token))
+                    }
                 }
             }
         },
