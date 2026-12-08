@@ -70,6 +70,10 @@ object RelayOutcome {
  * Proof of life is a valid ntfy answer — a poll body, the socket's `open` event, a publish
  * answered with the relay's `time`. A captive portal answering 200 is not one, which is why every
  * recorder of a proof parses what came back before calling [proven].
+ *
+ * Proof of life is not the whole story: a relay can keep answering subscriptions and keepalives
+ * while refusing every publish — its daily quota spent for the whole home, or writes needing an
+ * account. [refusingPublishes] says that, and no keepalive clears it; only a publish taken does.
  */
 @Serializable
 data class RelayHealth(
@@ -77,17 +81,42 @@ data class RelayHealth(
     val lastFailureMs: Long = 0,
     val failure: RelayFailure = RelayFailure.NONE,
     val failuresInRow: Int = 0,
-    /** When this phone first had anything to say about this relay: where silence is counted from. */
+    /** When this phone first had anything to say about this relay. */
     val firstSeenMs: Long = 0,
+    /** Refusals of the family's credentials in a row, counted apart from every other failure. */
+    val authRefusalsInRow: Int = 0,
+    /** The last refusal of the family itself (credentials or quota), whatever request met it. */
+    val lastRefusedMs: Long = 0,
+    /** The last publish the relay took. */
+    val lastPublishedMs: Long = 0,
 ) {
-    fun proven(nowMs: Long): RelayHealth =
-        RelayHealth(lastProofMs = nowMs, lastFailureMs = lastFailureMs, firstSeenMs = firstSeenMs.takeIf { it > 0 } ?: nowMs)
+    /** The relay refused the family more recently than it last took a publish. */
+    val refusingPublishes: Boolean get() = lastRefusedMs > lastPublishedMs
+
+    fun proven(nowMs: Long): RelayHealth = copy(
+        lastProofMs = nowMs,
+        failure = RelayFailure.NONE,
+        failuresInRow = 0,
+        authRefusalsInRow = 0,
+        firstSeenMs = firstSeenMs.takeIf { it > 0 } ?: nowMs,
+    )
+
+    /** A publish taken: proof of life, and the end of any refusal. */
+    fun published(nowMs: Long): RelayHealth = proven(nowMs).copy(lastPublishedMs = nowMs)
 
     /** One failure of [kind]. [RelayFailure.NO_NETWORK] is not the relay's, and changes nothing but [firstSeenMs]. */
     fun failed(kind: RelayFailure, nowMs: Long): RelayHealth {
         val seen = firstSeenMs.takeIf { it > 0 } ?: nowMs
         if (kind == RelayFailure.NO_NETWORK || kind == RelayFailure.NONE) return copy(firstSeenMs = seen)
-        return copy(lastFailureMs = nowMs, failure = kind, failuresInRow = failuresInRow + 1, firstSeenMs = seen)
+        val refused = kind == RelayFailure.AUTH || kind == RelayFailure.QUOTA
+        return copy(
+            lastFailureMs = nowMs,
+            failure = kind,
+            failuresInRow = failuresInRow + 1,
+            firstSeenMs = seen,
+            authRefusalsInRow = if (kind == RelayFailure.AUTH) authRefusalsInRow + 1 else authRefusalsInRow,
+            lastRefusedMs = if (refused) nowMs else lastRefusedMs,
+        )
     }
 }
 
@@ -98,9 +127,10 @@ data class RelayHealth(
  * family. Every message is version-gated, commands and answers are applied once by id, so a
  * message arriving twice — once on each relay — changes nothing the second time.
  *
- * Silence is counted only while the phone itself had a working network: from the later of the
- * last proof of life, the last moment the phone was seen offline, and the moment it started
- * watching. A phone in a tunnel for five hours has not learnt anything about the relay.
+ * Silence is counted only while the phone itself had a working network ([Quiet]): a phone in a
+ * tunnel for five hours has not learnt anything about the relay, and one that loses its network
+ * for a minute every hour has not learnt that the relay is back either — the count pauses, it does
+ * not start again.
  *
  * Pure, with the clock passed in, so the timings are unit-tested.
  */
@@ -109,9 +139,9 @@ object RelayFailover {
     private const val HOUR_MS = 60 * 60 * 1000L
 
     /**
-     * How long a relay may go without a proof of life before the next one is tried. Long enough
-     * that an evening of a relay's own trouble does not split a family across two relays, short
-     * enough that a relay that is gone for good costs a family one afternoon, not a week.
+     * How long a relay may go without carrying the family before the next one is tried. Long
+     * enough that an evening of a relay's own trouble does not split a family across two relays,
+     * short enough that a relay that is gone for good costs a family one afternoon, not a week.
      */
     const val SILENCE_MS = 4 * HOUR_MS
 
@@ -121,12 +151,27 @@ object RelayFailover {
     /** How recently a family device has to have been heard on a backup for the parent to keep publishing there. */
     const val HEARD_WINDOW_MS = 7 * 24 * HOUR_MS
 
-    /** Milliseconds a relay has been silent while this phone had a network, counted from the latest of the three. */
-    fun silentMs(lastProofMs: Long, lastOfflineMs: Long, sinceMs: Long, nowMs: Long): Long =
-        nowMs - maxOf(lastProofMs, lastOfflineMs, sinceMs)
+    /**
+     * Online time a relay has gone without showing it works, as counted at the last [tick].
+     * [ms] grows only across intervals with no sign of this phone being offline in them.
+     */
+    @Serializable
+    data class Quiet(val ms: Long = 0, val tickMs: Long = 0) {
+        val silent: Boolean get() = ms >= SILENCE_MS
+    }
 
-    fun isSilent(lastProofMs: Long, lastOfflineMs: Long, sinceMs: Long, nowMs: Long): Boolean =
-        silentMs(lastProofMs, lastOfflineMs, sinceMs, nowMs) >= SILENCE_MS
+    /**
+     * [quiet] brought up to [nowMs]: the relay showed it works at [aliveMs] (0 = never), and this
+     * phone was last seen offline at [lastOfflineMs]. An interval that saw the phone offline is not
+     * counted — paused, not reset; a sign of life resets the count to the time since it. A first
+     * tick, or a clock moved back, starts from nothing.
+     */
+    fun tick(quiet: Quiet, aliveMs: Long, lastOfflineMs: Long, nowMs: Long): Quiet {
+        if (quiet.tickMs <= 0 || nowMs < quiet.tickMs) return Quiet(0, nowMs)
+        val (base, from) = if (aliveMs > quiet.tickMs) 0L to minOf(aliveMs, nowMs) else quiet.ms to quiet.tickMs
+        val counted = if (lastOfflineMs > from) 0L else nowMs - from
+        return Quiet(base + counted, nowMs)
+    }
 
     /**
      * A child's failover, persisted between heartbeats. [depth] backups of the plan are switched on
@@ -136,12 +181,15 @@ object RelayFailover {
     data class ChildFailover(
         /** The primary this was measured against; a different one starts the watch again. */
         val primary: String = "",
-        val watchSinceMs: Long = 0,
+        /** How long the primary has gone without carrying the parent (see [Quiet]). */
+        val primaryQuiet: Quiet = Quiet(),
         val depth: Int = 0,
         /** When the first backup was switched on. */
         val activeSinceMs: Long = 0,
         /** When the latest one was. */
         val depthSinceMs: Long = 0,
+        /** The same count for the newest backup switched on. */
+        val backupQuiet: Quiet = Quiet(),
         /** When the primary first carried the parent again after [activeSinceMs]; 0 while it has not. */
         val primaryBackSinceMs: Long = 0,
     )
@@ -149,51 +197,55 @@ object RelayFailover {
     /**
      * The child's next failover state.
      *
-     * [backupProofMs] is the last proof of life of each backup in plan order. The first backup is
-     * switched on once the primary has been silent for [SILENCE_MS]; the next one once the newest
-     * one switched on has been silent for as long, the primary still silent too. All of them are
-     * dropped once the primary has carried a parent snapshot for [PRIMARY_BACK_MS] — counted from
-     * the first one it carried after failover started, and started again if it goes silent.
+     * A relay counts as working for a child when the PARENT comes through it — not merely when it
+     * answers: a relay that keeps the socket alive and refuses every publish (its quota spent, or
+     * writes now needing an account) would otherwise never be left. [primaryParentMs] and
+     * [backupParentMs] are when each last carried a parent snapshot, [primaryRefusing] whether the
+     * primary refuses this phone's own publishes ([RelayHealth.refusingPublishes]), which is
+     * silence at once.
+     *
+     * The first backup is switched on once the primary has been quiet for [SILENCE_MS]; the next
+     * once the newest has been quiet for as long, the primary still quiet. All of them are dropped
+     * once the primary has carried a parent snapshot for [PRIMARY_BACK_MS] — counted from the
+     * first one after failover started, and started again if it goes quiet again.
      */
     fun childNext(
         state: ChildFailover,
         primary: String,
-        backupProofMs: List<Long>,
-        primaryProofMs: Long,
+        backupParentMs: List<Long>,
         primaryParentMs: Long,
+        primaryRefusing: Boolean,
         lastOfflineMs: Long,
         nowMs: Long,
     ): ChildFailover {
-        val watched = if (state.primary != primary || state.watchSinceMs <= 0 || state.watchSinceMs > nowMs) {
-            ChildFailover(primary = primary, watchSinceMs = nowMs)
-        } else {
-            state
-        }
-        val backups = backupProofMs.size
-        if (backups == 0) return ChildFailover(primary = primary, watchSinceMs = watched.watchSinceMs)
-        val depth = watched.depth.coerceIn(0, backups)
-        val primarySilent = isSilent(primaryProofMs, lastOfflineMs, watched.watchSinceMs, nowMs)
+        val watched = if (state.primary != primary) ChildFailover(primary = primary) else state
+        val primaryQuiet = tick(watched.primaryQuiet, primaryParentMs, lastOfflineMs, nowMs)
+        val primarySilent = primaryRefusing || primaryQuiet.silent
+        val ticked = watched.copy(primaryQuiet = primaryQuiet)
+        val backups = backupParentMs.size
+        if (backups == 0) return ChildFailover(primary = primary, primaryQuiet = primaryQuiet)
+        val depth = ticked.depth.coerceIn(0, backups)
         if (depth == 0) {
             return if (primarySilent) {
-                watched.copy(depth = 1, activeSinceMs = nowMs, depthSinceMs = nowMs, primaryBackSinceMs = 0)
+                ticked.copy(depth = 1, activeSinceMs = nowMs, depthSinceMs = nowMs, primaryBackSinceMs = 0, backupQuiet = Quiet(0, nowMs))
             } else {
-                watched.copy(depth = 0, activeSinceMs = 0, depthSinceMs = 0, primaryBackSinceMs = 0)
+                ChildFailover(primary = primary, primaryQuiet = primaryQuiet)
             }
         }
         val back = when {
             primarySilent -> 0L
-            watched.primaryBackSinceMs > 0 -> watched.primaryBackSinceMs
-            primaryParentMs > watched.activeSinceMs -> primaryParentMs
+            ticked.primaryBackSinceMs > 0 -> ticked.primaryBackSinceMs
+            primaryParentMs > ticked.activeSinceMs -> primaryParentMs
             else -> 0L
         }
         if (back > 0 && nowMs - back >= PRIMARY_BACK_MS) {
-            return ChildFailover(primary = primary, watchSinceMs = nowMs)
+            return ChildFailover(primary = primary, primaryQuiet = primaryQuiet)
         }
-        val newestSilent = isSilent(backupProofMs[depth - 1], lastOfflineMs, watched.depthSinceMs, nowMs)
-        return if (primarySilent && depth < backups && newestSilent) {
-            watched.copy(depth = depth + 1, depthSinceMs = nowMs, primaryBackSinceMs = 0)
+        val backupQuiet = tick(ticked.backupQuiet, backupParentMs[depth - 1], lastOfflineMs, nowMs)
+        return if (primarySilent && depth < backups && backupQuiet.silent) {
+            ticked.copy(depth = depth + 1, depthSinceMs = nowMs, primaryBackSinceMs = 0, backupQuiet = Quiet(0, nowMs))
         } else {
-            watched.copy(depth = depth, primaryBackSinceMs = back)
+            ticked.copy(depth = depth, primaryBackSinceMs = back, backupQuiet = backupQuiet)
         }
     }
 
@@ -204,16 +256,23 @@ object RelayFailover {
         } else {
             ChildFailover(
                 primary = primary,
-                watchSinceMs = state.watchSinceMs.takeIf { state.primary == primary && it > 0 } ?: nowMs,
+                primaryQuiet = state.primaryQuiet.takeIf { state.primary == primary } ?: Quiet(),
                 depth = backups,
                 activeSinceMs = nowMs,
                 depthSinceMs = nowMs,
+                backupQuiet = Quiet(0, nowMs),
             )
         }
 
     /**
+     * Parent: whether its primary is as good as silent — quiet for [SILENCE_MS] while this phone
+     * had a network ([quiet], ticked on its catch-up alarm), or refusing its publishes.
+     */
+    fun parentPrimarySilent(quiet: Quiet, primary: RelayHealth): Boolean = quiet.silent || primary.refusingPublishes
+
+    /**
      * The backups a parent publishes to besides the primary: those where a family device has been
-     * heard within [HEARD_WINDOW_MS] — or all of them once the primary itself has been silent.
+     * heard within [HEARD_WINDOW_MS] — or all of them once the primary itself is silent.
      */
     fun parentTargets(
         backups: List<String>,
@@ -252,6 +311,7 @@ object RelayOutage {
      */
     fun reason(health: RelayHealth, lastOfflineMs: Long): Reason? = when {
         lastOfflineMs > 0 && lastOfflineMs >= maxOf(health.lastFailureMs, health.lastProofMs) -> Reason.NO_NETWORK
+        health.refusingPublishes -> Reason.REFUSED
         health.lastProofMs >= health.lastFailureMs -> null
         health.failure == RelayFailure.AUTH || health.failure == RelayFailure.QUOTA -> Reason.REFUSED
         health.failure == RelayFailure.UNREACHABLE -> Reason.UNREACHABLE
@@ -259,16 +319,17 @@ object RelayOutage {
     }
 
     /**
-     * Parent: whether the family's primary relay is down — silent for [RelayFailover.SILENCE_MS]
-     * while this phone had a network, and failing as a relay fails rather than as a phone does.
+     * Parent: whether the family's primary relay is down — refusing the family's publishes, or
+     * quiet for [RelayFailover.SILENCE_MS] of this phone's online time and failing as a relay
+     * fails rather than as a phone does.
      *
      * When it is, every child is silent for the same reason, and telling the parent each of
      * their phones "may be unprotected" would be the wrong story twelve times over: the phones
      * keep the last rules they received, and the relay is the one thing to look at.
      */
-    fun parentVerdict(primary: RelayHealth, lastOfflineMs: Long, nowMs: Long): Reason? {
-        if (primary.firstSeenMs <= 0) return null
-        if (!RelayFailover.isSilent(primary.lastProofMs, lastOfflineMs, primary.firstSeenMs, nowMs)) return null
+    fun parentVerdict(primary: RelayHealth, quiet: RelayFailover.Quiet, lastOfflineMs: Long): Reason? {
+        if (primary.refusingPublishes) return Reason.REFUSED
+        if (!quiet.silent) return null
         return reason(primary, lastOfflineMs)?.takeIf { it != Reason.NO_NETWORK }
     }
 }

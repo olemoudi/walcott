@@ -64,7 +64,7 @@ class NtfyTransport(
      * the relay, so a process restart or a rebuilt socket does not ask again at once.
      */
     private val authRefusals = AtomicInteger(
-        RelayHealthBook.health(server).takeIf { it.failure == RelayFailure.AUTH }?.failuresInRow ?: 0,
+        RelayHealthBook.health(server).takeIf { it.failure == RelayFailure.AUTH }?.authRefusalsInRow ?: 0,
     )
 
     /**
@@ -166,7 +166,7 @@ class NtfyTransport(
                     DebugLog.w(TAG, "receipted publish answered 200 with no relay clock; not a receipt")
                     return null
                 }
-                RelayHealthBook.recordProof(httpBase)
+                RelayHealthBook.recordPublished(httpBase)
                 stamped
             }
         }.onFailure {
@@ -224,7 +224,7 @@ class NtfyTransport(
                     PublishLedger.recordSent(httpBase)
                     // A proof of life only with the relay's clock in it: a captive portal answers
                     // 200 to anything (see publishForReceipt).
-                    if (RelayBacklog.stampedTime(body) != null) RelayHealthBook.recordProof(httpBase)
+                    if (RelayBacklog.stampedTime(body) != null) RelayHealthBook.recordPublished(httpBase)
                     return
                 }
                 // The daily quota is not retried: it is the rest of the relay's day, not a moment.

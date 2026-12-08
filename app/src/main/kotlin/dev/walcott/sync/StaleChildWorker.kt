@@ -166,7 +166,7 @@ class StaleChildWorker(context: Context, params: WorkerParameters) : CoroutineWo
         if (!id.isPaired) return null
         RelayHealthBook.checkNetwork(nowMs)
         val verdict = RelayOutage.parentVerdict(
-            RelayHealthBook.health(id.ntfyServer), RelayHealthBook.lastOfflineMs(), nowMs,
+            RelayHealthBook.health(id.ntfyServer), state.primaryQuiet, RelayHealthBook.lastOfflineMs(),
         ) ?: return null
         val current = SyncEngine.currentDevices(state.children, state.lastSeen)
         if (current.isEmpty()) return null

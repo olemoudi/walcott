@@ -806,6 +806,11 @@ data class SyncState(
      * and when a child may stop listening to its backups (see [RelayFailover]).
      */
     val relayHeardAtMs: Map<String, Long> = emptyMap(),
+    /**
+     * Parent: how long its primary relay has gone without answering, counted over this phone's
+     * online time and ticked on its catch-up alarm (see [RelayFailover.Quiet]).
+     */
+    val primaryQuiet: RelayFailover.Quiet = RelayFailover.Quiet(),
     /** Child: which backup relays are switched on (see [RelayFailover.childNext]). */
     val failover: RelayFailover.ChildFailover = RelayFailover.ChildFailover(),
     /**

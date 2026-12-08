@@ -620,7 +620,6 @@ class SyncManager(
         sinceCache = maxOf(sinceCache, syncStore.current().ntfySinceSec)
         connectedAtMs = System.currentTimeMillis()
         relayCursorCache.putAll(syncStore.current().relayCursors)
-        primaryRelay = id.ntfyServer
         transport = NtfyTransport(
             id.ntfyServer,
             id.topic,
@@ -858,31 +857,38 @@ class SyncManager(
         if (id.role != Role.CHILD || id.released) return
         val now = System.currentTimeMillis()
         RelayHealthBook.checkNetwork(now)
-        val state = syncStore.current()
         val backups = id.relayPlan.backups(id.ntfyServer)
-        val next = RelayFailover.childNext(
-            state.failover,
-            id.ntfyServer,
-            backups.map { RelayHealthBook.health(it.url).lastProofMs },
-            RelayHealthBook.health(id.ntfyServer).lastProofMs,
-            state.relayHeardAtMs[id.ntfyServer] ?: 0L,
-            RelayHealthBook.lastOfflineMs(),
-            now,
-        )
-        if (next == state.failover) return
-        syncStore.update { it.copy(failover = next) }
-        if (next.depth == state.failover.depth) return
+        val refusing = RelayHealthBook.health(id.ntfyServer).refusingPublishes
+        val lastOffline = RelayHealthBook.lastOfflineMs()
+        // Read and written in one store update: a re-connection code switching every backup on at
+        // the same moment must not be overwritten by a step computed from the state before it.
+        var before = RelayFailover.ChildFailover()
+        var next = before
+        syncStore.update { st ->
+            before = st.failover
+            next = RelayFailover.childNext(
+                st.failover,
+                id.ntfyServer,
+                backups.map { st.relayHeardAtMs[it.url] ?: 0L },
+                st.relayHeardAtMs[id.ntfyServer] ?: 0L,
+                refusing,
+                lastOffline,
+                now,
+            )
+            st.copy(failover = next)
+        }
+        if (next.depth == before.depth) return
         dev.walcott.debug.DebugLog.w(
             TAG,
-            if (next.depth > state.failover.depth) {
-                "${id.ntfyServer} has been silent for ${RelayFailover.SILENCE_MS / 3_600_000} h; listening on ${next.depth} backup(s)"
+            if (next.depth > before.depth) {
+                "${id.ntfyServer} has not carried the family for ${RelayFailover.SILENCE_MS / 3_600_000} h; listening on ${next.depth} backup(s)"
             } else {
                 "${id.ntfyServer} has carried the family again for a day; leaving the backups"
             },
         )
         connectMutex.withLock { connectExtras(identityStore.current()) }
         // Heard on the new relay as well: the parent starts publishing where a family phone is.
-        if (next.depth > state.failover.depth) publishSelf()
+        if (next.depth > before.depth) publishSelf()
     }
 
     /** Whether a migration is still running: a previous relay, inside its window. */
@@ -983,6 +989,8 @@ class SyncManager(
                     )
                 },
                 relayMoved = emptySet(),
+                // A new primary: its silence is counted from now.
+                primaryQuiet = RelayFailover.Quiet(),
             )
         }
         publishSelf(everywhere = true)
@@ -1269,7 +1277,9 @@ class SyncManager(
         reEmitJob = scope.launch {
             while (true) {
                 delay(RE_EMIT_MILLIS)
-                if (!routineHeldByQuota()) publishSelf()
+                // A relay whose quota is spent holds this itself, save its quarter-hourly probe
+                // (see PublishLedger.probeDue); the backups still get it.
+                publishSelf()
             }
         }
     }
@@ -1300,6 +1310,19 @@ class SyncManager(
         syncStore.update {
             it.copy(relayCursors = it.relayCursors + (relay to maxOf(timeSec, it.relayCursors[relay] ?: 0L)), lastChannelOkMs = now)
         }
+    }
+
+    /**
+     * Parent: brings [SyncState.primaryQuiet] up to now, from its catch-up alarm (see [ParentPoll]):
+     * the primary's last proof of life against this phone's time online.
+     */
+    suspend fun tickPrimaryQuiet() {
+        val id = identityStore.current()
+        if (id.role != Role.PARENT) return
+        val alive = RelayHealthBook.health(id.ntfyServer).lastProofMs
+        val lastOffline = RelayHealthBook.lastOfflineMs()
+        val now = System.currentTimeMillis()
+        syncStore.update { it.copy(primaryQuiet = RelayFailover.tick(it.primaryQuiet, alive, lastOffline, now)) }
     }
 
     /** The `since=` cursor of a backup relay, for the parent's poll of it (see [ParentPoll]). */
@@ -4258,21 +4281,8 @@ class SyncManager(
         // A range, not "less than": a stamp in the future is a clock moved back since, and read as
         // "just published" it kept every heartbeat quiet for as long as the jump.
         if (System.currentTimeMillis() - lastPublishAtMs in 0 until minIntervalMs) return
-        if (routineHeldByQuota()) return
         publishSelf()
     }
-
-    /**
-     * Whether a ROUTINE publish should hold off because the relay has refused this phone for the
-     * rest of its day — save one every quarter of an hour, which asks whether it has started
-     * taking them again (see [PublishLedger.probeDue]). Only routine ones: a request, a call for
-     * help, an answer or an acknowledgement still goes, and is refused or not on its own merits.
-     */
-    private fun routineHeldByQuota(): Boolean =
-        PublishLedger.quotaExhausted(primaryRelay) && !PublishLedger.probeDue(primaryRelay)
-
-    /** The primary relay as of the last connect, for the callers that cannot suspend to read it. */
-    @Volatile private var primaryRelay: String = RelayServer.DEFAULT
 
     /**
      * Parent: says again that somebody pressed the help button, while nobody has dealt with it
@@ -4641,11 +4651,9 @@ class SyncManager(
         if (id.role != Role.PARENT) return listening.values.toList()
         val now = System.currentTimeMillis()
         val backups = id.relayPlan.backups(id.ntfyServer).map { it.url }.filterNot { it in listening }
-        val primary = RelayHealthBook.health(id.ntfyServer)
-        val primarySilent = RelayFailover.isSilent(
-            primary.lastProofMs, RelayHealthBook.lastOfflineMs(), primary.firstSeenMs.takeIf { it > 0 } ?: now, now,
-        )
-        val chosen = if (everywhere) backups else RelayFailover.parentTargets(backups, syncStore.current().relayHeardAtMs, primarySilent, now)
+        val state = syncStore.current()
+        val primarySilent = RelayFailover.parentPrimarySilent(state.primaryQuiet, RelayHealthBook.health(id.ntfyServer))
+        val chosen = if (everywhere) backups else RelayFailover.parentTargets(backups, state.relayHeardAtMs, primarySilent, now)
         return listening.values.toList() + chosen.map { url ->
             backupPublishers.getOrPut(url) {
                 NtfyTransport(url, id.topic, token = id.relayPlan.tokenFor(url), primary = false)
