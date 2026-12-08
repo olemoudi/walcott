@@ -52,6 +52,16 @@ object RelayOutcome {
 
     /** ntfy's error code for "limit reached: daily message quota reached". */
     const val QUOTA_CODE = "42908"
+
+    private const val HOUR_MS = 60 * 60 * 1000L
+
+    /**
+     * How long to wait before asking a relay that refused the family's credentials again, after
+     * [refusalsInRow] refusals: an hour, then six. A refusal is not a dropped connection — asking
+     * again in three seconds, or five minutes, gets the same answer and spends the battery and the
+     * relay's patience on it. A network change or a new plan starts the count again.
+     */
+    fun authRetryMs(refusalsInRow: Int): Long = if (refusalsInRow <= 1) HOUR_MS else 6 * HOUR_MS
 }
 
 /**

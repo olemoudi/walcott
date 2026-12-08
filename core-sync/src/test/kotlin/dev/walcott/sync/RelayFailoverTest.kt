@@ -143,6 +143,13 @@ class RelayHealthTest {
     }
 
     @Test
+    fun `a relay that refuses the family is asked again in hours, not seconds`() {
+        assertEquals(hour, RelayOutcome.authRetryMs(1))
+        assertEquals(6 * hour, RelayOutcome.authRetryMs(2))
+        assertEquals(6 * hour, RelayOutcome.authRetryMs(9))
+    }
+
+    @Test
     fun `a phone without a network is never counted against the relay`() {
         val h = RelayHealth().proven(t0).failed(RelayFailure.NO_NETWORK, t0 + hour)
         assertEquals(RelayFailure.NONE, h.failure)

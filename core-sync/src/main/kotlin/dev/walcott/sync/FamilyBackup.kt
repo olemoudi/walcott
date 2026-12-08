@@ -43,6 +43,8 @@ data class FamilyBackupPayload(
     val policyJson: String,
     val parentVersion: Long = 0,
     val createdAtMs: Long = 0,
+    /** The family's relay plan (see [RelayPlan]): backups, and the tokens of any relay it uses. */
+    val relayPlan: RelayPlan? = null,
 )
 
 @Serializable
