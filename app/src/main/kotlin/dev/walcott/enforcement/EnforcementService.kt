@@ -1432,14 +1432,19 @@ class EnforcementService : LifecycleService() {
     }
 
     /**
-     * Whether the built-in display is actually lit. Not the same as [screenOn]: the proximity
-     * sensor darkens it during a call without any SCREEN_OFF broadcast. True when the platform
-     * will not say, which is how the loop behaved before it asked.
+     * Whether any screen of the phone is actually lit. Not the same as [screenOn]: the proximity
+     * sensor darkens the main one during a call without any SCREEN_OFF broadcast. ANY screen,
+     * because a foldable runs apps on its cover screen with the main one off (Z Flip); a private
+     * virtual display (a recording, a cast) is nobody looking. True when the platform will not
+     * say, which is how the loop behaved before it asked.
      */
     private fun displayOn(): Boolean = runCatching {
-        getSystemService(android.hardware.display.DisplayManager::class.java)
-            ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
-            ?.state != android.view.Display.STATE_OFF
+        val displays = getSystemService(android.hardware.display.DisplayManager::class.java)?.displays
+        if (displays.isNullOrEmpty()) return@runCatching true
+        displays.any { display ->
+            display.flags and android.view.Display.FLAG_PRIVATE == 0 &&
+                (display.state == android.view.Display.STATE_ON || display.state == android.view.Display.STATE_VR)
+        }
     }.getOrDefault(true)
 
     /** Whether the lock screen is up — nobody is using an app behind it. False when unknown. */
