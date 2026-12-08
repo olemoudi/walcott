@@ -423,6 +423,8 @@ fun ChildDetailScreen(
                     OldPhoneCard(
                         name = entry.name,
                         devices = retired,
+                        lastSeen = lastSeen,
+                        nowMs = nowMs,
                         onRetire = { viewModel.retireDevice(it) },
                         onFree = { viewModel.releaseChildDevice(it) },
                     )
@@ -2908,16 +2910,24 @@ private fun QrCard(bitmap: androidx.compose.ui.graphics.ImageBitmap?) {
  * phone arrives as a second row rather than an update of the first. Both answers are offered
  * because both are real: the phone is gone (retire the row) or it still exists and is still
  * enforcing this family's rules on somebody (free it first).
+ *
+ * Only a device silent for two days lands here (see SyncEngine.SECOND_DEVICE_LIVE_MS); each row
+ * says what it is and when it was last heard, because "Ana" twice is no way to choose which
+ * device to free. Freeing asks first, in the same words as every other release: it cannot be
+ * undone without a factory reset.
  */
 @Composable
 private fun OldPhoneCard(
     name: String,
     devices: List<dev.walcott.sync.ChildSnapshot>,
+    lastSeen: Map<String, Long>,
+    nowMs: Long,
     onRetire: (String) -> Unit,
     onFree: (String) -> Unit,
 ) {
     val spacing = Tokens.spacing
     val color = MaterialTheme.colorScheme.tertiary
+    var freeing by remember { mutableStateOf<dev.walcott.sync.ChildSnapshot?>(null) }
     WalcottCard(color = color.copy(alpha = 0.12f)) {
         Column(Modifier.padding(spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2943,12 +2953,18 @@ private fun OldPhoneCard(
             for (device in devices) {
                 Spacer(Modifier.height(spacing.sm))
                 Text(
-                    device.displayName.ifBlank { device.deviceId.take(8) },
+                    deviceLabel(device),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                Text(
+                    lastSeen[device.deviceId]?.let { stringResource(R.string.device_last_heard, relativeAge(it, nowMs)) }
+                        ?: stringResource(R.string.device_never_heard),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onFree(device.deviceId) }) {
+                    TextButton(onClick = { freeing = device }) {
                         Text(stringResource(R.string.old_phone_free))
                     }
                     TextButton(onClick = { onRetire(device.deviceId) }) {
@@ -2957,5 +2973,21 @@ private fun OldPhoneCard(
                 }
             }
         }
+    }
+    freeing?.let { device ->
+        AlertDialog(
+            onDismissRequest = { freeing = null },
+            title = { Text(stringResource(R.string.orphan_release)) },
+            text = { Text(stringResource(R.string.orphan_release_confirm, deviceLabel(device))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    freeing = null
+                    onFree(device.deviceId)
+                }) { Text(stringResource(R.string.orphan_release_confirm_button)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { freeing = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }

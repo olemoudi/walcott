@@ -2272,11 +2272,11 @@
     <string name="superseded_children_text">El móvil de un hijo tiene reglas más nuevas que todas las que ha enviado este móvil: o este móvil perdió su historial, o hay otro móvil gestionando la familia. Recupéralo para que sigan las reglas de este móvil.</string>
     <string name="superseded_children_card_body">El móvil de un hijo tiene reglas más nuevas que las que ha enviado este móvil, así que ignora todo lo que salga de aquí. O este móvil perdió su historial, o ahora gestiona la familia otro móvil.</string>
     <string name="superseded_card_leave">Dejársela</string>
-    <string name="device_replaced_title">%1$s ha aparecido desde un móvil nuevo</string>
-    <string name="device_replaced_text">Su móvil anterior sigue registrado. Abre su ficha para retirarlo y que las acciones y los avisos dejen de ir al antiguo.</string>
-    <string name="event_device_replaced">%1$s ha aparecido desde un móvil nuevo</string>
+    <string name="device_replaced_title">%1$s se ha conectado desde otro dispositivo</string>
+    <string name="device_replaced_text">Si usa los dos, ambos siguen en su página y cada dispositivo tiene sus propios límites. Si sustituye a un móvil anterior, ese se aparta tras dos días sin señales para que puedas retirarlo.</string>
+    <string name="event_device_replaced">%1$s se ha conectado desde otro dispositivo</string>
     <string name="old_phone_title">%1$s tiene un móvil anterior registrado</string>
-    <string name="old_phone_body">En estas pantallas solo se muestra el móvil del que se ha sabido más recientemente, y es al que van tus acciones. Retira el registro antiguo si ese móvil ya no existe. Si existe y sigue limitado, libéralo primero.</string>
+    <string name="old_phone_body">Este dispositivo lleva más de dos días sin dar señales, mientras que otro suyo sí las da. Retira su registro si ya no existe. Si existe y sigue limitado, libéralo primero.</string>
     <string name="old_phone_retire">Retirar</string>
     <string name="old_phone_free">Liberarlo</string>
     <string name="pairing_no_contact">Vinculado, pero este móvil aún no ha podido alcanzar a tu familia. Revisa su wifi o sus datos; seguirá intentándolo solo.</string>
@@ -2371,4 +2371,7 @@
     <string name="relay_repoint_title">Código de reconexión</string>
     <string name="relay_repoint_body">Para un móvil que ya no llega a la familia: en él, abre Walcott y toca «Escanear un código de reconexión». Le dice qué servidores usa ahora tu familia. No puede cambiar ninguna regla ni liberar el móvil.</string>
     <string name="relay_error_too_old">Estos móviles tienen que actualizar Walcott antes de que la familia pueda mudarse: %1$s</string>
+    <string name="device_unnamed">Dispositivo %1$s</string>
+    <string name="device_last_heard">Última señal: %1$s</string>
+    <string name="device_never_heard">Nunca ha dado señales</string>
 </resources>

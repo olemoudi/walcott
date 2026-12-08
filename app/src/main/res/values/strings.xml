@@ -2281,11 +2281,11 @@
     <string name="superseded_children_text">A child\'s phone is on newer rules than this phone has ever sent — this phone lost its history, or another phone is managing the family. Take it back to make this phone\'s rules the ones they follow.</string>
     <string name="superseded_children_card_body">A child\'s phone is on newer rules than this phone has sent, so it ignores everything from here. Either this phone lost its history, or another phone manages the family now.</string>
     <string name="superseded_card_leave">Leave it with them</string>
-    <string name="device_replaced_title">%1$s checked in from a new phone</string>
-    <string name="device_replaced_text">Their earlier phone is still on file. Open their page to retire it, so actions and alerts stop going to the old one.</string>
-    <string name="event_device_replaced">%1$s checked in from a new phone</string>
+    <string name="device_replaced_title">%1$s checked in from another device</string>
+    <string name="device_replaced_text">If they use both, both stay on their page, and each device keeps its own limits. If it replaces an earlier phone, that one is set aside after two days of silence so you can retire it.</string>
+    <string name="event_device_replaced">%1$s checked in from another device</string>
     <string name="old_phone_title">%1$s has an earlier phone on file</string>
-    <string name="old_phone_body">Only the phone heard from most recently is shown on these screens, and it is the one your actions go to. Retire the old row if that phone is gone. If it still exists and is still limited, free it first.</string>
+    <string name="old_phone_body">This device hasn\'t been heard from in over two days, while another of theirs has. Retire its row if it is gone. If it still exists and is still limited, free it first.</string>
     <string name="old_phone_retire">Retire</string>
     <string name="old_phone_free">Free it</string>
     <string name="pairing_no_contact">Linked — but this phone could not reach your family yet. Check its Wi-Fi or data; it will keep trying on its own.</string>
@@ -2380,4 +2380,7 @@
     <string name="relay_repoint_title">Re-connection code</string>
     <string name="relay_repoint_body">For a phone that can no longer reach the family: on it, open Walcott and tap “Scan a re-connection code”. It tells the phone which servers your family uses now. It can\'t change any rule or free the phone.</string>
     <string name="relay_error_too_old">These phones need to update Walcott before the family can move: %1$s</string>
+    <string name="device_unnamed">Device %1$s</string>
+    <string name="device_last_heard">Last heard: %1$s</string>
+    <string name="device_never_heard">Never heard from</string>
 </resources>

@@ -119,7 +119,8 @@ object SyncEngine {
         appliedVersion > parentVersion && appliedVersion - parentVersion <= MAX_CHILD_AHEAD
 
     /**
-     * One device per child: the phone that spoke most recently.
+     * The devices each child is using: the phone that spoke most recently, and any other of theirs
+     * heard within [SECOND_DEVICE_LIVE_MS].
      *
      * A child's phone that is factory-reset and enrolled again comes back with a NEW deviceId —
      * `pairAsChild` keeps the old one only when the app's data survived, and the supported way to
@@ -128,6 +129,15 @@ object SyncEngine {
      * the first match by childId, so a parent would read the stolen phone's battery and send
      * "locate now", a pause, a ring and "free this phone" to it, with nothing on any screen
      * suggesting there was a second one.
+     *
+     * But a child with a phone AND a tablet is not a child with a dead phone: both speak every
+     * day. Calling the one that spoke a minute less recently "earlier" offered the parent to free a
+     * device in use with one tap. So a device is only set aside once it has been silent for two
+     * days while a sibling has not.
+     *
+     * Within a child the most recently heard device comes first — in the slots that child's rows
+     * already had, so the list does not reshuffle — which keeps "the first match by childId" the
+     * phone that spoke last.
      *
      * Devices with no childId are registered to nobody — orphans and pre-childId builds — and are
      * all kept: there is no child to be the current phone OF.
@@ -138,32 +148,58 @@ object SyncEngine {
     fun currentDevices(
         children: List<ChildSnapshot>,
         lastSeen: Map<String, Long>,
+        nowMs: Long = System.currentTimeMillis(),
     ): List<ChildSnapshot> {
-        val superseded = supersededDevices(children, lastSeen).map { it.deviceId }.toSet()
-        return children.filterNot { it.deviceId in superseded }
+        val superseded = supersededDevices(children, lastSeen, nowMs).map { it.deviceId }.toSet()
+        val kept = children.filterNot { it.deviceId in superseded }
+        val ranked = kept.filter { it.childId.isNotBlank() }
+            .groupBy { it.childId }
+            .mapValues { (_, devices) -> devices.sortedWith(recency(lastSeen)) }
+        val next = HashMap<String, Int>()
+        return kept.map { device ->
+            val group = ranked[device.childId] ?: return@map device
+            val index = next.merge(device.childId, 1, Int::plus)!! - 1
+            group[index]
+        }
     }
 
     /**
+     * How long a second device of a child may go unheard and still be one they use. Two days: a
+     * tablet left in a drawer over a weekend night is still theirs, and a phone gone for good is
+     * silent for far longer than that by the time anybody thinks of tidying it away.
+     */
+    const val SECOND_DEVICE_LIVE_MS = 48 * 60 * 60 * 1000L
+
+    /**
      * The devices [currentDevices] drops: a child's older phones, newest-first, so the parent can
-     * be shown what to retire. Empty for every family that has never replaced a phone.
+     * be shown what to retire. Empty for every family that has never replaced a phone, and for a
+     * child whose other devices have all been heard within [SECOND_DEVICE_LIVE_MS].
      */
     fun supersededDevices(
         children: List<ChildSnapshot>,
         lastSeen: Map<String, Long>,
+        nowMs: Long = System.currentTimeMillis(),
     ): List<ChildSnapshot> =
         children.filter { it.childId.isNotBlank() }
             .groupBy { it.childId }
             .filterValues { it.size > 1 }
             .flatMap { (_, devices) ->
-                // Heard from most recently wins. A phone that has never been heard from at all
-                // sorts to the bottom, and the version breaks a tie between two that arrived in
-                // the same millisecond.
-                val ranked = devices.sortedWith(
-                    compareByDescending<ChildSnapshot> { lastSeen[it.deviceId] ?: 0L }
-                        .thenByDescending { it.version },
-                )
-                ranked.drop(1)
+                devices.sortedWith(recency(lastSeen)).drop(1).filter {
+                    val heard = lastSeen[it.deviceId] ?: return@filter true
+                    nowMs - heard > SECOND_DEVICE_LIVE_MS
+                }
             }
+
+    /**
+     * Heard from most recently first. A phone that has never been heard from at all sorts to the
+     * bottom, and the version breaks a tie between two that arrived in the same millisecond.
+     */
+    private fun recency(lastSeen: Map<String, Long>): Comparator<ChildSnapshot> =
+        compareByDescending<ChildSnapshot> { lastSeen[it.deviceId] ?: 0L }.thenByDescending { it.version }
+
+    /** The devices of [childId] among [current] (see [currentDevices]), the one heard last first. */
+    fun devicesOf(current: List<ChildSnapshot>, childId: String): List<ChildSnapshot> =
+        if (childId.isBlank()) emptyList() else current.filter { it.childId == childId }
 
     /** Child side: keep the newest parent snapshot. */
     fun mergeParent(current: ParentSnapshot?, incoming: ParentSnapshot): ParentSnapshot =

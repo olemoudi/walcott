@@ -1047,6 +1047,12 @@ data class ChildSnapshot(
     /** The child app's build (BuildConfig versionCode/Name); 0/"" = unknown/legacy. */
     val appVersionCode: Int = 0,
     val appVersionName: String = "",
+    /**
+     * What the device is, in the maker's words ("Google Pixel 7", "samsung SM-X200"), so a parent
+     * whose child has a phone AND a tablet can tell which row is which — [displayName] is the
+     * child's name on both. "" on a legacy child.
+     */
+    val deviceModel: String = "",
     /** Active enforcement backend on this device: "device_owner" | "accessibility" | "none". */
     val enforcement: String = EnforcementStatus.UNKNOWN,
     /** Cumulative wrong parent-PIN attempts on this device, and the last one's wall-clock time. */

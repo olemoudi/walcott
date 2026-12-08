@@ -4927,6 +4927,7 @@ class SyncManager(
                     usageAccessOn = UsageAccess.granted(context),
                     appVersionCode = BuildConfig.VERSION_CODE,
                     appVersionName = BuildConfig.VERSION_NAME,
+                    deviceModel = deviceModel(),
                     enforcement = EnforcementBackends.status(context),
                     pinWrongTotal = s.pinWrongTotal,
                     lastWrongPinMs = s.lastWrongPinMs,
@@ -5336,6 +5337,17 @@ class SyncManager(
     /** Current battery percentage (0–100), or -1 if the platform won't say. */
     /** What this app can still write (the space Android lets it use), or -1 if the platform won't say. */
     private fun storageFreeBytes(): Long = runCatching { context.filesDir.usableSpace }.getOrDefault(-1L)
+
+    /** "Google Pixel 7", or the model alone when it already starts with the maker's name. */
+    private fun deviceModel(): String {
+        val maker = Build.MANUFACTURER.orEmpty().trim()
+        val model = Build.MODEL.orEmpty().trim()
+        return if (maker.isEmpty() || model.startsWith(maker, ignoreCase = true)) {
+            model
+        } else {
+            "${maker.replaceFirstChar { it.titlecase() }} $model"
+        }.take(40)
+    }
 
     private fun batteryPercent(): Int =
         runCatching {

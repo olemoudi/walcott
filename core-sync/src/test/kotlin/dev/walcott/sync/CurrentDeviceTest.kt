@@ -64,4 +64,49 @@ class CurrentDeviceTest {
         assertEquals(listOf("3"), SyncEngine.currentDevices(rows, seen).map { it.deviceId })
         assertEquals(listOf("2", "1"), SyncEngine.supersededDevices(rows, seen).map { it.deviceId })
     }
+
+    private val hour = 60 * 60 * 1000L
+    private val now = 1_000L * hour
+
+    @Test
+    fun `a second device heard today is not an earlier phone`() {
+        // A phone and a tablet: the one that spoke a minute less recently is still in use, and
+        // must not be offered for freeing as though it were a phone that is gone.
+        val phone = device("phone", "ana")
+        val tablet = device("tablet", "ana")
+        val seen = mapOf("phone" to now - 60_000L, "tablet" to now - 3 * hour)
+        assertTrue(SyncEngine.supersededDevices(listOf(phone, tablet), seen, now).isEmpty())
+        assertEquals(listOf("phone", "tablet"), SyncEngine.currentDevices(listOf(phone, tablet), seen, now).map { it.deviceId })
+    }
+
+    @Test
+    fun `a second device silent for over two days is set aside`() {
+        val phone = device("phone", "ana")
+        val old = device("old", "ana")
+        val seen = mapOf("phone" to now, "old" to now - SyncEngine.SECOND_DEVICE_LIVE_MS - 1)
+        assertEquals(listOf("old"), SyncEngine.supersededDevices(listOf(old, phone), seen, now).map { it.deviceId })
+        // Just inside the window it is still theirs.
+        val recent = seen + ("old" to now - SyncEngine.SECOND_DEVICE_LIVE_MS)
+        assertTrue(SyncEngine.supersededDevices(listOf(old, phone), recent, now).isEmpty())
+    }
+
+    @Test
+    fun `the device heard last comes first in its child's slots without reshuffling the rest`() {
+        val tablet = device("tablet", "ana")
+        val bruno = device("b", "bruno")
+        val phone = device("phone", "ana")
+        val seen = mapOf("tablet" to now - hour, "b" to now, "phone" to now - 1_000L)
+        assertEquals(
+            listOf("phone", "b", "tablet"),
+            SyncEngine.currentDevices(listOf(tablet, bruno, phone), seen, now).map { it.deviceId },
+        )
+        assertEquals(listOf("phone", "tablet"), SyncEngine.devicesOf(SyncEngine.currentDevices(listOf(tablet, bruno, phone), seen, now), "ana").map { it.deviceId })
+    }
+
+    @Test
+    fun `a device never heard from is set aside even with a live sibling`() {
+        val live = device("live", "ana")
+        val ghost = device("ghost", "ana")
+        assertEquals(listOf("ghost"), SyncEngine.supersededDevices(listOf(ghost, live), mapOf("live" to now), now).map { it.deviceId })
+    }
 }
