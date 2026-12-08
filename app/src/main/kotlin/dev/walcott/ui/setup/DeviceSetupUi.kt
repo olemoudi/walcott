@@ -321,8 +321,20 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onFixed() else DeviceSetupProbe.openFix(context, DeviceRequirement.NOTIFICATIONS)
     }
-    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onFixed() else DeviceSetupProbe.openFix(context, DeviceRequirement.LOCATION_PERMISSION)
+    // Fine and coarse together: from Android 12 a request for fine alone is ignored outright, and
+    // the dialog lets the person pick "Approximate", which is not enough to find a phone.
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        when {
+            grants[Manifest.permission.ACCESS_FINE_LOCATION] == true -> onFixed()
+            else -> {
+                if (grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+                    android.widget.Toast.makeText(
+                        context, context.getString(R.string.location_precise_needed), android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                DeviceSetupProbe.openFix(context, DeviceRequirement.LOCATION_PERMISSION)
+            }
+        }
     }
     // Consent for the DNS tunnel: prepare() returns an intent when the user must agree, and null
     // when they already have (which is always the case on a Device Owner child).
@@ -343,7 +355,7 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
             }
         }
         DeviceRequirement.LOCATION_PERMISSION -> {
-            { location.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+            { location.launch(LOCATION_PERMISSIONS) }
         }
         DeviceRequirement.WEB_FILTER -> {
             {
@@ -378,6 +390,12 @@ internal fun rememberFixAction(requirement: DeviceRequirement, onFixed: () -> Un
         }
     }
 }
+
+/** What asking for location means since Android 12: both, or the request is ignored. */
+internal val LOCATION_PERMISSIONS = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
 
 private fun startWebFilter(context: Context) {
     runCatching { dev.walcott.net.VpnController.apply(context, true) }

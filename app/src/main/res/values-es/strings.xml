@@ -811,6 +811,7 @@
     <string name="req_web_filter_body">Las webs bloqueadas se están cargando con normalidad. Puede que otra app de VPN haya tomado el control — solo puede haber una a la vez.</string>
     <string name="req_location_permission_title">Permite la ubicación</string>
     <string name="req_location_permission_body">Tu familia pidió poder encontrar este móvil, y ahora mismo no se puede localizar.</string>
+    <string name="location_precise_needed">Walcott necesita la ubicación exacta, no la aproximada. En Permisos › Ubicación, activa «Usar ubicación precisa».</string>
     <string name="req_location_service_title">Activa la ubicación</string>
     <string name="req_location_service_body">La ubicación está apagada para todo el móvil, así que este dispositivo no se puede encontrar.</string>
     <string name="req_battery_title">Deja que Walcott funcione en segundo plano</string>

@@ -814,6 +814,7 @@
     <string name="req_web_filter_body">The blocked sites are loading normally. Another VPN app may have taken over — only one can run at a time.</string>
     <string name="req_location_permission_title">Allow location</string>
     <string name="req_location_permission_body">Your family asked to be able to find this phone, and right now it can\'t be located.</string>
+    <string name="location_precise_needed">Walcott needs the exact location, not an approximate one. In Permissions › Location, switch on “Use precise location”.</string>
     <string name="req_location_service_title">Turn on location</string>
     <string name="req_location_service_body">Location is switched off for the whole phone, so this device can\'t be found.</string>
     <string name="req_battery_title">Let Walcott run in the background</string>

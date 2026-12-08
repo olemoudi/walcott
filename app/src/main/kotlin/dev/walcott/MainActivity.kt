@@ -36,8 +36,10 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* best-effort */ }
 
+    // Fine with coarse: Android 12+ ignores a request for fine alone. Only approximate granted is
+    // left to the setup card, which explains "precise" (see rememberFixAction).
     private val locationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* best-effort */ }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* best-effort */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -128,6 +130,6 @@ class MainActivity : ComponentActivity() {
         if (Enforcer(this).isDeviceOwner()) return
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        if (!granted) locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!granted) locationPermission.launch(dev.walcott.ui.setup.LOCATION_PERMISSIONS)
     }
 }
