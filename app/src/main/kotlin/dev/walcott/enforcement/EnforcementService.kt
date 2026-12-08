@@ -1258,8 +1258,9 @@ class EnforcementService : LifecycleService() {
                     if (foreground in managed) {
                         dev.walcott.rules.CloseWatch.nextClose(config, foreground, now, usage, extra)
                     } else {
-                        // Nothing Walcott limits, so only the rules that close the whole phone apply.
-                        dev.walcott.rules.CloseWatch.nextDeviceWideClose(config, now)
+                        // Nothing Walcott limits, so only the rules that close the whole phone apply
+                        // — the day's total among them, which now cuts these apps off too.
+                        dev.walcott.rules.CloseWatch.nextDeviceWideClose(config, now, usage, extra)
                     }
                 }.onFailure { DebugLog.w(TAG, "could not work out the next close", it) }.getOrNull()
                 warnings.due(closing, System.currentTimeMillis() / 60_000)?.let {
