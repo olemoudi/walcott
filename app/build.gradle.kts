@@ -18,11 +18,11 @@ fun signingValue(env: String, property: String): String? =
 val signingStore: String? = signingValue("SIGNING_STORE_FILE", "walcott.signing.storeFile")
 
 android {
-    namespace = "dev.walcott"
+    namespace = "es.makensi.android.walcott"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.walcott"
+        applicationId = "es.makensi.android.walcott"
         minSdk = 29
         targetSdk = 35
         versionCode = 170
@@ -55,10 +55,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // CI signs the release APK in a separate step with apksigner, because the signing
-            // LINEAGE (the proof that the 2026 key succeeds the original one, see
-            // docs/signing.md) is something AGP cannot attach. A key configured here still
-            // signs local release builds, for a device that already carries the rotated app.
+            // CI signs the release APK in a separate step with scripts/sign-apk.sh, which also
+            // 16 KB-aligns it and checks the signer against the enrollment QR's pinned
+            // certificate (see docs/signing.md). A key configured here signs local release builds.
             signingConfig = signingConfigs.findByName("release")
         }
         debug {

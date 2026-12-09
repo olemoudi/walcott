@@ -9,10 +9,10 @@ parental-control app must never break.
    and the `CI` workflow runs it with `abortOnError`, so a release cut on `test` alone can leave
    main red behind a perfectly good APK (0.118 did).
 3. Emulator up and awake, Device Owner provisioned, the **debug build signed with the release
-   key and its lineage** installed (`scripts/sign-apk.sh`, see `parent-sim/README.md` and
+   key** installed (`scripts/sign-apk.sh`, see `parent-sim/README.md` and
    `docs/signing.md`). Do not rebuild while a suite is running.
 4. `./gradlew :parent-sim:e2eTest` — green, and it says how many scenarios ran.
-   Then `adb shell am broadcast -n dev.walcott/.debug.PolicySeedReceiver --es mode provisioning_checksum`
+   Then `adb shell am broadcast -n es.makensi.android.walcott/.debug.PolicySeedReceiver --es mode provisioning_checksum`
    and check the log says `match=true`: the enrollment QR's checksum is what Android's provisioning
    will compare against the published APK (see `DeviceOwnerProvisioning.PUBLISHED_SIGNATURE_CHECKSUM`).
    No scenario enrolls a phone from the QR, and 0.107 to 0.111 shipped a QR no phone could use.
@@ -28,7 +28,7 @@ parental-control app must never break.
 6. Shut the emulator down (`adb -s <serial> emu kill`).
 7. Bump `versionCode` and `versionName` in `app/build.gradle.kts`; write the What's New entry.
 8. Commit, tag `vX.Y.Z-beta`, push the tag. CI builds the APK, signs it with the key in the
-   `SIGNING_*` secrets plus the lineage, and publishes it with its `sha256` in `version.json`.
-   `scripts/sign-apk.sh` ends by running `scripts/verify-apk.sh` (v3 signature, current key,
-   the enrollment QR's pinned certificate, 16 KB alignment); run it by hand on any APK signed
+   `SIGNING_*` secrets, and publishes it with its `sha256` in `version.json`.
+   `scripts/sign-apk.sh` ends by running `scripts/verify-apk.sh` (v3 signature, the
+   enrollment QR's pinned certificate as the only signer, no lineage, 16 KB alignment); run it by hand on any APK signed
    some other way before it reaches a phone.

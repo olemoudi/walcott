@@ -50,13 +50,12 @@ jobs:
       - name: Run tests
         run: ./gradlew test
 
-      - name: Build release APK (unsigned; the signing step below adds the key and its lineage)
+      - name: Build release APK (unsigned; the signing step below adds the key)
         run: ./gradlew :app:assembleRelease
 
       # The signing key is a repository secret, never a file in the tree (see docs/signing.md).
-      # The lineage next to it is what lets a phone still carrying the original key accept this
-      # build — and refuse, from then on, anything signed with that original key alone.
-      - name: Sign with the release key and its lineage
+      # sign-apk.sh ends with verify-apk.sh: the signer must be the certificate the enrollment QR pins.
+      - name: Sign with the release key
         env:
           SIGNING_STORE_B64: ${{ secrets.SIGNING_STORE_B64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}

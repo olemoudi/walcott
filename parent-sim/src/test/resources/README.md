@@ -38,7 +38,7 @@ aapt2 link --manifest AndroidManifest.xml \
   --min-sdk-version 26 --target-sdk-version 34 -o unsigned.apk
 zipalign -f 4 unsigned.apk aligned.apk
 # Any key will do — these are their own packages, nothing checks their signer. (They were made
-# with the original release key, which has since been rotated out; see docs/signing.md.)
+# with the old dev.walcott release key, since retired; see docs/signing.md.)
 apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
   --ks-key-alias androiddebugkey --out unapproved-app.apk aligned.apk
 ```

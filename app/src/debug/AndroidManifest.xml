@@ -6,7 +6,7 @@
              child/parent mode with an injected policy, so enforcement can be exercised on an
              emulator without a second paired device. Absent from release builds entirely. -->
         <receiver
-            android:name="dev.walcott.debug.PolicySeedReceiver"
+            android:name="es.makensi.android.walcott.debug.PolicySeedReceiver"
             android:exported="true" />
     </application>
 </manifest>

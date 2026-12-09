@@ -127,7 +127,7 @@ bounded collections, receivers and callbacks unregistered, Room and SyncState pr
 Needs a real phone, in this order: Xiaomi/HyperOS child (does it come back after "clean-up"; does
 the silent self-update install; does the OEM step's page hold both switches), any phone after ≥2 h
 of Doze for the apps-due-back timing, a Samsung One UI 6.1.1+ parent (Auto Blocker), OPPO/ColorOS.
-Platform: Google's developer verification (global in 2027) — ole to register `dev.walcott`.
+Platform: Google's developer verification (global in 2027) — package renamed to `es.makensi.android.walcott` with a new key (no lineage); ole to register it with the new certificate.
 
 ## Shipped in v0.119.0 — what a phone does when nobody is looking, and the installs a family actually does
 

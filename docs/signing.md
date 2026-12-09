@@ -5,30 +5,31 @@ standing between a child and an APK of their own making is the platform's rule t
 must be signed with the same key as the installed app. So the signing key is the root of trust
 of the whole product, and it lives **outside this repository**.
 
-## History, and why there is a lineage
+## History
 
-Until 0.106 the release key (`walcott-release.jks`, password `walcott`) was committed to this
-public repository on purpose — a family beta with "no secrets". That stopped being true the day
-the app was shared with other families: anyone could build a Walcott that installs *over* a
-child's and inherits Device Owner.
+Until 0.106 the release key was committed to this public repository on purpose — a family beta
+with "no secrets" — and 0.107 rotated it out with an APK Signature Scheme v3 lineage, so that
+installed phones could keep updating. In 2026-12 the app was uninstalled from every device and
+started over as **`es.makensi.android.walcott`** (it was `dev.walcott`), on a key generated for
+it, with **no lineage**: a new package has no installed base to carry along, and a lineage would
+have left the public original key as the first certificate in the chain. Nothing signed with
+either old key can install as this package's update.
 
-Re-signing with a fresh key would have broken the update chain (every child = factory reset).
-Instead the key was **rotated with APK Signature Scheme v3**: `signing/walcott.lineage` is a
-proof, signed by the original key, that the 2026 key succeeds it. A phone carrying a build signed
-with the original key accepts a build signed with the new key *plus the lineage* as an update,
-and from then on refuses anything signed with the original key alone — the original signer has
-no `rollback` capability in the lineage. `minSdk 29` is above the API 28 floor for v3, so every
-supported device understands it.
+The release certificate (`CN=Walcott, O=makensi.es, C=ES`, RSA 4096) has SHA-256
 
-The original key remains in git history. That is fine: it can no longer sign an update for any
-phone that has taken a rotated build, and it was needed exactly once, to sign the lineage.
+```
+92:47:82:6F:2F:67:73:55:BC:D1:99:1E:ED:19:51:30:71:77:A5:95:93:B8:CD:C5:30:9E:48:37:7D:38:7C:21
+```
+
+and it is what is registered for the package with Google's Android developer verification, which
+lets the app keep being sideloaded on certified devices without Play.
 
 ## Where the key is
 
 - **CI**: repository secrets `SIGNING_STORE_B64` (the keystore, base64), `SIGNING_STORE_PASSWORD`,
   `SIGNING_KEY_ALIAS` (`walcott`), `SIGNING_KEY_PASSWORD`. `release.yml` decodes it into
   `$RUNNER_TEMP`, builds the release APK **unsigned**, and signs it with `scripts/sign-apk.sh`.
-- **ole's machine**: `~/.walcott-signing/walcott-release-2026.jks` and its password file, named
+- **ole's machine**: `~/.walcott-signing/walcott-release-makensi.jks` and its password file, named
   from `local.properties` (`walcott.signing.storeFile`, `.storePassword`, `.keyAlias`,
   `.keyPassword`). `local.properties` is gitignored.
 
@@ -45,35 +46,27 @@ point: other developers can build and test, and cannot produce something a child
 scripts/sign-apk.sh <in.apk> <out.apk>
 ```
 
-Aligns, signs with the key and the lineage (v3 only: neither v1 nor v2 can carry a rotation), and prints the signer. This is what CI
-runs, and what the parent-sim harness needs for the emulator (see `parent-sim/README.md`): an AVD
-that already carries the app accepts only the rotated signature.
+Aligns, signs with the key (v2 + v3; minSdk 29 needs no v1), and runs `scripts/verify-apk.sh`,
+which refuses an APK whose signer is not the certificate the enrollment QR pins. This is what CI
+runs, and what the parent-sim harness uses for the emulator (see `parent-sim/README.md`).
 
 `version.json` carries the APK's `sha256`; `Updater` refuses a download that does not match it,
 and caps the download size. Both are defence in depth — the signature at install time is the gate.
 
-## Rotating again
+## Changing the key
 
-```sh
-apksigner rotate --in signing/walcott.lineage --out signing/walcott.lineage \
-  --old-signer --ks <current.jks> --new-signer --ks <next.jks>
-```
+Don't. Every installed phone refuses an update signed with another key, so a new key means a
+factory reset of every child — and a new registration with Google. If the key is ever
+compromised, `apksigner rotate` can still start a v3 lineage from this one (see git history for
+how 0.107 did it); remember that the enrollment QR must then keep naming the OLDEST certificate.
 
-Then move the secrets and `local.properties` to the next key. Never sign a release without the
-lineage: a phone that took a rotated build will refuse it.
-
-## The enrollment QR names the ORIGINAL certificate
+## The enrollment QR names the release certificate
 
 A factory-reset phone checks the APK it downloads against the certificate checksum in the parent's
-enrollment QR, and Android's provisioning reads it with `GET_SIGNATURES` — which, for an APK that
-carries a rotation lineage, reports the **oldest** certificate in the lineage, not the one that
-signed it. So the QR carries the SHA-256 of the original 2026-07 certificate
-(`9e85b46c…d823`), as a constant: `DeviceOwnerProvisioning.PUBLISHED_SIGNATURE_CHECKSUM`.
+enrollment QR; Android's provisioning reads it with `GET_SIGNATURES` and hashes it with SHA-256.
+The QR carries that checksum (base64url) as a constant,
+`DeviceOwnerProvisioning.PUBLISHED_SIGNATURE_CHECKSUM`, pinned by `ProvisioningChecksumTest`.
 
-Rotating again does not change it — a lineage keeps its first certificate. Starting a new lineage
-from scratch would, and that already means re-enrolling every child.
-
-The original key is public, so this checksum is not a secret and proves nothing about who built an
-APK. What protects enrollment is where the APK comes from: a fixed `github.com` release URL over
-HTTPS. The QR is shown on the parent's own phone, next to the phone being set up.
-
+The checksum is not a secret and proves nothing about who built an APK. What protects enrollment
+is where the APK comes from: a fixed `github.com` release URL over HTTPS. The QR is shown on the
+parent's own phone, next to the phone being set up.

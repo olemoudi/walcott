@@ -63,7 +63,7 @@ Device Owner:
 
 `e2eReleaseTest` ends every scenario by putting Device Owner back (`ChildDevice.reprovisionDeviceOwner`,
 three attempts) and fails loudly when it cannot. If it could not, every later scenario skips
-with "dev.walcott is Device Owner" as the reason; re-provision by hand (below) before going on.
+with "es.makensi.android.walcott is Device Owner" as the reason; re-provision by hand (below) before going on.
 A red scenario is asked the same four questions before the product is touched: can something
 else satisfy the assertion, is the window under a documented worst case, does the scenario
 survive its own repetition, is it compressing something the phone spaces out.
@@ -73,15 +73,14 @@ survive its own repetition, is it compressing something the phone spaces out.
 The scenarios need the debug build, Device Owner, and a network.
 
 ```sh
-# 1. Build and sign with the release key AND its lineage (the AVD's Device Owner is bound to
-#    the key; the lineage is what lets a device on the original key take the rotated one —
-#    see docs/signing.md). Needs walcott.signing.* in local.properties.
+# 1. Build and sign with the release key (the AVD's Device Owner is bound to the key; see
+#    docs/signing.md). Needs walcott.signing.* in local.properties.
 ./gradlew assembleDebug
 scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk walcott-debug.apk
 
 # 2. Install (the install block must be off, or adb itself is refused — see below)
 adb install -r walcott-debug.apk
-adb shell dpm set-active-admin --user 0 dev.walcott/dev.walcott.WalcottAdminReceiver
+adb shell dpm set-active-admin --user 0 es.makensi.android.walcott/es.makensi.android.walcott.WalcottAdminReceiver
 ```
 
 ### Provisioning Device Owner from scratch
@@ -95,7 +94,7 @@ them first:
 adb shell pm disable-user --user 0 com.google.android.gms
 adb shell pm disable-user --user 0 com.google.android.gsf
 adb shell pm disable-user --user 0 com.google.android.gm
-adb shell dpm set-device-owner dev.walcott/dev.walcott.WalcottAdminReceiver
+adb shell dpm set-device-owner es.makensi.android.walcott/es.makensi.android.walcott.WalcottAdminReceiver
 ```
 
 ### The install block locks adb out too
@@ -104,7 +103,7 @@ That is the feature working. With `installs` armed, nothing installs — includi
 including a new build of Walcott itself. Lift it first:
 
 ```sh
-adb shell am broadcast -n dev.walcott/.debug.PolicySeedReceiver \
+adb shell am broadcast -n es.makensi.android.walcott/.debug.PolicySeedReceiver \
   --es policy_b64 "$(echo -n '{"version":999,"deviceRestrictions":[]}' | base64 -w0)"
 ```
 

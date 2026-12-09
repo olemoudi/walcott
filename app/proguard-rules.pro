@@ -8,7 +8,7 @@
 # stored policy), instantiated by name (receivers, services, workers, the accessibility service,
 # the device admin), and read back by class name in a couple of places. Keeping it costs a few
 # megabytes; getting one of those wrong costs a phone that silently stops enforcing.
--keep class dev.walcott.** { *; }
+-keep class es.makensi.android.walcott.** { *; }
 
 # kotlinx.serialization, belt and braces over the rules the library ships: generated serializers
 # are looked up through companion objects.

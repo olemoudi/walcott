@@ -34,14 +34,14 @@ tasks.register<JacocoReport>("jacocoAggregatedReport") {
             app.layout.buildDirectory.dir("tmp/kotlin-classes/debug").map { dir ->
                 dir.asFileTree.matching {
                     include(
-                        "dev/walcott/data/PolicySettings*", "dev/walcott/data/SetupPresets*",
-                        "dev/walcott/data/ChildStats*", "dev/walcott/data/Pin*",
-                        "dev/walcott/data/AppCatalog*",
+                        "es/makensi/android/walcott/data/PolicySettings*", "es/makensi/android/walcott/data/SetupPresets*",
+                        "es/makensi/android/walcott/data/ChildStats*", "es/makensi/android/walcott/data/Pin*",
+                        "es/makensi/android/walcott/data/AppCatalog*",
                         // The suspension planner, not the Enforcer instance around it: the
                         // instance is device-policy calls, which only an instrumented test can
                         // reach, and counting them would drown the logic this metric is for.
-                        "dev/walcott/enforcement/Enforcer\$Companion*",
-                        "dev/walcott/enforcement/SuspensionPlan*",
+                        "es/makensi/android/walcott/enforcement/Enforcer\$Companion*",
+                        "es/makensi/android/walcott/enforcement/SuspensionPlan*",
                     )
                 }
             },

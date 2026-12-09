@@ -27,7 +27,7 @@ dependencies {
 }
 
 application {
-    mainClass.set("dev.walcott.sim.MainKt")
+    mainClass.set("es.makensi.android.walcott.sim.MainKt")
 }
 
 // Gradle hands a JavaExec an empty stdin unless told otherwise, so the CLI's whole command loop
