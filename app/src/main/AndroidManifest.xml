@@ -220,6 +220,11 @@
             android:name=".update.InstallReceiver"
             android:exported="false" />
 
+        <!-- The wireless-debugging pairing code typed into a notification (see SelfEnrollmentFlow). -->
+        <receiver
+            android:name=".enrollment.SelfEnrollmentReceiver"
+            android:exported="false" />
+
         <!-- What the OS made of a quarantined app's silent uninstall (see UninstallResultReceiver). -->
         <receiver
             android:name=".sync.UninstallResultReceiver"

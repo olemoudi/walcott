@@ -232,12 +232,15 @@ fun AssistedStatusScreen(
                         )
                     }
                 }
-                item {
-                    QuietRow(
-                        Icons.Outlined.QrCodeScanner,
-                        stringResource(R.string.repoint_scan_entry),
-                        onClick = scanRepoint,
-                    )
+                // Nothing to scan with on a phone without a camera.
+                if (canScan(context)) {
+                    item {
+                        QuietRow(
+                            Icons.Outlined.QrCodeScanner,
+                            stringResource(R.string.repoint_scan_entry),
+                            onClick = scanRepoint,
+                        )
+                    }
                 }
             }
             // The way out when the family's phone AND the PIN are gone. A plain line, as on the

@@ -307,9 +307,83 @@
     <!-- Sync: pairing -->
     <string name="enroll_mode_do">Full protection</string>
     <string name="enroll_mode_fallback">Simple install</string>
+    <string name="enroll_mode_computer">With a computer</string>
+    <string name="enroll_computer_title">1 · Set up from a computer</string>
+    <string name="enroll_computer_instructions">For a phone or music player whose first setup screen has no code reader. Reset it and finish its setup without adding any account. Turn on USB debugging (Settings › About › tap “Build number” 7 times, then Developer options), connect it to a computer with adb, download walcott.apk and run:</string>
+    <string name="enroll_computer_script">If Android answers that there are accounts on the device, use scripts/enroll-adb.sh from Walcott\'s source instead: it downloads the app, switches off what Android counts as accounts for that one step, and checks everything first.</string>
+    <string name="self_enroll_entry">Protect this phone without a computer</string>
+    <string name="self_enroll_title">Protect this phone</string>
+    <string name="self_enroll_intro">For a phone or music player whose first setup screen had no code reader. It must have been reset, with no account added. Walcott uses the phone\'s own wireless debugging for one step, then switches it off.</string>
+    <string name="self_enroll_step_wifi">Connect to Wi-Fi</string>
+    <string name="self_enroll_open_wifi">Open Wi-Fi</string>
+    <string name="self_enroll_step_developer">Turn on developer options: in About phone, tap “Build number” seven times</string>
+    <string name="self_enroll_open_about">Open About phone</string>
+    <string name="self_enroll_step_notifications">Let Walcott show notifications: the code is typed into one</string>
+    <string name="self_enroll_allow">Allow</string>
+    <string name="self_enroll_step_pair">Then tap Start. In Developer options, open “Wireless debugging”, turn it on and tap “Pair device with pairing code”. Leave that window open, pull down the notification from Walcott and type the six digits into it.</string>
+    <string name="self_enroll_start">Start</string>
+    <string name="self_enroll_waiting">Waiting for the six digits in the notification…</string>
+    <string name="self_enroll_continue">Continue</string>
+    <string name="self_enroll_channel">Setting up this phone</string>
+    <string name="self_enroll_notif_waiting_title">Type the pairing code here</string>
+    <string name="self_enroll_notif_waiting_text">The six digits under “Wi-Fi pairing code”. Keep that window open.</string>
+    <string name="self_enroll_notif_action">Type the code</string>
+    <string name="self_enroll_notif_hint">Six digits</string>
+    <string name="self_enroll_notif_working">Setting up the protection…</string>
+    <string name="self_enroll_notif_done_title">This phone is protected</string>
+    <string name="self_enroll_notif_done_text">Walcott now manages this phone and has switched wireless debugging off. Open it to join your family.</string>
+    <string name="self_enroll_notif_failed_title">The phone could not be protected</string>
+    <string name="self_enroll_failed_no_pairing">The pairing window was not found. Open “Pair device with pairing code” again, keep it open, and type the new code.</string>
+    <string name="self_enroll_failed_code">That code did not work. Each time the window opens the code changes: type the one showing now.</string>
+    <string name="self_enroll_failed_no_connect">Wireless debugging went off before Walcott could use it. Turn it on again and repeat.</string>
+    <string name="self_enroll_failed_accounts">Android refuses while there is an account on this phone. Remove every account in Settings › Accounts, or reset the phone and skip adding one.</string>
+    <string name="self_enroll_failed_managed">This phone is already managed by another app. Reset it first.</string>
+    <string name="self_enroll_failed_other">Android refused. Try again, or set it up from a computer.</string>
+    <string name="enroll_computer_or_self">No computer? On Android 12 or newer, open Walcott on that phone and use “Protect this phone without a computer”: it does the same over the phone\'s own wireless debugging.</string>
+    <string name="noqr_offer">The QR doesn\'t work on this device? Step-by-step guide</string>
+    <string name="noqr_offer_guided">Step-by-step guide</string>
+    <string name="noqr_title">Set up without the QR</string>
+    <string name="noqr_to_pairing">Go to linking</string>
+    <string name="noqr_reset_title">Start from scratch</string>
+    <string name="noqr_reset_body">Music players and tablets without Google\'s setup screens have no QR reader when they start, but they can be protected the same way afterwards. They only need to be clean.</string>
+    <string name="noqr_reset_1">Reset the device: Settings › System › Reset options › Erase all data. Skip this if it is new.</string>
+    <string name="noqr_reset_2">Go through its first setup and connect it to your Wi-Fi.</string>
+    <string name="noqr_reset_3">Do NOT add any Google account (skip it, or choose to set it up later). Android refuses to let an app protect a device that already has an account.</string>
+    <string name="noqr_reset_note">You can add the account once Walcott is in charge. If you already added one, remove it in Settings › Accounts, or reset again.</string>
+    <string name="noqr_install_title">Install Walcott on it</string>
+    <string name="noqr_install_body">On the device, open the camera and point it at this code; or open the browser and type the address below.</string>
+    <string name="noqr_install_type">Without a camera, type this address in its browser:</string>
+    <string name="noqr_install_note">Open the downloaded file. The device will ask to allow installing from the browser: allow it, go back and install.</string>
+    <string name="noqr_route_title">Choose how to protect it</string>
+    <string name="noqr_route_body">Both give the same protection as the QR: Walcott becomes the device\'s manager and the child cannot uninstall it.</string>
+    <string name="noqr_route_device">On the device itself</string>
+    <string name="noqr_route_device_note">Needs Android 12 or newer and Wi-Fi (an Android 13 or 14 music player is fine). Nothing else to install.</string>
+    <string name="noqr_route_computer_note">Needs a computer with adb and a USB cable. Useful if the device is older than Android 12.</string>
+    <string name="noqr_device_title">Protect it from the device</string>
+    <string name="noqr_device_1">Open Walcott and choose “This is the phone being looked after”.</string>
+    <string name="noqr_device_2">Tap “Protect this phone without a computer”. Its list ticks itself off: Wi-Fi, developer options (in About phone, tap “Build number” seven times) and notifications.</string>
+    <string name="noqr_device_3">Tap Start. It opens Developer options: find “Wireless debugging”, open it and turn it on (allow it on this network).</string>
+    <string name="noqr_device_4">Tap “Pair device with pairing code”. A window shows six digits: leave it open.</string>
+    <string name="noqr_device_5">Pull down the notification bar. In Walcott\'s notification, tap “Type the code” and type those six digits.</string>
+    <string name="noqr_device_6">Wait a few seconds: the notification changes to “This phone is protected”.</string>
+    <string name="noqr_device_note">The code changes every time that window opens. If Walcott says it did not work, open it again and type the new one. Walcott switches wireless debugging off when it is done.</string>
+    <string name="noqr_computer_title">Protect it from a computer</string>
+    <string name="noqr_computer_1">On the device: in About phone, tap “Build number” seven times; then in Developer options turn on “USB debugging”.</string>
+    <string name="noqr_computer_2">Connect it to the computer by USB and accept “Allow USB debugging?”.</string>
+    <string name="noqr_computer_3">With walcott.apk downloaded on the computer, run:</string>
+    <string name="noqr_check_title">Check it worked</string>
+    <string name="noqr_check_device">On the device, Walcott\'s home no longer offers “Protect this phone without a computer”, and the notification says “This phone is protected”.</string>
+    <string name="noqr_check_computer">The second command answers “Success: Device owner set to package…”.</string>
+    <string name="noqr_check_problems">If it did not work</string>
+    <string name="noqr_check_accounts">It mentions accounts: remove every account in Settings › Accounts, or reset and skip adding one.</string>
+    <string name="noqr_check_code">“That code did not work” or “pairing window not found”: open “Pair device with pairing code” again and type the new code.</string>
+    <string name="noqr_check_managed">“Already managed”: another app manages it. Reset the device.</string>
+    <string name="noqr_check_old">Walcott does not offer “Protect this phone without a computer”: the device is older than Android 12. Use a computer.</string>
+    <string name="noqr_link_title">Link it to the family</string>
+    <string name="noqr_link_body">Last step: the same as for any phone. On the device, in Walcott, tap “Type a code” (or scan, if it has a camera). Next you\'ll see the code to type.</string>
     <string name="enroll_do_title">1 · Set up with full protection</string>
     <string name="enroll_do_instructions">Best option: erase the child\'s phone (factory reset). On the first welcome screen, tap the screen 6 times to open the code scanner and scan this code. Walcott installs itself with protection the child can\'t remove.</string>
-    <string name="enroll_do_troubleshoot">If the phone says “Can\'t set up device”, reset it and try again. The six taps only work on phones with Google\'s setup screens: on one without Google services, use “Simple install” (or adb from a computer). A child\'s supervised Google account (Family Link) may be refused on a managed phone: add it after setup, or use a teen or adult account.</string>
+    <string name="enroll_do_troubleshoot">If the phone says “Can\'t set up device”, reset it and try again. The six taps only work on phones with Google\'s setup screens: on a phone or music player without them, follow the step-by-step guide above: same protection, from the device itself or a computer. A child\'s supervised Google account (Family Link) may be refused on a managed phone: add it after setup, or use a teen or adult account.</string>
     <string name="pairing_step_download">1 · Install the app</string>
     <string name="pairing_step_link">2 · Link the device</string>
     <string name="enroll_next">Next</string>
@@ -501,7 +575,7 @@
     <string name="mode_parent_card_title">This is a parent\'s phone</string>
     <string name="mode_parent_card_desc">Create the family, set the rules and follow usage</string>
     <string name="mode_child_card_title">This is the phone being looked after</string>
-    <string name="mode_child_card_desc">A child\'s or an adult\'s: it joins by scanning a QR code and follows whatever the family sets</string>
+    <string name="mode_child_card_desc">A child\'s or an adult\'s: it joins with the family\'s QR code, or a code to type, and follows whatever the family sets</string>
     <string name="family_name_label">Family name</string>
     <string name="family_default_name">My family</string>
     <string name="action_continue">Continue</string>
@@ -528,6 +602,23 @@
     <string name="child_detail_show_code">Show enrollment code</string>
     <string name="bonus_no_app_matches">No app with that name.</string>
     <string name="child_enroll_qr_instructions">On %1$s\'s phone, open Walcott, choose \"This is the phone being looked after\" and scan this code.</string>
+    <string name="pairing_code_offer">Can\'t scan it? Show a code to type</string>
+    <string name="pairing_code_title">Type this code on their phone, under “Type a code”</string>
+    <string name="pairing_code_publishing">Getting the code ready…</string>
+    <string name="pairing_code_ready">Ready. Valid until %1$s.</string>
+    <string name="pairing_code_unpublished">No server could be reached to leave the code on. Check this phone\'s connection and try another code.</string>
+    <string name="pairing_code_expired">This code has expired.</string>
+    <string name="pairing_code_another">Another code</string>
+    <string name="join_family_type">Type a code</string>
+    <string name="join_family_desc_type">Ask a parent for your code and type it here</string>
+    <string name="pairing_code_dialog_title">Type your family\'s code</string>
+    <string name="pairing_code_dialog_body">The parent\'s phone shows it under the pairing QR, after “Show a code to type”. Twelve letters and numbers.</string>
+    <string name="pairing_code_field">Code</string>
+    <string name="pairing_code_typo">A symbol is wrong. Check it against the parent\'s screen.</string>
+    <string name="pairing_code_looking">Looking for the code…</string>
+    <string name="pairing_code_not_found">No code like that is waiting. It may have expired: ask for another one.</string>
+    <string name="pairing_code_unreachable">The servers could not be reached. Check this phone\'s Wi-Fi and try again.</string>
+    <string name="pairing_code_join">Join</string>
     <string name="rename_child">Rename</string>
     <string name="remove_child">Remove this person</string>
     <string name="remove_child_confirm">Remove %1$s from this family? Their rules, history and per-child settings go with them.</string>
@@ -1980,6 +2071,11 @@
         <item>The app list sorts by most used, with what each app took this week beside its limit — which is how you find the app that needs one.</item>
         <item>The activity wall filters by member and is grouped by day.</item>
         <item>Deleting a special day, a blocked domain or a schedule can be undone from the message that says it happened.</item>
+    </string-array>
+        <string-array name="whats_new_0_122_0">
+        <item>Music players and tablets whose first setup screen has no QR reader (an Android MP3 player, say) can now be fully protected. Under the setup QR, “The QR doesn\'t work on this device?” opens a step-by-step guide.</item>
+        <item>No computer needed on Android 12 or newer: on the device, Walcott’s “Protect this phone without a computer” uses the device’s own wireless debugging for a moment — you type a six-digit code into a notification — and switches it off again. With a computer, the guide gives the adb commands.</item>
+        <item>A phone that can’t scan can join the family with a code: “Can’t scan it? Show a code to type” under the pairing QR shows twelve letters and numbers to type on the other device. A mistyped symbol is spotted at once.</item>
     </string-array>
         <string-array name="whats_new_0_121_0">
         <item>If ntfy.sh ever goes down, blocks Walcott or starts charging, your family can move to another server without touching the children\'s phones: you are told, you choose a backup (four public ones come built in, or your own) and every phone follows. Children\'s phones look for your order on their own while they can\'t hear you, and the screen shows each phone as it moves.</item>

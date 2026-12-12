@@ -275,6 +275,10 @@ fun ChildDetailScreen(
     var bonusTarget by remember { mutableStateOf<String?>(null) }
     var showInheritAll by remember { mutableStateOf(false) }
     var showCode by rememberSaveable { mutableStateOf(false) }
+    // Enrollment's step, and the no-QR guide, live here rather than in EnrollmentSection: the
+    // guide replaces the whole screen, and comes back to the linking step.
+    var enrollStep by rememberSaveable { mutableStateOf(0) }
+    var noQrWizard by rememberSaveable { mutableStateOf(false) }
     // The technical tail (remote fixes, live health, update transport) folded away: it is
     // rarely what the parent came for, and it used to push location and limits off-screen.
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
@@ -413,6 +417,19 @@ fun ChildDetailScreen(
         )
     }
 
+    // The guide for a device whose setup wizard has no working QR reader (a music player) takes
+    // the whole screen, and hands back to the enrollment's linking step when it is done.
+    if (noQrWizard) {
+        NoQrEnrollWizard(
+            onDone = {
+                noQrWizard = false
+                enrollStep = 1
+            },
+            onExit = { noQrWizard = false },
+        )
+        return
+    }
+
     Column(Modifier.fillMaxSize()) {
         DetailTopBar(
             title = entry.name,
@@ -474,6 +491,9 @@ fun ChildDetailScreen(
                         entry = entry,
                         viewModel = viewModel,
                         snapshot = snapshot,
+                        step = enrollStep,
+                        onStep = { enrollStep = it },
+                        onNoQr = { noQrWizard = true },
                         pairingText = if (identity.role == Role.PARENT) {
                             PairingPayload(
                                 topic = identity.topic,
@@ -1361,7 +1381,12 @@ private fun DetailTopBar(
     }
 }
 
-private enum class EnrollMode { DEVICE_OWNER, FALLBACK }
+/**
+ * How the phone gets Walcott: the setup wizard's QR (Device Owner), a computer over adb (Device
+ * Owner, for a device whose setup wizard has no QR reader — a music player, a phone without
+ * Google), or a plain install the child could undo.
+ */
+private enum class EnrollMode { DEVICE_OWNER, COMPUTER, FALLBACK }
 
 @Composable
 private fun EnrollmentSection(
@@ -1370,6 +1395,11 @@ private fun EnrollmentSection(
     viewModel: WalcottViewModel,
     /** The device's own report, once it has checked in: null = nothing has arrived yet. */
     snapshot: ChildSnapshot?,
+    /** Which step is showing; held by the screen so the no-QR guide can come back to linking. */
+    step: Int,
+    onStep: (Int) -> Unit,
+    /** Opens the guide for a device whose setup wizard has no working QR reader. */
+    onNoQr: () -> Unit,
 ) {
     val spacing = Tokens.spacing
     val linked = snapshot != null
@@ -1378,7 +1408,6 @@ private fun EnrollmentSection(
     var mode by remember { mutableStateOf(EnrollMode.DEVICE_OWNER) }
     // Two-step wizard: only one QR is ever on screen at a time, so the child's camera can't
     // lock onto the wrong code when two are shown together.
-    var step by rememberSaveable { mutableStateOf(0) }
     val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
     var settingPin by remember { mutableStateOf(false) }
 
@@ -1407,7 +1436,7 @@ private fun EnrollmentSection(
     if (pairingText == null) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             EnrollModeChips(mode, onSelect = { mode = it })
-            EnrollInstallStep(mode)
+            EnrollInstallStep(mode, onNoQr = onNoQr)
         }
         return
     }
@@ -1424,8 +1453,8 @@ private fun EnrollmentSection(
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             if (currentStep == 0) {
                 EnrollModeChips(mode, onSelect = { mode = it })
-                EnrollInstallStep(mode)
-                Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) {
+                EnrollInstallStep(mode, onNoQr = onNoQr)
+                Button(onClick = { onStep(1) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.enroll_next))
                     Spacer(Modifier.width(spacing.xs))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -1437,12 +1466,14 @@ private fun EnrollmentSection(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 QrCard(rememberQrBitmap(pairingText, size = 200.dp))
-                Button(onClick = { step = 2 }, modifier = Modifier.fillMaxWidth()) {
+                // For a phone that cannot scan it: the same code, to type.
+                TypedPairingCode(pairingText)
+                Button(onClick = { onStep(2) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.enroll_next))
                     Spacer(Modifier.width(spacing.xs))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 }
-                TextButton(onClick = { step = 0 }) {
+                TextButton(onClick = { onStep(0) }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     Spacer(Modifier.width(spacing.xs))
                     Text(stringResource(R.string.back))
@@ -1472,7 +1503,7 @@ private fun EnrollmentSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { step = 1 }) {
+                TextButton(onClick = { onStep(1) }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     Spacer(Modifier.width(spacing.xs))
                     Text(stringResource(R.string.back))
@@ -1534,6 +1565,11 @@ private fun EnrollModeChips(mode: EnrollMode, onSelect: (EnrollMode) -> Unit) {
             label = stringResource(R.string.enroll_mode_do),
         )
         es.makensi.android.walcott.ui.components.ChoiceChip(
+            selected = mode == EnrollMode.COMPUTER,
+            onClick = { onSelect(EnrollMode.COMPUTER) },
+            label = stringResource(R.string.enroll_mode_computer),
+        )
+        es.makensi.android.walcott.ui.components.ChoiceChip(
             selected = mode == EnrollMode.FALLBACK,
             onClick = { onSelect(EnrollMode.FALLBACK) },
             label = stringResource(R.string.enroll_mode_fallback),
@@ -1541,17 +1577,60 @@ private fun EnrollModeChips(mode: EnrollMode, onSelect: (EnrollMode) -> Unit) {
     }
 }
 
+/** What scripts/enroll-adb.sh boils down to, for a computer that only has adb. */
+internal val ENROLL_ADB_COMMANDS = """
+    adb install walcott.apk
+    adb shell dpm set-device-owner ${es.makensi.android.walcott.BuildConfig.APPLICATION_ID}/.WalcottAdminReceiver
+    adb shell appops set ${es.makensi.android.walcott.BuildConfig.APPLICATION_ID} GET_USAGE_STATS allow
+""".trimIndent()
+
 @Composable
-private fun EnrollInstallStep(mode: EnrollMode) {
+private fun EnrollInstallStep(mode: EnrollMode, onNoQr: () -> Unit) {
     val context = LocalContext.current
     if (mode == EnrollMode.DEVICE_OWNER) {
         Text(stringResource(R.string.enroll_do_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.enroll_do_instructions), style = MaterialTheme.typography.bodyMedium)
         val payload = remember(context) { DeviceOwnerProvisioning.qrPayload(context) }
         QrCard(rememberQrBitmap(payload, size = 200.dp))
+        // The way round it, as a button and not a paragraph: by the time somebody needs it they
+        // are holding a device that has just refused the QR.
+        OutlinedButton(onClick = onNoQr, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.noqr_offer))
+        }
         // What goes wrong on real phones, under the code so the first read stays three steps.
         Text(
             stringResource(R.string.enroll_do_troubleshoot),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else if (mode == EnrollMode.COMPUTER) {
+        Text(stringResource(R.string.enroll_computer_title), style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = onNoQr, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.noqr_offer_guided))
+        }
+        Text(stringResource(R.string.enroll_computer_instructions), style = MaterialTheme.typography.bodyMedium)
+        // Selectable, so it can be copied onto whatever reaches the computer.
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    ENROLL_ADB_COMMANDS,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    modifier = Modifier.padding(Tokens.spacing.md),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.enroll_computer_script),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.enroll_computer_or_self),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -3084,7 +3163,7 @@ private fun RenameDialog(initial: String, onDismiss: () -> Unit, onRename: (Stri
 }
 
 @Composable
-private fun QrCard(bitmap: androidx.compose.ui.graphics.ImageBitmap?) {
+internal fun QrCard(bitmap: androidx.compose.ui.graphics.ImageBitmap?) {
     val spacing = Tokens.spacing
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(24.dp), color = Color.White, tonalElevation = 2.dp) {

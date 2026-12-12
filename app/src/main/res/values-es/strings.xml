@@ -306,9 +306,83 @@
     <!-- Sync: emparejamiento -->
     <string name="enroll_mode_do">Protección total</string>
     <string name="enroll_mode_fallback">Instalación simple</string>
+    <string name="enroll_mode_computer">Con un ordenador</string>
+    <string name="enroll_computer_title">1 · Configura desde un ordenador</string>
+    <string name="enroll_computer_instructions">Para un móvil o reproductor de música cuya primera pantalla de configuración no tiene lector de códigos. Restablécelo y termina la configuración sin añadir ninguna cuenta. Activa la depuración USB (Ajustes › Información › toca 7 veces «Número de compilación» y luego Opciones de desarrollador), conéctalo a un ordenador con adb, descarga walcott.apk y ejecuta:</string>
+    <string name="enroll_computer_script">Si Android responde que hay cuentas en el dispositivo, usa en su lugar scripts/enroll-adb.sh del código de Walcott: descarga la app, apaga durante ese paso lo que Android cuenta como cuentas y lo comprueba todo antes.</string>
+    <string name="self_enroll_entry">Proteger este móvil sin ordenador</string>
+    <string name="self_enroll_title">Proteger este móvil</string>
+    <string name="self_enroll_intro">Para un móvil o reproductor de música cuya primera pantalla de configuración no tenía lector de códigos. Debe estar restablecido y sin ninguna cuenta añadida. Walcott usa un momento la depuración inalámbrica del propio móvil y luego la apaga.</string>
+    <string name="self_enroll_step_wifi">Conéctate a una Wi-Fi</string>
+    <string name="self_enroll_open_wifi">Abrir Wi-Fi</string>
+    <string name="self_enroll_step_developer">Activa las opciones de desarrollador: en Información del teléfono, toca siete veces «Número de compilación»</string>
+    <string name="self_enroll_open_about">Abrir Información del teléfono</string>
+    <string name="self_enroll_step_notifications">Deja que Walcott muestre notificaciones: el código se teclea en una</string>
+    <string name="self_enroll_allow">Permitir</string>
+    <string name="self_enroll_step_pair">Después toca Empezar. En Opciones de desarrollador, abre «Depuración inalámbrica», actívala y toca «Vincular dispositivo con código de vinculación». Deja esa ventana abierta, baja la notificación de Walcott y teclea en ella los seis dígitos.</string>
+    <string name="self_enroll_start">Empezar</string>
+    <string name="self_enroll_waiting">Esperando los seis dígitos en la notificación…</string>
+    <string name="self_enroll_continue">Continuar</string>
+    <string name="self_enroll_channel">Configurando este móvil</string>
+    <string name="self_enroll_notif_waiting_title">Teclea aquí el código de vinculación</string>
+    <string name="self_enroll_notif_waiting_text">Los seis dígitos bajo «Código de vinculación Wi-Fi». Deja esa ventana abierta.</string>
+    <string name="self_enroll_notif_action">Teclear el código</string>
+    <string name="self_enroll_notif_hint">Seis dígitos</string>
+    <string name="self_enroll_notif_working">Activando la protección…</string>
+    <string name="self_enroll_notif_done_title">Este móvil está protegido</string>
+    <string name="self_enroll_notif_done_text">Walcott gestiona ya este móvil y ha apagado la depuración inalámbrica. Ábrelo para unirte a tu familia.</string>
+    <string name="self_enroll_notif_failed_title">No se pudo proteger el móvil</string>
+    <string name="self_enroll_failed_no_pairing">No se encontró la ventana de vinculación. Vuelve a abrir «Vincular dispositivo con código de vinculación», déjala abierta y teclea el código nuevo.</string>
+    <string name="self_enroll_failed_code">Ese código no funcionó. Cambia cada vez que se abre la ventana: teclea el que se ve ahora.</string>
+    <string name="self_enroll_failed_no_connect">La depuración inalámbrica se apagó antes de que Walcott pudiera usarla. Vuelve a activarla y repite.</string>
+    <string name="self_enroll_failed_accounts">Android no lo permite mientras haya una cuenta en este móvil. Quita todas las cuentas en Ajustes › Cuentas, o restablece el móvil y no añadas ninguna.</string>
+    <string name="self_enroll_failed_managed">Otra app gestiona ya este móvil. Restablécelo primero.</string>
+    <string name="self_enroll_failed_other">Android lo rechazó. Vuelve a probar o hazlo desde un ordenador.</string>
+    <string name="enroll_computer_or_self">¿Sin ordenador? Con Android 12 o posterior, abre Walcott en ese móvil y usa «Proteger este móvil sin ordenador»: hace lo mismo con la depuración inalámbrica del propio móvil.</string>
+    <string name="noqr_offer">¿El QR no funciona en este aparato? Guía paso a paso</string>
+    <string name="noqr_offer_guided">Guía paso a paso</string>
+    <string name="noqr_title">Configurar sin el QR</string>
+    <string name="noqr_to_pairing">Ir a vincular</string>
+    <string name="noqr_reset_title">Empieza de cero</string>
+    <string name="noqr_reset_body">Los reproductores de música y las tabletas sin el asistente de Google no tienen lector de QR al arrancar, pero se pueden proteger igual después. Solo tienen que estar limpios.</string>
+    <string name="noqr_reset_1">Restablece el aparato: Ajustes › Sistema › Opciones de recuperación › Borrar todos los datos. Sáltalo si es nuevo.</string>
+    <string name="noqr_reset_2">Haz su configuración inicial y conéctalo a tu Wi-Fi.</string>
+    <string name="noqr_reset_3">NO añadas ninguna cuenta de Google (sáltala o elige configurarla más tarde). Android no deja que una app proteja un aparato que ya tiene una cuenta.</string>
+    <string name="noqr_reset_note">Puedes añadir la cuenta cuando Walcott ya lo gestione. Si ya añadiste una, quítala en Ajustes › Cuentas o vuelve a restablecer.</string>
+    <string name="noqr_install_title">Instala Walcott en él</string>
+    <string name="noqr_install_body">En el aparato, abre la cámara y apunta a este código; o abre el navegador y teclea la dirección de abajo.</string>
+    <string name="noqr_install_type">Sin cámara, teclea esta dirección en su navegador:</string>
+    <string name="noqr_install_note">Abre el archivo descargado. El aparato pedirá permitir instalar desde el navegador: permítelo, vuelve atrás e instala.</string>
+    <string name="noqr_route_title">Elige cómo protegerlo</string>
+    <string name="noqr_route_body">Las dos dan la misma protección que el QR: Walcott pasa a gestionar el aparato y el hijo no puede desinstalarlo.</string>
+    <string name="noqr_route_device">En el propio aparato</string>
+    <string name="noqr_route_device_note">Necesita Android 12 o posterior y Wi-Fi (un reproductor con Android 13 o 14 vale). No hay que instalar nada más.</string>
+    <string name="noqr_route_computer_note">Necesita un ordenador con adb y un cable USB. Útil si el aparato tiene un Android anterior al 12.</string>
+    <string name="noqr_device_title">Protégelo desde el propio aparato</string>
+    <string name="noqr_device_1">Abre Walcott y elige «Este es el móvil al que se cuida».</string>
+    <string name="noqr_device_2">Toca «Proteger este móvil sin ordenador». Su lista se marca sola: Wi-Fi, opciones de desarrollador (en Información del teléfono, toca siete veces «Número de compilación») y notificaciones.</string>
+    <string name="noqr_device_3">Toca Empezar. Se abren las Opciones de desarrollador: busca «Depuración inalámbrica», ábrela y actívala (permítela en esta red).</string>
+    <string name="noqr_device_4">Toca «Vincular dispositivo con código de vinculación». Sale una ventana con seis dígitos: déjala abierta.</string>
+    <string name="noqr_device_5">Baja la barra de notificaciones. En la notificación de Walcott, toca «Teclear el código» y escribe esos seis dígitos.</string>
+    <string name="noqr_device_6">Espera unos segundos: la notificación cambia a «Este móvil está protegido».</string>
+    <string name="noqr_device_note">El código cambia cada vez que se abre esa ventana. Si Walcott dice que no funcionó, ábrela de nuevo y teclea el nuevo. Walcott apaga la depuración inalámbrica al terminar.</string>
+    <string name="noqr_computer_title">Protégelo desde un ordenador</string>
+    <string name="noqr_computer_1">En el aparato: en Información del teléfono, toca siete veces «Número de compilación»; luego, en Opciones de desarrollador, activa «Depuración por USB».</string>
+    <string name="noqr_computer_2">Conéctalo al ordenador por USB y acepta «¿Permitir depuración por USB?».</string>
+    <string name="noqr_computer_3">Con walcott.apk descargado en el ordenador, ejecuta:</string>
+    <string name="noqr_check_title">Comprueba que funcionó</string>
+    <string name="noqr_check_device">En el aparato, el inicio de Walcott ya no ofrece «Proteger este móvil sin ordenador» y la notificación dice «Este móvil está protegido».</string>
+    <string name="noqr_check_computer">El segundo comando responde «Success: Device owner set to package…».</string>
+    <string name="noqr_check_problems">Si no funcionó</string>
+    <string name="noqr_check_accounts">Si menciona cuentas: quita todas las cuentas en Ajustes › Cuentas, o restablece y no añadas ninguna.</string>
+    <string name="noqr_check_code">«Ese código no funcionó» o «No se encontró la ventana de vinculación»: vuelve a abrir «Vincular dispositivo con código de vinculación» y teclea el código nuevo.</string>
+    <string name="noqr_check_managed">«Otra app gestiona ya este móvil»: restablece el aparato.</string>
+    <string name="noqr_check_old">Walcott no ofrece «Proteger este móvil sin ordenador»: el aparato tiene un Android anterior al 12. Usa un ordenador.</string>
+    <string name="noqr_link_title">Vincúlalo a la familia</string>
+    <string name="noqr_link_body">Último paso: el mismo que para cualquier móvil. En el aparato, en Walcott, toca «Teclear un código» (o escanea, si tiene cámara). A continuación verás el código para teclear.</string>
     <string name="enroll_do_title">1 · Configurar con protección total</string>
     <string name="enroll_do_instructions">La mejor opción: borra el móvil del hijo (restablecimiento de fábrica). En la primera pantalla de bienvenida, toca la pantalla 6 veces para abrir el lector de códigos y escanea este código. Walcott se instala solo, con una protección que el hijo no puede quitar.</string>
-    <string name="enroll_do_troubleshoot">Si el móvil dice «No se puede configurar el dispositivo», restablécelo y vuelve a probar. Lo de tocar seis veces solo funciona en móviles con el asistente de configuración de Google: en uno sin servicios de Google, usa «Instalación simple» (o adb desde un ordenador). Puede que un móvil gestionado no acepte la cuenta de Google supervisada de un niño (Family Link): añádela después de la configuración o usa una cuenta de adolescente o de adulto.</string>
+    <string name="enroll_do_troubleshoot">Si el móvil dice «No se puede configurar el dispositivo», restablécelo y vuelve a probar. Lo de tocar seis veces solo funciona en móviles con el asistente de configuración de Google: en un móvil o reproductor sin él, sigue la guía paso a paso de arriba: la misma protección, desde el propio aparato o con un ordenador. Puede que un móvil gestionado no acepte la cuenta de Google supervisada de un niño (Family Link): añádela después de la configuración o usa una cuenta de adolescente o de adulto.</string>
     <string name="pairing_step_download">1 · Instala la app</string>
     <string name="pairing_step_link">2 · Vincula el dispositivo</string>
     <string name="enroll_next">Siguiente</string>
@@ -500,7 +574,7 @@
     <string name="mode_parent_card_title">Este es el teléfono de un padre</string>
     <string name="mode_parent_card_desc">Crea la familia, define las reglas y sigue el uso</string>
     <string name="mode_child_card_title">Este es el móvil al que se cuida</string>
-    <string name="mode_child_card_desc">De un hijo o de un adulto: se une escaneando un código QR y sigue lo que ponga la familia</string>
+    <string name="mode_child_card_desc">De un hijo o de un adulto: se une con el código QR de la familia, o con un código para teclear, y sigue lo que ponga la familia</string>
     <string name="family_name_label">Nombre de la familia</string>
     <string name="family_default_name">Mi familia</string>
     <string name="action_continue">Continuar</string>
@@ -525,6 +599,23 @@
     <string name="child_detail_show_code">Ver código de vinculación</string>
     <string name="bonus_no_app_matches">Ninguna app con ese nombre.</string>
     <string name="child_enroll_qr_instructions">En el móvil de %1$s, abre Walcott, elige \"Este es el móvil al que se cuida\" y escanea este código.</string>
+    <string name="pairing_code_offer">¿No puede escanearlo? Muestra un código para teclear</string>
+    <string name="pairing_code_title">Teclea este código en su móvil, en «Teclear un código»</string>
+    <string name="pairing_code_publishing">Preparando el código…</string>
+    <string name="pairing_code_ready">Listo. Válido hasta: %1$s.</string>
+    <string name="pairing_code_unpublished">No se pudo llegar a ningún servidor para dejar el código. Comprueba la conexión de este móvil y prueba con otro código.</string>
+    <string name="pairing_code_expired">Este código ha caducado.</string>
+    <string name="pairing_code_another">Otro código</string>
+    <string name="join_family_type">Teclear un código</string>
+    <string name="join_family_desc_type">Pide tu código a un padre y tecléalo aquí</string>
+    <string name="pairing_code_dialog_title">Teclea el código de tu familia</string>
+    <string name="pairing_code_dialog_body">El móvil del padre lo muestra bajo el QR de vinculación, tras «Muestra un código para teclear». Doce letras y números.</string>
+    <string name="pairing_code_field">Código</string>
+    <string name="pairing_code_typo">Hay un símbolo mal. Compáralo con la pantalla del padre.</string>
+    <string name="pairing_code_looking">Buscando el código…</string>
+    <string name="pairing_code_not_found">No hay ningún código así esperando. Puede que haya caducado: pide otro.</string>
+    <string name="pairing_code_unreachable">No se pudo llegar a los servidores. Comprueba el Wi-Fi de este móvil y vuelve a probar.</string>
+    <string name="pairing_code_join">Unirse</string>
     <string name="rename_child">Renombrar</string>
     <string name="remove_child">Quitar a esta persona</string>
     <string name="remove_child_confirm">¿Quitar a %1$s de esta familia? Se van con él sus reglas, su historial y sus ajustes propios.</string>
@@ -1972,6 +2063,11 @@
         <item>La lista de apps se ordena por más usadas, con lo que se ha llevado cada una esta semana al lado de su límite — que es como se encuentra la que necesita uno.</item>
         <item>El muro de actividad se filtra por miembro y se agrupa por días.</item>
         <item>Borrar un día especial, un dominio bloqueado o un horario se puede deshacer desde el propio mensaje que lo cuenta.</item>
+    </string-array>
+        <string-array name="whats_new_0_122_0">
+        <item>Los reproductores de música y las tabletas cuya primera pantalla de configuración no tiene lector de QR (un reproductor MP3 Android, por ejemplo) ya se pueden proteger del todo. Bajo el QR de configuración, «¿El QR no funciona en este aparato?» abre una guía paso a paso.</item>
+        <item>Sin ordenador con Android 12 o posterior: en el aparato, «Proteger este móvil sin ordenador» de Walcott usa un momento la depuración inalámbrica del propio aparato —tecleas un código de seis dígitos en una notificación— y luego la apaga. Con ordenador, la guía da los comandos adb.</item>
+        <item>Un móvil que no puede escanear puede unirse a la familia con un código: «¿No puede escanearlo? Muestra un código para teclear», bajo el QR de vinculación, enseña doce letras y números para teclear en el otro aparato. Un símbolo mal tecleado se detecta al momento.</item>
     </string-array>
         <string-array name="whats_new_0_121_0">
         <item>Si ntfy.sh se cae, bloquea Walcott o empieza a cobrar, tu familia puede mudarse a otro servidor sin tocar los móviles de los hijos: se te avisa, eliges un respaldo (vienen cuatro públicos, o el tuyo) y todos los móviles te siguen. Los de los hijos buscan tu orden por su cuenta mientras no te oyen, y la pantalla muestra cada móvil según se muda.</item>

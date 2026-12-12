@@ -92,6 +92,41 @@ class PolicySeedReceiver : BroadcastReceiver() {
                         val ok = target.syncManager.pairAsChild(intent.getStringExtra("pair_with").orEmpty())
                         DebugLog.i("WalcottSeed", "pairAsChild ok=$ok fresh=${intent.getBooleanExtra("fresh", false)}")
                     }
+                    // `--es mode pair_code --es code ABCD-EFGH-JKMN --es relay http://127.0.0.1:…`:
+                    // joins through a typed pairing code, looked up on [relay] (the harness's
+                    // relay) instead of the public ones. Logs what the lookup found, for the
+                    // scenario to wait on.
+                    // `--es mode adb_enroll --es code 123456 --ei pair_port N --ei connect_port M`:
+                    // the whole computer-less enrollment, through the real SelfEnrollment command.
+                    "adb_enroll" -> {
+                        val result = runCatching {
+                            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) error("needs Android 12")
+                            val client = es.makensi.android.walcott.enrollment.AdbSelfClient()
+                            client.pair("127.0.0.1", intent.getIntExtra("pair_port", 0), intent.getStringExtra("code").orEmpty())
+                            client.shell(
+                                "127.0.0.1",
+                                intent.getIntExtra("connect_port", 0),
+                                es.makensi.android.walcott.enrollment.SelfEnrollment.enrollCommand(context.packageName),
+                            )
+                        }
+                        val output = result.getOrNull().orEmpty()
+                        DebugLog.i(
+                            "WalcottSeed",
+                            "adb_enroll outcome=${es.makensi.android.walcott.enrollment.SelfEnrollment.outcome(output)} " +
+                                "output=${output.trim().replace('\n', '|')} error=${result.exceptionOrNull()}",
+                        )
+                    }
+                    "pair_code" -> {
+                        val entry = es.makensi.android.walcott.sync.PairingCode.read(intent.getStringExtra("code").orEmpty())
+                        val code = (entry as? es.makensi.android.walcott.sync.PairingCode.Entry.Valid)?.code
+                        val relay = intent.getStringExtra("relay").orEmpty()
+                        val found = if (code == null) null else es.makensi.android.walcott.sync.PairingCodeRelay.lookup(code, listOf(relay))
+                        DebugLog.i("WalcottSeed", "pair_code lookup=${found?.javaClass?.simpleName ?: "TYPO"}")
+                        if (found is es.makensi.android.walcott.sync.PairingCodeRelay.Lookup.Found) {
+                            val ok = target.syncManager.pairAsChild(found.payload.encode())
+                            DebugLog.i("WalcottSeed", "pairAsChild ok=$ok via code")
+                        }
+                    }
                     // A fresh install has no identity AND no history: no pending requests, no
                     // applied-command ledger, no quarantine cases, no baseline. Clearing only the
                     // identity left all of that behind, which is not what "as a fresh install

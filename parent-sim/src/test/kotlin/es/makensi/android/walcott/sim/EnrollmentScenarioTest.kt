@@ -1,5 +1,7 @@
 package es.makensi.android.walcott.sim
 
+import es.makensi.android.walcott.sync.PairingCode
+import es.makensi.android.walcott.sync.PairingPayload
 import es.makensi.android.walcott.sync.RemoteAction
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -69,6 +71,31 @@ class EnrollmentScenarioTest : DeviceScenario() {
             val afterRepair = secondParent.awaitChild { it.childId == "other-id" }
             assertEquals(firstId, afterRepair.deviceId, "the device id should survive a re-pair")
             assertEquals("Renamed", afterRepair.displayName, "the new QR's name should take effect")
+        } finally {
+            secondParent.stop()
+        }
+    }
+
+    @Test
+    fun `a typed pairing code enrols the device into the family that left it`() {
+        // The path for a phone with no camera: the parent leaves the QR's payload sealed under a
+        // twelve-symbol code, and the phone that types the code finds it, opens it and pairs —
+        // through the same pairAsChild a scan reaches. Looked up on this relay, not the public ones.
+        val code = PairingCode.generate()
+        val secondParent = ParentSim(relay.localUrl, advertisedRelay = relay.loopbackUrl).start()
+        try {
+            val payload = requireNotNull(PairingPayload.decode(secondParent.pairingFor(childId = "typed-id", childName = "Typed")))
+            relay.publish(PairingCode.rendezvous(code).topic, "somebody else's message")
+            relay.publish(PairingCode.rendezvous(code).topic, PairingCode.seal(payload, code))
+            device.seed(
+                "--es", "mode", "pair_code",
+                // As typed: lower case, with the dashes the parent's screen shows.
+                "--es", "code", PairingCode.display(code).lowercase(),
+                "--es", "relay", relay.loopbackUrl,
+            )
+            val joined = secondParent.awaitChild { it.childId == "typed-id" }
+            assertEquals(deviceId, joined.deviceId, "the device id should survive pairing by code")
+            assertEquals("Typed", joined.displayName, "the name inside the code's envelope should take effect")
         } finally {
             secondParent.stop()
         }

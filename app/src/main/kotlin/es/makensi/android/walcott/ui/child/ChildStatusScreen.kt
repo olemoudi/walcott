@@ -40,7 +40,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreTime
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.HourglassTop
@@ -265,6 +267,26 @@ fun ChildStatusScreen(
         }
     }
 
+    // A music player may have no camera at all: there the scanner is not offered, and typing the
+    // code the parent's phone shows is the way in.
+    val canScan = remember(context) { canScan(context) }
+    var typingCode by remember { mutableStateOf(false) }
+    // Device Owner without a computer, for a phone whose setup wizard had no QR reader. Re-read
+    // when that flow finishes, so the offer goes away the moment it has done its job.
+    val selfEnrollStatus by es.makensi.android.walcott.enrollment.SelfEnrollmentFlow.status.collectAsStateWithLifecycle()
+    val deviceOwner = remember(selfEnrollStatus) { es.makensi.android.walcott.enforcement.Enforcer(context).isDeviceOwner() }
+    var selfEnrolling by remember { mutableStateOf(false) }
+    if (selfEnrolling) SelfEnrollDialog(onDismiss = { selfEnrolling = false })
+    if (typingCode) {
+        TypePairingCodeDialog(
+            onDismiss = { typingCode = false },
+            onFound = { payload ->
+                typingCode = false
+                confirmPairing = payload
+            },
+        )
+    }
+
     confirmPairing?.let { payload ->
         ConfirmPairingDialog(
             payload = payload,
@@ -309,9 +331,20 @@ fun ChildStatusScreen(
             }
             if (identity.role == Role.UNPAIRED) {
                 item {
-                    JoinFamilyCard(onLink = {
-                        scanLauncher.launch(familyScanOptions())
-                    })
+                    JoinFamilyCard(
+                        onScan = if (canScan) scan else null,
+                        onType = { typingCode = true },
+                    )
+                }
+                // Android 12 and newer: wireless debugging is 11, the TLS exporter pairing needs is 12.
+                if (!deviceOwner && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    item {
+                        QuietRow(
+                            Icons.Filled.Shield,
+                            stringResource(R.string.self_enroll_entry),
+                            onClick = { selfEnrolling = true },
+                        )
+                    }
                 }
             }
             // What is about to bite, and the rules that shape the day. Everything below is
@@ -344,7 +377,7 @@ fun ChildStatusScreen(
                             since,
                             channelOfflineReason,
                             onRescue = if (rescueLeftMs <= 0L) ({ showRescue = true }) else null,
-                            onScan = scan,
+                            onScan = if (canScan) scan else null,
                         )
                     }
                 }
@@ -470,8 +503,10 @@ fun ChildStatusScreen(
                 }
                 // As quiet, for the day nothing reaches this phone at all: the code the parent shows
                 // in their relay settings, which tells it where the family can be heard now.
-                item {
-                    QuietRow(Icons.Filled.QrCodeScanner, stringResource(R.string.repoint_scan_entry), onClick = scan)
+                if (canScan) {
+                    item {
+                        QuietRow(Icons.Filled.QrCodeScanner, stringResource(R.string.repoint_scan_entry), onClick = scan)
+                    }
                 }
             }
             // Everything sent and still unanswered, so "did it go through?" has an answer.
@@ -590,7 +625,8 @@ internal fun ChannelOfflineCard(
     sinceMs: Long,
     reason: es.makensi.android.walcott.sync.RelayOutage.Reason?,
     onRescue: (() -> Unit)?,
-    onScan: () -> Unit,
+    /** Null on a phone with no camera to scan with. */
+    onScan: (() -> Unit)?,
 ) {
     val spacing = Tokens.spacing
     val since = android.text.format.DateUtils.getRelativeTimeSpanString(sinceMs).toString()
@@ -632,7 +668,7 @@ internal fun ChannelOfflineCard(
                     if (onRescue != null) {
                         TextButton(onClick = onRescue) { Text(stringResource(R.string.rescue_have_code)) }
                     }
-                    if (reason != es.makensi.android.walcott.sync.RelayOutage.Reason.NO_NETWORK) {
+                    if (onScan != null && reason != es.makensi.android.walcott.sync.RelayOutage.Reason.NO_NETWORK) {
                         TextButton(onClick = onScan) { Text(stringResource(R.string.repoint_scan_short)) }
                     }
                 }
@@ -1333,28 +1369,41 @@ private fun FinishSetupCard(count: Int, onOpen: () -> Unit) {
 
 /** Primary enrollment call-to-action for a child device not yet linked to a family. */
 @Composable
-private fun JoinFamilyCard(onLink: () -> Unit) {
+private fun JoinFamilyCard(
+    /** Null on a phone with no camera: then the card itself opens the typed code. */
+    onScan: (() -> Unit)?,
+    onType: () -> Unit,
+) {
     val spacing = Tokens.spacing
-    WalcottCard(onClick = onLink, color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Filled.QrCodeScanner,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(36.dp),
-            )
-            Spacer(Modifier.width(spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.join_family_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+    WalcottCard(onClick = onScan ?: onType, color = MaterialTheme.colorScheme.primaryContainer) {
+        Column(Modifier.padding(spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (onScan != null) Icons.Filled.QrCodeScanner else Icons.Filled.Keyboard,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(36.dp),
                 )
-                Text(
-                    stringResource(R.string.join_family_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                Spacer(Modifier.width(spacing.md))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.join_family_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        stringResource(if (onScan != null) R.string.join_family_desc else R.string.join_family_desc_type),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            // With a camera the scan is the quick way, and typing is offered beside it for a
+            // camera that cannot be pointed at the parent's screen.
+            if (onScan != null) {
+                TextButton(onClick = onType, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.join_family_type), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
         }
     }

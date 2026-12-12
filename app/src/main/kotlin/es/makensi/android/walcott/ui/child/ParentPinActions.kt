@@ -160,6 +160,13 @@ internal fun rememberRepointScanner(viewModel: WalcottViewModel): () -> Unit {
     return { launcher.launch(familyScanOptions()) }
 }
 
+/**
+ * Whether this phone has a camera for the in-app scanner to open. A music player may have none,
+ * and the scanner on such a phone is a screen that can only say it failed.
+ */
+internal fun canScan(context: android.content.Context): Boolean =
+    context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+
 /** How this app opens the in-app scanner, for pairing and re-connection codes alike. */
 internal fun familyScanOptions(): ScanOptions = ScanOptions().setBeepEnabled(false).setOrientationLocked(false)
 

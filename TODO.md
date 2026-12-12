@@ -3,6 +3,35 @@
 Nothing outstanding on the domain viewer. What was in flight on 2026-07-30 shipped as **v0.22.0**
 (versionCode 63); the notes below are kept only so none of it gets redone or re-litigated.
 
+## Shipped in v0.122.0 — devices whose setup wizard has no QR reader
+
+Asked for by ole on 2026-12-12: make Walcott work on Chinese Android 13/14 touch MP3 players such as
+the HiFi Walker G7, with ways to enroll when the camera is not available ("metiendo el código a mano,
+aunque se tarde"); schedules and blocking unapproved apps are what must survive, the rest may go.
+Then: "haz un wizard guiado para ayudarme a enrolar el g7 fácilmente si falla el qr".
+
+- **Pairing code to type** (`PairingCode` in core-sync, `PairingCodeRelay`): 11 Crockford base32
+  symbols + a Luhn mod 32 check symbol; PBKDF2 derives the rendezvous topic and an AES key; the parent
+  leaves the sealed `PairingPayload` on ntfy.sh and the four mirrors (one retry each), the child polls
+  them all and honours it for 30 min by the relay's clock, then the usual confirmation and
+  `pairAsChild`. Auto-submits on the last symbol (on a 4" screen the keyboard covers the button).
+- **Device Owner with a computer**: `scripts/enroll-adb.sh` (install, disable the account
+  authenticators, `set-device-owner` retried while Android still counts accounts — it forgets the
+  providers ~5 s after the disable — re-enable, usage access) and the parent's "With a computer" mode.
+- **Device Owner without a computer** (`enrollment/`): BoringSSL's SPAKE2 ported to Kotlin (M/N
+  checked against their seeds), adb's pairing + TLS + `shell:` wire format, mDNS discovery of the
+  pairing/connect ports, the six digits typed into a RemoteInput notification, one shell line that
+  re-enables the Google packages even if the app dies, wireless debugging switched off after.
+  **Android 12+ only**: `SSLSockets.exportKeyingMaterial` is API 31.
+- **Guide** (`NoQrEnrollWizard`): six steps from the parent's phone, ends on the linking step.
+  A screen, not a dialog: a full-screen Compose dialog was measured taller than the space between the
+  bars and hid its footer.
+
+Verified on a new AVD `walcott-mp3` (API 35, 480×800, no camera/GPS/telephony): the computer-less
+flow through the real UI to Device Owner; a real code parent→child over the public relays (only
+envs.net took it from the emulator, hence the retry); `enroll-adb.sh` from a freshly wiped AVD.
+NOT verified: a real G7, and the no-camera branch (the google_apis image declares a camera anyway).
+
 ## Shipped in v0.121.0 — many different phones, and a relay that can die
 
 A reliability review on 2026-12-08, asked for by ole before using the app on several different

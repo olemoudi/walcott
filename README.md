@@ -159,6 +159,22 @@ that is what lets it hold rules the child can't simply switch off. During the in
 setup wizard, tap the welcome screen six times to open the QR reader, and scan the enrollment
 code. Then open Walcott, scan the pairing QR from your phone, and you're done.
 
+**No QR reader in the setup wizard, or no camera?** Music players and tablets without Google's
+setup screens (an Android MP3 player, say) have no "tap six times". Finish their setup without
+adding any account, install Walcott, and then either:
+
+- **without a computer** (Android 12 or newer): open Walcott, choose the looked-after phone, and
+  tap *Protect this phone without a computer*. It walks through switching on developer options and
+  wireless debugging; you type the six-digit pairing code Settings shows into a notification from
+  Walcott, and Walcott makes itself the phone's manager over that connection, then switches
+  wireless debugging off again; or
+- **with a computer**: run [`scripts/enroll-adb.sh`](scripts/enroll-adb.sh) with the device
+  plugged in and USB debugging on.
+
+Either way you end up with the same protection as the QR. To join the family on a phone that
+cannot scan, tap *Can't scan it? Show a code to type* under the pairing QR on your phone, and type
+the twelve letters and numbers into *Type a code* on theirs.
+
 Rules you change on your phone reach theirs within about half a minute: edits made together are sent together.
 
 **Worth knowing before you start:**
@@ -257,6 +273,13 @@ accepted — so a code overheard or remembered is worth nothing twice, a clock m
 reaches slots already spent, and a sibling who hears it has nothing.
 
 ## Honest limitations
+
+- **A code to type leaves a sealed copy of the pairing QR on the public relays.** The QR carries
+  the family's keys and a QR on a screen is already a secret anyone looking can take; a typed code
+  is the same secret, but its payload has to wait somewhere for the other phone to fetch it. It
+  waits on the public relays (ntfy.sh and its mirrors, which keep messages for up to 12 hours),
+  encrypted under a key derived from the code, on a topic also derived from it, and a phone only
+  accepts it in the first 30 minutes. Nothing is generated unless you ask for a code.
 
 - **Web filtering is DNS-based.** It catches ordinary domain lookups. Apps that ship their own
   encrypted DNS or hard-coded addresses — notably YouTube and some browsers — can get around
