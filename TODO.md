@@ -3,6 +3,23 @@
 Nothing outstanding on the domain viewer. What was in flight on 2026-07-30 shipped as **v0.22.0**
 (versionCode 63); the notes below are kept only so none of it gets redone or re-litigated.
 
+## Shipped in v0.123.0 — simpler parent screens, and the first half of the 0.122 review
+
+Two things asked for by ole. "La interfaz está muy recargada y desordenada, abruma un poco tanta
+opción": the home, the member page, the quick actions and the family settings were cut down (one row
+per member, inherited rules as one line, rare things folded). No function was removed; pausing
+everyone, the map from the home and starting a tracking session cost one more tap.
+
+And lot A of the reliability review that followed 0.122: another family's code asks for the current
+family's PIN; without Device Owner an app already open is closed when it becomes blocked; unreadable
+rules hold everything as it is; the computer-less enrolment line survives a dropped connection.
+
+Outstanding from that review (lot B): late crash loops that never trip the crash breaker, safe mode
+visible to the parent, and apps without a launcher icon.
+
+Not restyled: the child's app, the app settings and the rule editors. Not looked at on a device: the
+home title with several families, a tracking session running, and the light theme.
+
 ## Shipped in v0.122.0 — devices whose setup wizard has no QR reader
 
 Asked for by ole on 2026-12-12: make Walcott work on Chinese Android 13/14 touch MP3 players such as

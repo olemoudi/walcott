@@ -2040,6 +2040,13 @@
         <item>El muro de actividad se filtra por miembro y se agrupa por días.</item>
         <item>Borrar un día especial, un dominio bloqueado o un horario se puede deshacer desde el propio mensaje que lo cuenta.</item>
     </string-array>
+        <string-array name="whats_new_0_123_0">
+        <item>Las pantallas de los padres son más sencillas. El inicio enseña una línea por persona, su ficha empieza por lo importante de hoy y lo que se usa poco queda plegado. No se ha quitado nada: las medias y los ajustes de localización están en la ficha de cada persona, «Añadir familia» en los ajustes de la familia, y «Más acciones» guarda el resto de acciones rápidas.</item>
+        <item>Un móvil protegido ya no cambia de familia solo con escanear un código: pide el PIN de la familia a la que pertenece.</item>
+        <item>En los móviles sin protección completa, una app que ya está abierta se cierra cuando se acaba su tiempo, a la hora de dormir o cuando pausas el móvil.</item>
+        <item>Si un móvil no puede leer sus reglas, lo deja todo como estaba hasta recibirlas otra vez, en lugar de abrir todas las apps.</item>
+        <item>Proteger un móvil sin ordenador aguanta mejor los aparatos lentos y los cortes de conexión.</item>
+    </string-array>
         <string-array name="whats_new_0_122_0">
         <item>Los reproductores de música y las tabletas cuya primera pantalla de configuración no tiene lector de QR (un reproductor MP3 Android, por ejemplo) ya se pueden proteger del todo. Bajo el QR de configuración, «¿El QR no funciona en este aparato?» abre una guía paso a paso.</item>
         <item>Sin ordenador con Android 12 o posterior: en el aparato, «Proteger este móvil sin ordenador» de Walcott usa un momento la depuración inalámbrica del propio aparato —tecleas un código de seis dígitos en una notificación— y luego la apaga. Con ordenador, la guía da los comandos adb.</item>

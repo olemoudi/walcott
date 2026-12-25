@@ -38,6 +38,7 @@ object WhatsNew {
      * then has nothing to show and doesn't appear.
      */
     val RELEASES: List<Release> = listOf(
+        Release(172, "0.123.0-beta", R.array.whats_new_0_123_0),
         Release(171, "0.122.0-beta", R.array.whats_new_0_122_0),
         Release(170, "0.121.0-beta", R.array.whats_new_0_121_0),
         Release(169, "0.120.0-beta", R.array.whats_new_0_120_0),

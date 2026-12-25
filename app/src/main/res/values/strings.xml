@@ -2048,6 +2048,13 @@
         <item>The activity wall filters by member and is grouped by day.</item>
         <item>Deleting a special day, a blocked domain or a schedule can be undone from the message that says it happened.</item>
     </string-array>
+        <string-array name="whats_new_0_123_0">
+        <item>The parent’s screens are simpler. The home shows one line per person, their page opens on what matters today, and what is rarely needed is folded away. Nothing has been removed: averages and location settings are on each person’s page, “Add family” is in the family settings, and “More actions” holds the rest of the quick actions.</item>
+        <item>A protected phone no longer changes family just by scanning a code: it asks for the PIN of the family it belongs to.</item>
+        <item>On phones without full protection, an app that is already open closes when its time runs out, at bedtime or when you pause the phone.</item>
+        <item>If a phone cannot read its rules, it keeps everything as it was until it gets them again, instead of opening every app.</item>
+        <item>Protecting a phone without a computer copes better with slow devices and dropped connections.</item>
+    </string-array>
         <string-array name="whats_new_0_122_0">
         <item>Music players and tablets whose first setup screen has no QR reader (an Android MP3 player, say) can now be fully protected. Under the setup QR, “The QR doesn\'t work on this device?” opens a step-by-step guide.</item>
         <item>No computer needed on Android 12 or newer: on the device, Walcott’s “Protect this phone without a computer” uses the device’s own wireless debugging for a moment — you type a six-digit code into a notification — and switches it off again. With a computer, the guide gives the adb commands.</item>
