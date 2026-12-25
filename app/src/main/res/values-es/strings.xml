@@ -2582,4 +2582,7 @@
     <string name="relay_switch_expired_desc">Ha pasado una semana, así que el aviso ya no se envía. Los móviles de abajo no se mudaron; cada uno lo hará en cuanto le enseñes el código de reconexión.</string>
     <string name="relay_switch_never_moved">No se mudó</string>
     <string name="relay_remove_token">Quitar el token de acceso</string>
+    <string name="pair_leave_pin_title">¿Pasar este móvil a otra familia?</string>
+    <string name="pair_leave_pin_body">Este móvil ya está protegido por una familia. Para pasarlo a la de este código, escribe el PIN de la familia a la que pertenece ahora.</string>
+    <string name="pair_leave_pin_confirm">Pasarlo</string>
 </resources>

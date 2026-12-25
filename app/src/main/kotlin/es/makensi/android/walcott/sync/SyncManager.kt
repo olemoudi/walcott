@@ -59,7 +59,12 @@ enum class RestoreResult { OK, BAD_FILE, ALREADY_MANAGED_ELSEWHERE }
  * phone joined the family, but nothing it published reached the relay, so the parent will not see
  * it check in until whatever is in the way is gone.
  */
-enum class PairResult { PAIRED, PAIRED_NO_CONTACT, BAD_CODE }
+enum class PairResult {
+    PAIRED, PAIRED_NO_CONTACT, BAD_CODE,
+
+    /** This phone already belongs to another family: leaving it takes that family's PIN. */
+    NEEDS_PIN,
+}
 
 /**
  * Orchestrates the family sync: pairing, publishing this device's snapshot, applying
@@ -2043,9 +2048,17 @@ class SyncManager(
     }
 
     /** Pair this device as a child from a scanned per-child (or legacy) QR. Returns success. */
-    suspend fun pairAsChild(pairingText: String): PairResult {
+    suspend fun pairAsChild(pairingText: String, leavingFamilyAllowed: Boolean = false): PairResult {
         val payload = PairingPayload.decode(pairingText) ?: return PairResult.BAD_CODE
         val current = identityStore.current()
+        // A protected phone does not change hands on a scan. Anybody can install this app on a
+        // second phone, start a family of their own and show its pairing code; a child who scans
+        // it would get that family's rules (none) and its PIN (theirs), and with it the button
+        // that gives Device Owner up. Showing the SAME family's code again stays free.
+        if (!leavingFamilyAllowed && current.belongsElsewhere(payload)) {
+            es.makensi.android.walcott.debug.DebugLog.w(TAG, "pairing refused: this phone belongs to another family")
+            return PairResult.NEEDS_PIN
+        }
         val identity = FamilyIdentity(
             role = Role.CHILD,
             mode = DeviceMode.CHILD,
@@ -2108,6 +2121,16 @@ class SyncManager(
         // finished, with nothing on either phone naming the network as the problem.
         val receipt = runCatching { publishSelfOrThrow(forReceipt = true) }.getOrNull()
         return if (receipt == null) PairResult.PAIRED_NO_CONTACT else PairResult.PAIRED
+    }
+
+    /**
+     * Child: joins the family in [pairingText] in place of the one this phone belongs to, once
+     * that family's PIN checks out here. Null when the code is unreadable.
+     */
+    suspend fun pairAsChildWithPin(pairingText: String, pin: String): Pair<PinResult, PairResult?> {
+        val checked = verifyPinGuarded(pin)
+        if (checked !is PinResult.Ok) return checked to null
+        return checked to pairAsChild(pairingText, leavingFamilyAllowed = true)
     }
 
     // --- Child actions ---
@@ -3040,6 +3063,9 @@ class SyncManager(
         // just as much, nothing is absolved. Run through the not-guarding branch, every open case
         // was released and every unapproved app folded into the baseline for good.
         if (es.makensi.android.walcott.debug.CrashBreaker.active) return false
+        // Nor while the rules cannot be read: the empty stand-in has no install block, and judging
+        // by it would release every quarantined app and fold it into the baseline for good.
+        if (settingsStore.current().fallback) return false
         // Null, not empty: a device with no user apps at all is a normal state to record as the
         // baseline. Only a PackageManager that could not answer is a reason to judge nothing.
         val installed = repository.inventory.userPackages() ?: return false

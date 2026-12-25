@@ -89,7 +89,7 @@ class PolicySeedReceiver : BroadcastReceiver() {
                             target.identityStore.save(es.makensi.android.walcott.sync.FamilyIdentity())
                             target.syncStore.update { es.makensi.android.walcott.sync.SyncState() }
                         }
-                        val ok = target.syncManager.pairAsChild(intent.getStringExtra("pair_with").orEmpty())
+                        val ok = target.syncManager.pairAsChild(intent.getStringExtra("pair_with").orEmpty(), leavingFamilyAllowed = true)
                         DebugLog.i("WalcottSeed", "pairAsChild ok=$ok fresh=${intent.getBooleanExtra("fresh", false)}")
                     }
                     // `--es mode pair_code --es code ABCD-EFGH-JKMN --es relay http://127.0.0.1:…`:
@@ -123,7 +123,7 @@ class PolicySeedReceiver : BroadcastReceiver() {
                         val found = if (code == null) null else es.makensi.android.walcott.sync.PairingCodeRelay.lookup(code, listOf(relay))
                         DebugLog.i("WalcottSeed", "pair_code lookup=${found?.javaClass?.simpleName ?: "TYPO"}")
                         if (found is es.makensi.android.walcott.sync.PairingCodeRelay.Lookup.Found) {
-                            val ok = target.syncManager.pairAsChild(found.payload.encode())
+                            val ok = target.syncManager.pairAsChild(found.payload.encode(), leavingFamilyAllowed = true)
                             DebugLog.i("WalcottSeed", "pairAsChild ok=$ok via code")
                         }
                     }

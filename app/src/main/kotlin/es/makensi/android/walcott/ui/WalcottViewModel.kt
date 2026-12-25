@@ -636,6 +636,8 @@ class WalcottViewModel(
     val relayMigration: StateFlow<es.makensi.android.walcott.sync.SyncManager.RelayMigration?> = sync.relayMigration
 
     suspend fun pairAsChild(pairingText: String): es.makensi.android.walcott.sync.PairResult = sync.pairAsChild(pairingText)
+    /** Child: moves this phone to another family, with the PIN of the one it belongs to now. */
+    suspend fun pairAsChildWithPin(pairingText: String, pin: String) = sync.pairAsChildWithPin(pairingText, pin)
     fun setMode(mode: DeviceMode) = viewModelScope.launch { sync.setMode(mode) }
     /**
      * Leave child mode: give the phone its apps and settings back FIRST, then unlink and drop

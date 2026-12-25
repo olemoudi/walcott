@@ -75,11 +75,14 @@ internal class AdbSelfClient(
         }
     }
 
-    /** Runs [command] through adbd at [host]:[port] (the connect service) and returns its output. */
-    fun shell(host: String, port: Int, command: String): String {
+    /**
+     * Runs [command] through adbd at [host]:[port] (the connect service) and returns its output.
+     * [quietMs] is how long the command may go without printing anything before it is given up on.
+     */
+    fun shell(host: String, port: Int, command: String, quietMs: Int = TIMEOUT_MS): String {
         Socket().use { plain ->
             plain.connect(InetSocketAddress(host, port), TIMEOUT_MS)
-            plain.soTimeout = TIMEOUT_MS
+            plain.soTimeout = quietMs
             plain.outputStream.write(
                 AdbWire.encode(AdbWire.Packet(AdbWire.A_CNXN, AdbWire.A_VERSION, AdbWire.MAX_PAYLOAD, "host::features=cmd".toByteArray())),
             )

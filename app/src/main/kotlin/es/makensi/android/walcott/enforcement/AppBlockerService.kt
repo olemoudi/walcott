@@ -243,6 +243,22 @@ class AppBlockerService : AccessibilityService() {
         fun isConnected(): Boolean = INSTANCE != null
 
         /**
+         * Sends [pkg] off the screen, if the blocker is running: for the enforcement loop, on a
+         * phone without Device Owner, where nothing is suspended and this service is the only
+         * thing that closes an app. It judges an app as its window opens, so a game or a video
+         * already open when bedtime began, its time ran out or the parent paused the phone was
+         * never judged again — while the loop told the child it was closing. False when it is not
+         * running, or in safe mode (see CrashBreaker), where nothing is closed.
+         */
+        fun closeIfConnected(pkg: String): Boolean {
+            val service = INSTANCE ?: return false
+            if (es.makensi.android.walcott.debug.CrashBreaker.active) return false
+            service.performGlobalAction(GLOBAL_ACTION_HOME)
+            service.notifyBlocked(pkg)
+            return true
+        }
+
+        /**
          * True if the user has enabled Walcott's accessibility service in system settings.
          *
          * Compared as components, not as text: the setting may hold the short form

@@ -109,6 +109,15 @@ data class FamilyIdentity(
 ) {
     val isPaired: Boolean get() = role != Role.UNPAIRED
 
+    /**
+     * Whether joining [payload]'s family would take this child phone out of the family it
+     * belongs to. The same family's code again (same topic, same parent key) is not leaving it,
+     * and neither is a phone that was released or never joined anything.
+     */
+    fun belongsElsewhere(payload: PairingPayload): Boolean =
+        role == Role.CHILD && !released &&
+            (topic != payload.topic || parentPublicKeyB64 != payload.parentPublicKeyB64)
+
     /** Migration for installs predating [mode]: an explicit choice wins, else derive from role. */
     val effectiveMode: DeviceMode
         get() = when {

@@ -225,28 +225,33 @@ fun ChildStatusScreen(
     // set up on the same afternoon is all it takes to put Bruno's phone in Ana's place, and
     // nothing afterwards says so — the parent simply watches a phone that never checks in.
     var confirmPairing by remember { mutableStateOf<es.makensi.android.walcott.sync.PairingPayload?>(null) }
-    fun pair(payload: es.makensi.android.walcott.sync.PairingPayload) {
-        scope.launch {
-            when (viewModel.pairAsChild(payload.encode())) {
-                es.makensi.android.walcott.sync.PairResult.PAIRED -> {
-                    // Positive confirmation: scanning worked and this phone now belongs
-                    // to the family — otherwise success just looks like "nothing happened".
-                    Toast.makeText(context, R.string.pairing_success, Toast.LENGTH_SHORT).show()
-                    // Straight into the permissions, while the parent is still holding the
-                    // phone. This is the whole reason the journey exists: the same list left
-                    // as cards on this screen is read by the child, an hour later, and acted
-                    // on by nobody. Pairing has just reset the flag (see pairAsChild).
-                    onOpenSetupJourney()
-                }
-                // Linked, but nothing got out. Long, because it names something to go and fix.
-                es.makensi.android.walcott.sync.PairResult.PAIRED_NO_CONTACT -> {
-                    Toast.makeText(context, R.string.pairing_no_contact, Toast.LENGTH_LONG).show()
-                    onOpenSetupJourney()
-                }
-                es.makensi.android.walcott.sync.PairResult.BAD_CODE ->
-                    Toast.makeText(context, R.string.pairing_failed, Toast.LENGTH_SHORT).show()
+    // A pairing code for another family, scanned on a phone that already belongs to one: held
+    // here while that family's PIN is asked for (see SyncManager.pairAsChild).
+    var leavingFor by remember { mutableStateOf<es.makensi.android.walcott.sync.PairingPayload?>(null) }
+    fun paired(result: es.makensi.android.walcott.sync.PairResult, payload: es.makensi.android.walcott.sync.PairingPayload) {
+        when (result) {
+            es.makensi.android.walcott.sync.PairResult.PAIRED -> {
+                // Positive confirmation: scanning worked and this phone now belongs
+                // to the family — otherwise success just looks like "nothing happened".
+                Toast.makeText(context, R.string.pairing_success, Toast.LENGTH_SHORT).show()
+                // Straight into the permissions, while the parent is still holding the
+                // phone. This is the whole reason the journey exists: the same list left
+                // as cards on this screen is read by the child, an hour later, and acted
+                // on by nobody. Pairing has just reset the flag (see pairAsChild).
+                onOpenSetupJourney()
             }
+            // Linked, but nothing got out. Long, because it names something to go and fix.
+            es.makensi.android.walcott.sync.PairResult.PAIRED_NO_CONTACT -> {
+                Toast.makeText(context, R.string.pairing_no_contact, Toast.LENGTH_LONG).show()
+                onOpenSetupJourney()
+            }
+            es.makensi.android.walcott.sync.PairResult.BAD_CODE ->
+                Toast.makeText(context, R.string.pairing_failed, Toast.LENGTH_SHORT).show()
+            es.makensi.android.walcott.sync.PairResult.NEEDS_PIN -> leavingFor = payload
         }
+    }
+    fun pair(payload: es.makensi.android.walcott.sync.PairingPayload) {
+        scope.launch { paired(viewModel.pairAsChild(payload.encode()), payload) }
     }
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let { text ->
@@ -284,6 +289,20 @@ fun ChildStatusScreen(
                 typingCode = false
                 confirmPairing = payload
             },
+        )
+    }
+
+    leavingFor?.let { payload ->
+        ParentPinDialog(
+            title = stringResource(R.string.pair_leave_pin_title),
+            body = stringResource(R.string.pair_leave_pin_body),
+            confirmLabel = stringResource(R.string.pair_leave_pin_confirm),
+            onCheck = { pin ->
+                val (checked, result) = viewModel.pairAsChildWithPin(payload.encode(), pin)
+                if (result != null) paired(result, payload)
+                checked
+            },
+            onDismiss = { leavingFor = null },
         )
     }
 

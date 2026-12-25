@@ -44,6 +44,9 @@ internal object SelfEnrollmentFlow {
     private const val NOTIF_ID = 4721
     const val KEY_CODE = "code"
 
+    /** How long the enrollment line may go without printing before the phone counts as gone. */
+    private const val ENROLL_QUIET_MS = 60_000
+
     private val _status = MutableStateFlow<Status>(Status.Idle)
     val status: StateFlow<Status> = _status.asStateFlow()
     private val running = Mutex()
@@ -86,9 +89,21 @@ internal object SelfEnrollmentFlow {
             }
             val connectPort = AdbServiceFinder.port(context, AdbServiceFinder.CONNECT)
                 ?: return fail(context, Reason.NO_CONNECT_SERVICE)
-            val output = client.shell(LOOPBACK, connectPort, SelfEnrollment.enrollCommand(context.packageName))
-            DebugLog.i(TAG, "enrollment answered: ${output.trim().replace('\n', '|')}")
-            when (SelfEnrollment.outcome(output)) {
+            // A slow player can take a while over ten tries; the command prints a dot per try, and
+            // a minute of silence is a phone that has stopped answering.
+            val answer = runCatching { client.shell(LOOPBACK, connectPort, SelfEnrollment.enrollCommand(context.packageName), ENROLL_QUIET_MS) }
+            val output = answer.getOrDefault("")
+            DebugLog.i(TAG, "enrollment answered: ${output.trim().replace('\n', '|')} error=${answer.exceptionOrNull()}")
+            // What Android says now outranks what made it back: a connection lost after the owner
+            // was set is still an enrolled phone, and telling the parent "refused" would send them
+            // to a computer to do what is already done.
+            val outcome = if (es.makensi.android.walcott.enforcement.Enforcer(context).isDeviceOwner()) {
+                SelfEnrollment.Outcome.OWNER
+            } else {
+                answer.exceptionOrNull()?.let { throw it }
+                SelfEnrollment.outcome(output)
+            }
+            when (outcome) {
                 SelfEnrollment.Outcome.OWNER -> Unit
                 SelfEnrollment.Outcome.ACCOUNTS -> return fail(context, Reason.ACCOUNTS)
                 SelfEnrollment.Outcome.ALREADY_MANAGED -> return fail(context, Reason.ALREADY_MANAGED)

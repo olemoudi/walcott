@@ -80,4 +80,29 @@ class FamilyIdentityTest {
         val decoded = json.decodeFromString(FamilyIdentity.serializer(), json.encodeToString(FamilyIdentity.serializer(), identity))
         assertEquals(identity, decoded)
     }
+
+    private val family = PairingPayload(topic = "t-home", familyKeyB64 = "k", parentPublicKeyB64 = "p-home")
+    private val child = FamilyIdentity(role = Role.CHILD, topic = "t-home", familyKeyB64 = "k", parentPublicKeyB64 = "p-home")
+
+    @Test
+    fun `a child phone scanning another family's code would leave its own`() {
+        assertEquals(true, child.belongsElsewhere(family.copy(topic = "t-other", parentPublicKeyB64 = "p-other")))
+    }
+
+    @Test
+    fun `a code with this family's topic but another parent key is still another family`() {
+        assertEquals(true, child.belongsElsewhere(family.copy(parentPublicKeyB64 = "p-other")))
+    }
+
+    @Test
+    fun `this family's own code again is not leaving it`() {
+        assertEquals(false, child.belongsElsewhere(family.copy(childName = "Ana", familyKeyB64 = "k2")))
+    }
+
+    @Test
+    fun `an unpaired or released phone is free to join any family`() {
+        val other = family.copy(topic = "t-other", parentPublicKeyB64 = "p-other")
+        assertEquals(false, FamilyIdentity().belongsElsewhere(other))
+        assertEquals(false, child.copy(released = true).belongsElsewhere(other))
+    }
 }

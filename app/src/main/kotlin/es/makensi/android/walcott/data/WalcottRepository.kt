@@ -129,6 +129,12 @@ class WalcottRepository(
     suspend fun configNow(): FamilyConfig =
         settingsStore.current().toFamilyConfig(essentials, reachOut)
 
+    /**
+     * Whether the stored rules could not be read, so [configNow] is an empty stand-in (see
+     * [PolicySettings.fallback]): nothing should be opened, judged or forgiven on its word.
+     */
+    suspend fun policyUnreadable(): Boolean = settingsStore.current().fallback
+
     /** The idle-earn config right now, or null when the feature is off. */
     suspend fun idleEarnConfigNow(): es.makensi.android.walcott.rules.IdleEarnConfig? =
         settingsStore.current().idleEarn?.toConfig()

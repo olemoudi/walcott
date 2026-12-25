@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
@@ -488,8 +489,11 @@ class EnforcementService : LifecycleService() {
                 es.makensi.android.walcott.net.DomainMonitor.state,
                 es.makensi.android.walcott.net.NetworkCurfew.packages,
             ) { settings, monitor, curfew ->
-                VpnController.wanted(settings, monitor.isActive(System.currentTimeMillis()), curfew)
+                // Rules that cannot be read say nothing about the filter: it stays as it is until
+                // they can (see PolicySettings.fallback), rather than going down with them.
+                if (settings.fallback) null else VpnController.wanted(settings, monitor.isActive(System.currentTimeMillis()), curfew)
             }
+                .filterNotNull()
                 .distinctUntilChanged()
                 .collect { enabled -> VpnController.apply(this@EnforcementService, enabled) }
         }
@@ -830,6 +834,11 @@ class EnforcementService : LifecycleService() {
         // What shut the whole phone for the unmanaged apps last pass (see shutForUnmanaged), so a
         // closing can be told to be the whole phone shutting (see PlaybackStop).
         var lastShutForAll: es.makensi.android.walcott.rules.BlockReason? = null
+        // The last app the loop closed itself, and when (see AppBlockerService.closeIfConnected).
+        var lastClosedPkg: String? = null
+        var lastClosedAt = 0L
+        // Whether the last pass found the rules unreadable (see policyUnreadable), to log the change once.
+        var holdingUnreadable = false
         // The first pass runs whatever the screen is doing: a service started with the screen off
         // — after a reboot, by an alarm — must still put the rules in force once, and that first
         // apply is what tells the crash breaker this build starts (see CrashBreaker).
@@ -853,6 +862,11 @@ class EnforcementService : LifecycleService() {
                 return
             }
             val config = repo.configNow()
+            // The rules could not be read (a damaged file, a policy this build cannot decode): the
+            // config above is an empty stand-in, and applying it would open every app at any hour.
+            // What was suspended stays suspended until the parent's next snapshot puts real rules
+            // back (see SettingsStore.decode, which makes that snapshot adopted whatever its version).
+            val policyUnreadable = repo.policyUnreadable()
             val idleCfg = repo.idleEarnConfigNow()
             val nowForEarn = LocalDateTime.now()
             val earningNow = idleCfg != null &&
@@ -1301,9 +1315,13 @@ class EnforcementService : LifecycleService() {
             val quarantined = app.syncManager.quarantined.value
             // Read and cleared before the apply, so an install landing during it is not lost.
             val freshInstall = packageAdded.also { if (it) packageAdded = false }
-            if (blocked != lastAppliedBlocked || managed != lastAppliedManaged ||
+            if (policyUnreadable != holdingUnreadable) {
+                DebugLog.w(TAG, if (policyUnreadable) "the rules cannot be read: holding every app as it is" else "the rules are back")
+                holdingUnreadable = policyUnreadable
+            }
+            if (!policyUnreadable && (blocked != lastAppliedBlocked || managed != lastAppliedManaged ||
                 quarantined != lastAppliedQuarantine || nowClock - lastApplyAt > REASSERT_MILLIS ||
-                freshInstall
+                freshInstall)
             ) {
                 // An app that LEAVES the managed set while suspended would stay suspended for
                 // ever: the reconciliation only ever looks at what is managed now, and nothing
@@ -1344,6 +1362,18 @@ class EnforcementService : LifecycleService() {
                 lastApplyAt = nowClock
             }
             lastShutForAll = shutForAll
+            // Without Device Owner nothing above suspended anything: the accessibility blocker is
+            // the enforcement, and it only judges an app as its window opens. An app already in
+            // front when it became blocked is closed from here, on the tick that blocked it.
+            if (foreground != null && foreground != packageName && foreground in blocked + quarantined &&
+                !enforcer.isDeviceOwner() &&
+                (foreground != lastClosedPkg || nowClock - lastClosedAt > CLOSE_AGAIN_MILLIS) &&
+                AppBlockerService.closeIfConnected(foreground)
+            ) {
+                DebugLog.i(TAG, "closed $foreground, open when it was blocked (no Device Owner)")
+                lastClosedPkg = foreground
+                lastClosedAt = nowClock
+            }
             // The decision for this moment is on the phone: whoever woke it for this can let it sleep.
             EnforcementWakeAlarm.passDone()
             // Seen running (see AliveMark): what the downtime check measures from.
@@ -1704,6 +1734,12 @@ class EnforcementService : LifecycleService() {
         private const val INVENTORY_TTL_MILLIS = 60_000L
         /** Periodic full re-assert of suspension state, catching any external drift. */
         private const val REASSERT_MILLIS = 30_000L
+
+        /**
+         * How soon the loop sends the same app home again: the usage sample can still name it a tick
+         * after it has gone, and a second press of Home on the launcher is a phone fighting its child.
+         */
+        private const val CLOSE_AGAIN_MILLIS = 5_000L
 
         /** How long the cached usage-access answer is trusted (an AppOps binder call). */
         private const val USAGE_ACCESS_TTL_MILLIS = 10_000L
