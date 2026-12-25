@@ -1,7 +1,9 @@
 package es.makensi.android.walcott.ui.parent
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -27,35 +28,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Outbox
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +68,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
@@ -88,23 +78,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.makensi.android.walcott.R
-import es.makensi.android.walcott.ui.components.ActionChip
 import es.makensi.android.walcott.ui.components.LocalSnackbar
 import es.makensi.android.walcott.data.ChildEntry
 import es.makensi.android.walcott.data.PolicyDiff
 import es.makensi.android.walcott.sync.ChildSnapshot
-import es.makensi.android.walcott.sync.DeviceMode
 import es.makensi.android.walcott.sync.EnforcementStatus
 import es.makensi.android.walcott.sync.PanicProtocol
 import es.makensi.android.walcott.sync.PanicRequest
 import es.makensi.android.walcott.sync.RemoteAction
 import es.makensi.android.walcott.sync.Staleness
 import es.makensi.android.walcott.sync.SyncEngine
-import es.makensi.android.walcott.sync.UsageLedger
 import es.makensi.android.walcott.ui.WalcottViewModel
 import es.makensi.android.walcott.ui.components.CardGroup
 import es.makensi.android.walcott.ui.components.CardPosition
-import es.makensi.android.walcott.ui.components.ModeBadge
 import es.makensi.android.walcott.ui.components.NavCard
 import es.makensi.android.walcott.ui.components.PendingChip
 import es.makensi.android.walcott.ui.components.PermissionFixRow
@@ -162,7 +148,6 @@ fun FamiliesScreen(
     val releases by viewModel.releases.collectAsStateWithLifecycle()
     val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
     val events by viewModel.recentEvents.collectAsStateWithLifecycle()
-    val ledgers by viewModel.usageLedgers.collectAsStateWithLifecycle()
     var showAddChild by remember { mutableStateOf(false) }
     // Which member's quick actions are open (see QuickActionsSheet).
     var quickActionsFor by remember { mutableStateOf<String?>(null) }
@@ -253,14 +238,34 @@ fun FamiliesScreen(
                 Modifier.fillMaxWidth().padding(top = spacing.xxl, bottom = spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // The home IS this family's home: its name is the title. (A future multi-family
-                // build puts a chooser in front of this screen; the layout already assumes one.)
-                Text(
-                    settings.familyName.ifBlank { stringResource(R.string.family_default_name) },
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                ModeBadge(DeviceMode.PARENT)
+                // The home IS this family's home: its name is the title, and with more than one
+                // family the title is also the way to the others.
+                Row(
+                    Modifier.weight(1f).then(
+                        if (multiFamily) {
+                            Modifier.clip(RoundedCornerShape(spacing.sm)).clickable(
+                                onClickLabel = stringResource(R.string.switch_family, families.size),
+                                onClick = onOpenFamilies,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        settings.familyName.ifBlank { stringResource(R.string.family_default_name) },
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (multiFamily) {
+                        Icon(
+                            Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 // App-level settings (updates, app lock, logs) live at top level, not
                 // inside the family's rules.
                 IconButton(onClick = onOpenAppSettings) {
@@ -291,34 +296,6 @@ fun FamiliesScreen(
             }
         }
 
-        // Dinner, the car, the room where everybody is looking at a screen. One tap rather than
-        // one sheet per child — offered only with two or more members, because with one the
-        // member's own quick actions are already on the next row and this would be a second
-        // button for the same thing.
-        if (settings.children.size > 1) {
-            item { PauseEveryoneRow(viewModel, anyPaused = anyPaused) }
-        }
-
-        // The way out of this family: to the chooser when there are others, straight to
-        // "add one" when this is still the only family the phone manages.
-        item {
-            OutlinedButton(onClick = onOpenFamilies, modifier = Modifier.fillMaxWidth()) {
-                Icon(
-                    if (multiFamily) Icons.Outlined.SwapHoriz else Icons.Filled.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(spacing.xs))
-                Text(
-                    if (multiFamily) {
-                        stringResource(R.string.switch_family, families.size)
-                    } else {
-                        stringResource(R.string.add_family)
-                    },
-                )
-            }
-        }
-
         // A child asking to be released outranks everything else on this screen: ignore it for
         // 24 hours and the device leaves the family (see PanicProtocol).
         items(snapshots.filter { it.panic != null }, key = { "panic-${it.deviceId}" }) { child ->
@@ -333,11 +310,7 @@ fun FamiliesScreen(
         // request is the one thing on this screen with a person on the other end of it.
         if (requests.isNotEmpty() || asks.isNotEmpty() || domainRequests.isNotEmpty()) {
             item {
-                SectionHeader(
-                    stringResource(R.string.pending_requests),
-                    icon = Icons.Outlined.MoreTime,
-                    accent = SectionAccent.RULES,
-                )
+                SectionHeader(stringResource(R.string.pending_requests))
             }
             items(requests, key = { "req-" + it.request.requestId }) { pending ->
                 // animateItem: resolved requests slide out instead of popping (and new ones in).
@@ -422,14 +395,11 @@ fun FamiliesScreen(
         val childNeedingSetup = enrolledChildren.firstOrNull { it.setupUnmet.isNotEmpty() }
         val deviceSetupDone = childDone && enrolledChildren.isNotEmpty() && childNeedingSetup == null
         val rulesIncomplete = !(childDone && limitsDone && bedtimeDone)
-        if (rulesIncomplete) {
-            // The guided wizards, front and center until the family is fully set up (they
-            // stay reachable afterwards from the family rules hub).
-            item { GuidedSetupCard(onOpenGuidedSetup) }
-        }
         if (rulesIncomplete || !pinDone || !deviceSetupDone) {
             item {
                 SetupChecklistCard(
+                    // Offered while there are rules to write; it stays in the family's settings.
+                    onGuidedSetup = onOpenGuidedSetup.takeIf { rulesIncomplete },
                     steps = listOf(
                         SetupStep(stringResource(R.string.setup_step_child), childDone) { showAddChild = true },
                         // Lands on the child that still needs it — the screen with the QR, the
@@ -454,11 +424,12 @@ fun FamiliesScreen(
 
         // The children of THIS family, with the day's numbers at a glance.
         item {
-            SectionHeader(
-                stringResource(R.string.children_section),
-                icon = Icons.Outlined.Groups,
-                accent = SectionAccent.FAMILY,
-            )
+            Row {
+                SectionHeader(stringResource(R.string.children_section), Modifier.weight(1f).alignByBaseline())
+                // Only with two or more members: with one, their own quick actions are already
+                // on the next row and this would be a second button for the same thing.
+                if (settings.children.size > 1) PauseEveryoneButton(viewModel, anyPaused, Modifier.alignByBaseline())
+            }
         }
         if (settings.children.isEmpty()) {
             item {
@@ -471,21 +442,8 @@ fun FamiliesScreen(
         }
         item {
             CardGroup {
-                val parentNow = LocalDateTime.now()
                 settings.children.forEachIndexed { index, entry ->
                     val snapshot = snapshots.firstOrNull { it.childId == entry.childId }
-                    // Averages come from the parent-side ledger, dated by the child's clock
-                    // (a child in another timezone is on another calendar day).
-                    val ledger = snapshot?.let { ledgers[UsageLedger.keyOf(it.childId, it.deviceId)].orEmpty() }
-                    val childToday = snapshot?.let {
-                        es.makensi.android.walcott.data.ChildStats.localNow(it.tzOffsetMinutes, nowMs, parentNow)
-                            .toLocalDate().toEpochDay()
-                    }
-                    // The map is only worth a slot when it can show something: tracking or
-                    // history on for this child, or a trail already reported.
-                    val resolved = settings.resolveForChild(entry.childId)
-                    val locationOn = resolved.trackingIntervalMinutes > 0 || resolved.locationHistoryEnabled ||
-                        snapshot?.locations?.isNotEmpty() == true
                     ChildRow(
                         entry = entry,
                         snapshot = snapshot,
@@ -493,13 +451,9 @@ fun FamiliesScreen(
                         nowMs = nowMs,
                         rulesVersion = rulesVersion,
                         devices = es.makensi.android.walcott.sync.SyncEngine.devicesOf(snapshots, entry.childId),
-                        avg7 = ledger?.let { UsageLedger.averageDaily(it, childToday!!, days = 7) },
-                        avg30 = ledger?.let { UsageLedger.averageDaily(it, childToday!!, days = 30) },
-                        showMap = snapshot != null && locationOn,
                         pending = PolicyDiff.childKey(entry.childId) in pendingKeys,
                         position = cardPosition(index, settings.children.size),
                         onClick = { onOpenChild(entry.childId) },
-                        onOpenMap = { onOpenMap(entry.childId) },
                         // A member with no phone yet has nothing to act on — their card leads to
                         // the page with the pairing code instead. An adult being helped gets the
                         // sheet without the rows about limits: opening installs for a setup
@@ -524,11 +478,7 @@ fun FamiliesScreen(
         // This family's general settings, under the children: the home reads top-down as
         // "who is on the phone right now" first, and "how the family's rules are set" after.
         item {
-            SectionHeader(
-                stringResource(R.string.home_section_manage),
-                icon = Icons.AutoMirrored.Outlined.Rule,
-                accent = SectionAccent.RULES,
-            )
+            SectionHeader(stringResource(R.string.home_section_manage))
         }
         item {
             CardGroup {
@@ -537,7 +487,7 @@ fun FamiliesScreen(
                 NavCard(
                     Icons.Outlined.Schedule,
                     stringResource(R.string.nav_limits_title),
-                    stringResource(R.string.nav_limits_subtitle),
+                    null,
                     onOpenBudgets,
                     position = CardPosition.First,
                     pending = pendingKeys.any {
@@ -548,7 +498,7 @@ fun FamiliesScreen(
                 NavCard(
                     Icons.Outlined.CalendarMonth,
                     stringResource(R.string.nav_calendar_title),
-                    stringResource(R.string.nav_calendar_subtitle),
+                    null,
                     onOpenCalendar,
                     position = CardPosition.Middle,
                     pending = PolicyDiff.CALENDAR in pendingKeys,
@@ -737,7 +687,15 @@ fun FamiliesScreen(
             viewModel = viewModel,
             childId = childId,
             onDismiss = { quickActionsFor = null },
-            onOpenDetail = { onOpenChild(childId) },
+            // Only when the map can show something: tracking or history on, or a trail reported.
+            onOpenMap = {
+                quickActionsFor = null
+                onOpenMap(childId)
+            }.takeIf {
+                val resolved = settings.resolveForChild(childId)
+                resolved.trackingIntervalMinutes > 0 || resolved.locationHistoryEnabled ||
+                    snapshots.any { it.childId == childId && it.locations.isNotEmpty() }
+            },
         )
     }
 
@@ -764,22 +722,17 @@ private fun ChildRow(
     rulesVersion: Long,
     /** Every device of theirs in use; the status chips say the worst of them. */
     devices: List<ChildSnapshot> = listOfNotNull(snapshot),
-    avg7: UsageLedger.Average?,
-    avg30: UsageLedger.Average?,
-    /** Show the map shortcut (location on for this child, or a trail already reported). */
-    showMap: Boolean,
     /** This child's own rules were edited here and haven't been sent yet (see PolicyDiff). */
     pending: Boolean,
     position: CardPosition = CardPosition.Single,
     onClick: () -> Unit,
-    onOpenMap: () -> Unit,
-    /** The small sheet of things done in seconds (see [QuickActionsSheet]); null for an adult. */
+    /** The small sheet of things done in seconds (see [QuickActionsSheet]); null with no phone yet. */
     onQuickActions: (() -> Unit)? = null,
 ) {
     val spacing = Tokens.spacing
     // Dated by the child's clock, not the parent's: a child in another timezone is on another
     // calendar day, and matched against the parent's its usage would read as zero all day.
-    // Every device of theirs, added up, like the averages beside it (see UsageLedger.combined).
+    // Every device of theirs, added up.
     val usageToday = devices
         .filter { es.makensi.android.walcott.data.ChildStats.reportsCurrentDay(it.epochDay, it.tzOffsetMinutes, nowMs, LocalDateTime.now()) }
         .sumOf { device -> es.makensi.android.walcott.data.ChildStats.screenTodaySeconds(device.usage.map { it.seconds }, device.screenTimeTodaySeconds) }
@@ -792,8 +745,8 @@ private fun ChildRow(
     } else {
         Tokens.accent(SectionAccent.FAMILY)
     }
-    // The one line under the name, when there is something to say: no phone yet, or a phone that
-    // has gone quiet. Everything else about this member is a number or a chip below.
+    // A line of its own when there is something to say: no phone yet, or a phone that has gone
+    // quiet. Otherwise the day's figure is all there is under the name.
     val silence = Duration.ofMillis(Staleness.silenceMs(lastSeenMs, nowMs) ?: 0).humanize()
     // The phone's own account of why it is quiet, when it left one (see LastGasp): "its battery
     // ran out at 17:42" outranks any silence counted from here.
@@ -814,13 +767,9 @@ private fun ChildRow(
     }
 
     WalcottCard(onClick = onClick, position = position) {
-        // Three blocks, top to bottom, answering three questions in the order they are asked:
-        // who is this, how is their day going, and what can I do about it. They used to be one
-        // row — name, three numbers and three bare icons competing for the same line — which put
-        // the day's figures in a column so narrow they wrapped mid-phrase, and left the only
-        // things on the card you can actually press looking like decoration.
+        // Who, how today is going, and the one button. Averages, map and the rest are on their
+        // page: with three members this list has to be read at a glance.
         Column(Modifier.padding(spacing.lg)) {
-            // --- Who ---
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(AVATAR_SIZE).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
@@ -838,85 +787,40 @@ private fun ChildRow(
                 Spacer(Modifier.width(spacing.md))
                 Column(Modifier.weight(1f)) {
                     Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                    if (snapshot != null) {
+                        val today = stringResource(R.string.child_today_line, Duration.ofSeconds(usageToday).humanize())
+                        // "Protected" is said, but as text: a badge is for the exceptions below.
+                        val protected = worstEnforcement(devices) == EnforcementStatus.DEVICE_OWNER
+                        Text(
+                            if (protected) "$today · ${stringResource(R.string.chip_protected)}" else today,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     subtitle?.let { (text, color) ->
                         Text(text, style = MaterialTheme.typography.bodySmall, color = color)
                     }
                 }
-                // The card opens their page; this says so. It is not a button — the whole card
-                // is the target, which is why it is comfortably large enough to hit.
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (onQuickActions != null) {
+                    Spacer(Modifier.width(spacing.sm))
+                    FilledTonalButton(onClick = onQuickActions, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.child_card_actions))
+                    }
+                } else {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             // Edited here and not sent yet, then sent and not confirmed yet: two states, in the
-            // order they happen. Indented to the name rather than to the card, because they are
-            // facts about this person; and with the card's whole width to wrap into, so several
-            // warnings at once are lines instead of a tower.
+            // order they happen. Indented to the name, because they are facts about this person,
+            // and with the card's whole width to wrap into.
             Column(Modifier.padding(start = AVATAR_SIZE + spacing.md)) {
                 if (pending) PendingChip(Modifier.padding(top = spacing.sm))
                 if (snapshot != null) StatusChips(devices.ifEmpty { listOf(snapshot) }, rulesVersion)
-            }
-
-            // --- How their day is going ---
-            // Three equal columns rather than a flowing row: the numbers line up between
-            // siblings, and a long label in the long locale can no longer push the last one onto
-            // a line of its own.
-            if (snapshot != null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    ChildStat(
-                        Duration.ofSeconds(usageToday).humanize(),
-                        stringResource(R.string.stat_today),
-                        Modifier.weight(1f),
-                    )
-                    ChildStat(
-                        avg7?.let { Duration.ofSeconds(it.seconds).humanize() } ?: "—",
-                        stringResource(R.string.stat_avg7),
-                        Modifier.weight(1f),
-                    )
-                    ChildStat(
-                        avg30?.let { Duration.ofSeconds(it.seconds).humanize() } ?: "—",
-                        stringResource(R.string.stat_avg30),
-                        Modifier.weight(1f),
-                    )
-                }
-            }
-
-            // --- What you can do about it ---
-            // Buttons with words on them, on their own line under a rule. As icons they were
-            // three small glyphs in a row that also held a chevron, and nothing said which of
-            // them did something and which was decoration.
-            if (onQuickActions != null || showMap) {
-                HorizontalDivider(
-                    Modifier.padding(top = spacing.md),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
-                Row(
-                    Modifier.fillMaxWidth().padding(top = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    onQuickActions?.let { open ->
-                        CardAction(
-                            icon = Icons.Outlined.Bolt,
-                            label = stringResource(R.string.child_card_actions),
-                            onClick = open,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (showMap) {
-                        CardAction(
-                            icon = Icons.Outlined.Map,
-                            label = stringResource(R.string.child_card_map),
-                            onClick = onOpenMap,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
             }
         }
     }
@@ -924,41 +828,6 @@ private fun ChildRow(
 
 /** The member's avatar, and therefore the indent everything else about them lines up with. */
 private val AVATAR_SIZE = 44.dp
-
-/** One of the card's own actions: a real button, thumb-sized, with the word on it. */
-@Composable
-private fun CardAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = Tokens.spacing.md),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(Tokens.spacing.sm))
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** One of the day's three numbers, with what it measures under it. */
-@Composable
-private fun ChildStat(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleLarge, softWrap = false)
-        Text(
-            // labelMedium, like the tiles on the member's own page: the same number in the same
-            // words has to look the same in both places.
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-        )
-    }
-}
 
 /**
  * The home's activity digest: the newest few lines, compact, in one card. The wall used to be
@@ -1048,113 +917,50 @@ private fun PanicHomeRow(childName: String, request: PanicRequest, onOpen: () ->
     }
 }
 
-@Composable
-private fun GuidedSetupCard(onClick: () -> Unit) {
-    val spacing = Tokens.spacing
-    WalcottCard(onClick = onClick, color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.padding(spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Outlined.AutoFixHigh,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.width(spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.guided_setup_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Text(
-                    stringResource(R.string.guided_setup_card_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
-}
-
 private data class SetupStep(val label: String, val done: Boolean, val onClick: () -> Unit)
 
+/** What is left to set up, and only that: a finished step has nothing more to ask of anybody. */
 @Composable
-private fun SetupChecklistCard(steps: List<SetupStep>) {
+private fun SetupChecklistCard(steps: List<SetupStep>, onGuidedSetup: (() -> Unit)?) {
     val spacing = Tokens.spacing
-    WalcottCard(color = MaterialTheme.colorScheme.secondaryContainer) {
+    WalcottCard {
         Column(Modifier.padding(spacing.lg)) {
-            Text(
-                stringResource(R.string.setup_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            Text(
-                stringResource(R.string.setup_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-            )
-            Spacer(Modifier.height(spacing.sm))
-            steps.forEach { step ->
+            Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(spacing.xs))
+            steps.filterNot { it.done }.forEach { step ->
                 Row(
-                    Modifier.fillMaxWidth()
-                        // Done steps stay as a record, not a button; pending ones navigate.
-                        .then(if (step.done) Modifier else Modifier.clickable(onClick = step.onClick))
-                        .padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth().clickable(onClick = step.onClick).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The check "lights up" when a step completes rather than swapping abruptly.
-                    val stepTint by animateColorAsState(
-                        targetValue = if (step.done) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.5f)
-                        },
-                        animationSpec = tween(Tokens.motion.medium),
-                        label = "stepTint",
-                    )
+                    Text(step.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Icon(
-                        if (step.done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = stepTint,
-                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(spacing.sm))
-                    Text(
-                        step.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (!step.done) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                }
+            }
+            if (onGuidedSetup != null) {
+                Button(onClick = onGuidedSetup, modifier = Modifier.fillMaxWidth().padding(top = spacing.sm)) {
+                    Text(stringResource(R.string.setup_guided_action))
                 }
             }
         }
     }
 }
 
-/** At-a-glance health of a linked child: a green shield when all good, warning chips otherwise. */
+/** The worst enforcement among [devices]: a member is as well as the worse of their phones. */
+private fun worstEnforcement(devices: List<ChildSnapshot>): String? =
+    listOf(EnforcementStatus.NONE, EnforcementStatus.ACCESSIBILITY, EnforcementStatus.DEVICE_OWNER)
+        .firstOrNull { status -> devices.any { it.enforcement == status } }
+
+/** What needs attention on a linked child's phones. Nothing at all when nothing does. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusChips(devices: List<ChildSnapshot>, rulesVersion: Long) {
     val spacing = Tokens.spacing
     val warn = es.makensi.android.walcott.ui.theme.Tokens.warning
     val error = MaterialTheme.colorScheme.error
-    // A member with a phone and a tablet is as well as the worse of the two: each chip below asks
-    // its question of every device of theirs.
-    val enforcement = listOf(EnforcementStatus.NONE, EnforcementStatus.ACCESSIBILITY, EnforcementStatus.DEVICE_OWNER)
-        .firstOrNull { status -> devices.any { it.enforcement == status } }
     val setupUnmet = devices.flatMap { it.setupUnmet }.distinct()
     val chips = buildList {
         // Rule edits in flight: the child hasn't confirmed the latest policy version yet
@@ -1162,9 +968,7 @@ private fun StatusChips(devices: List<ChildSnapshot>, rulesVersion: Long) {
         if (devices.any { it.appliedPolicyVersion in 1 until rulesVersion }) {
             add(Triple(Icons.Outlined.Sync, stringResource(R.string.chip_rules_syncing), warn))
         }
-        when (enforcement) {
-            EnforcementStatus.DEVICE_OWNER ->
-                add(Triple(Icons.Filled.Shield, stringResource(R.string.chip_protected), MaterialTheme.colorScheme.secondary))
+        when (worstEnforcement(devices)) {
             EnforcementStatus.ACCESSIBILITY ->
                 add(Triple(Icons.Filled.Shield, stringResource(R.string.chip_partial), warn))
             EnforcementStatus.NONE ->
@@ -1647,43 +1451,38 @@ private fun RingingChildCard(name: String, onStop: () -> Unit, onDismiss: () -> 
  * "Everybody put it down" — the whole family paused at once, and given back the same way.
  *
  * The same instant, undoable action as the per-member chips, and deliberately the same three
- * durations: a family that has learnt what "30" means on one member's sheet has learnt it here.
+ * durations. They wait behind one button because the home is opened far more often to look than
+ * to pause; giving the phones back stays a single tap.
  */
 @Composable
-private fun PauseEveryoneRow(viewModel: WalcottViewModel, anyPaused: Boolean) {
-    val spacing = Tokens.spacing
+private fun PauseEveryoneButton(viewModel: WalcottViewModel, anyPaused: Boolean, modifier: Modifier = Modifier) {
     val snackbar = LocalSnackbar.current
     val undo = stringResource(R.string.action_undo)
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Outlined.PauseCircle,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            stringResource(R.string.pause_everyone),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        if (anyPaused) {
-            val resumed = stringResource(R.string.pause_everyone_resumed)
-            ActionChip(stringResource(R.string.quick_resume)) {
+    if (anyPaused) {
+        val resumed = stringResource(R.string.pause_everyone_resumed)
+        TextButton(
+            onClick = {
                 viewModel.resumeEveryone()
                 snackbar.show(resumed)
-            }
-        } else {
+            },
+            modifier = modifier,
+        ) { Text(stringResource(R.string.resume_everyone)) }
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        TextButton(onClick = { open = true }) { Text(stringResource(R.string.pause_everyone)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             PAUSE_EVERYONE_MINUTES.forEach { minutes ->
-                val label = stringResource(R.string.quick_minutes, minutes)
                 val said = stringResource(R.string.pause_everyone_done, minutes)
-                ActionChip(label) {
-                    viewModel.pauseEveryone(minutes)
-                    snackbar.show(said, undo) { viewModel.resumeEveryone() }
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.quick_minutes, minutes)) },
+                    onClick = {
+                        open = false
+                        viewModel.pauseEveryone(minutes)
+                        snackbar.show(said, undo) { viewModel.resumeEveryone() }
+                    },
+                )
             }
         }
     }

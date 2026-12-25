@@ -57,7 +57,6 @@
 
     <!-- What is shut on the child's phone right now (parent's child detail) -->
     <string name="blocking_now_title">Blocking right now</string>
-    <string name="blocking_now_hint">The rules stopping something on their phone at this moment.</string>
     <string name="blocking_until">Until %1$s</string>
     <string name="blocking_out_of_time">%1$s of %2$s used today</string>
     <string name="blocking_give_time">Give time</string>
@@ -73,20 +72,16 @@
 
     <!-- Where the child stands in the rules right now, including what is NOT running -->
     <string name="now_section_title">Right now</string>
-    <string name="now_section_hint">Which day the rules think it is, and which of their windows are running.</string>
     <string name="now_daytype_change">%1$s from %2$s</string>
     <string name="now_when_today">today at %1$s</string>
     <string name="now_when_tomorrow">tomorrow at %1$s</string>
     <string name="now_when_weekday">%1$s at %2$s</string>
     <string name="now_special_day">Today is a special day</string>
-    <string name="now_not_special_day">Today is not a special day</string>
     <string name="now_bedtime_running">Bedtime, until %1$s</string>
     <string name="now_bedtime_later">Not bedtime · it starts at %1$s</string>
-    <string name="now_bedtime_none">No bedtime today</string>
     <string name="now_bedtime_over">Today\'s bedtime is already over</string>
     <string name="now_screenfree_running">Screen-free time, until %1$s</string>
     <string name="now_screenfree_later">No screen-free time · the next one is %1$s to %2$s</string>
-    <string name="now_screenfree_none">No screen-free times today</string>
     <string name="now_screenfree_over">No screen-free time left today</string>
     <string name="blocking_origin_family_default">The family\'s default limit, which this app follows</string>
     <!-- Back to the family's rules for one child -->
@@ -413,7 +408,6 @@
 
     <!-- Sync: parent dashboard / requests -->
     <string name="nav_children_title">Children and requests</string>
-    <string name="nav_children_subtitle">See usage and approve time requests</string>
     <string name="no_children">No linked devices yet</string>
     <string name="pending_requests">Pending requests</string>
     <string name="request_time_card_title">Request more time</string>
@@ -441,9 +435,7 @@
     <string name="nav_earn_title">Earned time</string>
     <string name="nav_earn_subtitle">Turn learning time into extra playtime</string>
     <string name="nav_calendar_title">Special days</string>
-    <string name="nav_calendar_subtitle">When the weekend runs, plus holidays and days off</string>
     <string name="nav_report_title">Screen time report</string>
-    <string name="nav_report_subtitle">Where the day, the week and the month went, app by app</string>
     <string name="earn_add_rule">Add rule</string>
     <string name="earn_empty">No earn rules yet. Add one to reward learning with playtime.</string>
     <string name="earn_rule_summary">%1$d min of %2$s → %3$d min of %4$s</string>
@@ -510,7 +502,6 @@
 
     <!-- Phase 4: web filter -->
     <string name="nav_webfilter_title">Web filter</string>
-    <string name="nav_webfilter_subtitle">Block domains at DNS level, per app if needed</string>
     <string name="webfilter_blocked_domains">Blocked domains</string>
     <string name="webfilter_domain_hint">e.g. youtube.com</string>
     <string name="action_add">Add</string>
@@ -590,9 +581,6 @@
     <string name="add_child">Add someone</string>
     <string name="child_name_label">Name</string>
     <string name="device_not_linked">Not linked yet</string>
-    <string name="stat_today">Today</string>
-    <string name="stat_avg7">7-day avg</string>
-    <string name="stat_avg30">30-day avg</string>
     <string name="home_section_manage">Manage</string>
     <string name="legacy_devices_header">Other linked devices</string>
     <string name="legacy_device_hint">Linked with an older app version — no per-child settings</string>
@@ -738,7 +726,6 @@
     <string name="new_app_title">New app on %1$s\'s device</string>
     <string name="new_app_text">"%1$s" was installed — no limit of its own yet</string>
     <string name="new_app_text_more">"%1$s" and %2$d more were installed — no limit of their own yet</string>
-    <string name="child_version">App version %1$s (%2$d)</string>
     <string name="child_version_outdated">App version %1$s (%2$d) — outdated</string>
     <string name="chip_protected">Protected</string>
     <string name="chip_partial">Partial</string>
@@ -756,7 +743,6 @@
     <string name="never_reported_text">This phone never checked in — the enrollment may not have finished</string>
     <string name="hero_pending_setup">No time limits set today</string>
     <string name="setup_title">Finish setting up</string>
-    <string name="setup_hint">Tap a step and we\'ll take you there.</string>
     <!-- Guided setup (presets) -->
     <string name="guided_setup_card_title">Guided setup</string>
     <string name="guided_setup_card_desc">Answer a few questions and the rules configure themselves</string>
@@ -837,7 +823,6 @@
 
     <!-- Device protection (user restrictions) -->
     <string name="nav_protection_title">Device protection</string>
-    <string name="nav_protection_subtitle">Stop the child from changing critical settings</string>
     <string name="protection_note">These locks apply on child phones with full protection (Device Owner). While Walcott is in beta, locks that could make a device unrecoverable (factory reset, safe mode, sideloading, USB debugging) are deliberately not offered — the check-in alert below covers tampering instead.</string>
     <string name="restriction_vpn_title">Protect the web filter</string>
     <string name="restriction_vpn_desc">VPN and private DNS settings are locked, so the filter can\'t be removed or routed around</string>
@@ -1287,7 +1272,6 @@
     <string name="child_more_title">Additional settings</string>
     <string name="child_more_subtitle">Remote fixes, device health and updates</string>
     <string name="nav_location_title">Location</string>
-    <string name="nav_location_subtitle">Tracking interval and 48-hour history for the whole family</string>
     <string name="location_family_note">Family defaults. Each child inherits these; you can customize a child from their own screen.</string>
     <string name="override_scope_goto_rules">Go to their rules</string>
     <string name="override_scope_banner_inherited">These are the family rules %1$s inherits. Turn on the custom switch on their screen to change them.</string>
@@ -1593,12 +1577,6 @@
     <string name="event_remote_failed">%1$s: failed — %2$s</string>
     <!-- Child dashboard (top of the child detail) -->
     <string name="dashboard_used_today">Used today</string>
-    <string name="dashboard_avg7">7-day average</string>
-    <string name="dashboard_avg30">30-day average</string>
-    <plurals name="dashboard_avg_days">
-        <item quantity="one">last %d day</item>
-        <item quantity="other">last %d days</item>
-    </plurals>
     <!-- Emergency release: the parent-PIN one (device settings, child device) -->
     <string name="action_close">Close</string>
     <string name="release_device_title">Remove Walcott from this device</string>
@@ -1987,7 +1965,6 @@
 
     <!-- Today's one-off changes: a pause, and tonight's bedtime (see TodayException) -->
     <string name="child_card_actions">Actions</string>
-    <string name="child_card_map">Map</string>
     <string name="quick_actions">Quick actions</string>
     <string name="quick_give_time">Give time</string>
     <string name="quick_plus_minutes">+%1$d min</string>
@@ -2010,7 +1987,6 @@
     <string name="quick_bedtime_restore">Back to normal</string>
     <string name="quick_bedtime_restored">%1$s\'s bedtime is back to normal</string>
     <string name="quick_needs_update">Their phone has to update before a pause or a change to bedtime can reach it.</string>
-    <string name="quick_open_detail">Open their page</string>
     <string name="paused_title">Paused</string>
     <string name="blocking_origin_paused">You paused this phone</string>
     <string name="reason_paused">Paused by your family</string>
@@ -2593,4 +2569,12 @@
     <string name="pair_leave_pin_title">Move this phone to another family?</string>
     <string name="pair_leave_pin_body">This phone is protected by a family already. To move it to the one in this code, type the PIN of the family it belongs to now.</string>
     <string name="pair_leave_pin_confirm">Move it</string>
+    <string name="child_today_line">Today: %1$s</string>
+    <string name="setup_guided_action">Set up with a few questions</string>
+    <string name="resume_everyone">Give phones back</string>
+    <string name="dashboard_averages">Average: %1$s over 7 days, %2$s over 30</string>
+    <string name="child_history_fold">History and alerts</string>
+    <string name="quick_more">More actions</string>
+    <string name="quick_less">Fewer actions</string>
+    <string name="child_more_options">More options</string>
 </resources>

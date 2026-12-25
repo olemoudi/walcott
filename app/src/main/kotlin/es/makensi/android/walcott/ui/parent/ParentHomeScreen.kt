@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Apps
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.InsertChart
@@ -44,7 +44,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -88,6 +87,8 @@ fun ParentHomeScreen(
     onOpenLocation: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenGuidedSetup: () -> Unit,
+    /** The chooser, where another family is added. */
+    onOpenFamilies: () -> Unit,
     onBack: () -> Unit,
 ) {
     val spacing = Tokens.spacing
@@ -130,30 +131,15 @@ fun ParentHomeScreen(
                 ProtectionBanner(deviceOwner)
                 Spacer(Modifier.height(spacing.xs))
             }
-            // The guided wizards stay reachable forever, not only during onboarding. Family
-            // policy only — a child device's local fallback hub doesn't offer them.
-            if (!childDevice) {
-                NavCard(
-                    Icons.Outlined.AutoFixHigh,
-                    stringResource(R.string.guided_setup_card_title),
-                    stringResource(R.string.guided_setup_card_desc),
-                    onOpenGuidedSetup,
-                    accent = SectionAccent.RULES,
-                )
-            }
-            SectionHeader(
-                stringResource(R.string.home_section_rules),
-                icon = Icons.AutoMirrored.Outlined.Rule,
-                accent = SectionAccent.RULES,
-            )
+            SectionHeader(stringResource(R.string.home_section_rules))
             CardGroup {
-                NavCard(Icons.Outlined.Apps, stringResource(R.string.nav_apps_title), stringResource(R.string.nav_apps_subtitle), onOpenApps, position = CardPosition.First, accent = SectionAccent.RULES)
+                NavCard(Icons.Outlined.Apps, stringResource(R.string.nav_apps_title), null, onOpenApps, position = CardPosition.First, accent = SectionAccent.RULES)
                 NavCard(Icons.Outlined.Schedule, stringResource(R.string.nav_limits_title), stringResource(R.string.nav_limits_subtitle), onOpenBudgets, position = CardPosition.Middle, accent = SectionAccent.RULES)
-                NavCard(Icons.Outlined.Language, stringResource(R.string.nav_webfilter_title), stringResource(R.string.nav_webfilter_subtitle), onOpenWebFilter, position = CardPosition.Middle, accent = SectionAccent.RULES)
+                NavCard(Icons.Outlined.Language, stringResource(R.string.nav_webfilter_title), null, onOpenWebFilter, position = CardPosition.Middle, accent = SectionAccent.RULES)
                 NavCard(
                     Icons.Outlined.Security,
                     stringResource(R.string.nav_protection_title),
-                    stringResource(R.string.nav_protection_subtitle),
+                    null,
                     onOpenProtection,
                     position = if (childDevice) CardPosition.Middle else CardPosition.Last,
                     accent = SectionAccent.RULES,
@@ -171,36 +157,31 @@ fun ParentHomeScreen(
                     )
                 }
             }
-            SectionHeader(
-                stringResource(R.string.home_section_family),
-                icon = Icons.Outlined.Groups,
-                accent = SectionAccent.FAMILY,
-            )
+            SectionHeader(stringResource(R.string.home_section_family))
             CardGroup {
-                NavCard(Icons.Outlined.LocationOn, stringResource(R.string.nav_location_title), stringResource(R.string.nav_location_subtitle), onOpenLocation, position = CardPosition.First, accent = SectionAccent.FAMILY)
+                NavCard(Icons.Outlined.LocationOn, stringResource(R.string.nav_location_title), null, onOpenLocation, position = CardPosition.First, accent = SectionAccent.FAMILY)
                 NavCard(Icons.Outlined.EmojiEvents, stringResource(R.string.nav_earn_title), stringResource(R.string.nav_earn_subtitle), onOpenEarn, position = CardPosition.Middle, accent = SectionAccent.FAMILY)
                 NavCard(
                     Icons.Outlined.CalendarMonth,
                     stringResource(R.string.nav_calendar_title),
-                    stringResource(R.string.nav_calendar_subtitle),
+                    null,
                     onOpenCalendar,
                     position = if (childDevice) CardPosition.Last else CardPosition.Middle,
                     accent = SectionAccent.FAMILY,
                 )
                 if (!childDevice) {
-                    NavCard(Icons.Outlined.Groups, stringResource(R.string.nav_children_title), stringResource(R.string.nav_children_subtitle), onOpenChildren, position = CardPosition.Last, accent = SectionAccent.FAMILY)
+                    NavCard(Icons.Outlined.Groups, stringResource(R.string.nav_children_title), null, onOpenChildren, position = CardPosition.Middle, accent = SectionAccent.FAMILY)
+                    // The guided wizards stay reachable forever, not only during onboarding.
+                    NavCard(Icons.Outlined.AutoFixHigh, stringResource(R.string.guided_setup_card_title), stringResource(R.string.guided_setup_card_desc), onOpenGuidedSetup, position = CardPosition.Middle, accent = SectionAccent.FAMILY)
+                    NavCard(Icons.Outlined.GroupAdd, stringResource(R.string.add_family), null, onOpenFamilies, position = CardPosition.Last, accent = SectionAccent.FAMILY)
                 }
             }
-            SectionHeader(
-                stringResource(R.string.home_section_insights),
-                icon = Icons.Outlined.InsertChart,
-                accent = SectionAccent.ACTIVITY,
-            )
+            SectionHeader(stringResource(R.string.home_section_insights))
             CardGroup {
                 NavCard(
                     Icons.Outlined.InsertChart,
                     stringResource(R.string.nav_report_title),
-                    stringResource(R.string.nav_report_subtitle),
+                    null,
                     onOpenReport,
                     position = CardPosition.First,
                     accent = SectionAccent.ACTIVITY,

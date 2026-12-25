@@ -24,7 +24,8 @@ import es.makensi.android.walcott.ui.theme.Tokens
 fun NavCard(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    /** Only where the title alone leaves a doubt; most rows need none. */
+    subtitle: String?,
     onClick: () -> Unit,
     position: CardPosition = CardPosition.Single,
     /** True while this section holds a rule edit that hasn't been sent yet (see PendingChip). */
@@ -43,7 +44,9 @@ fun NavCard(
             Spacer(Modifier.width(spacing.md))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (pending) PendingChip(Modifier.padding(top = 4.dp))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

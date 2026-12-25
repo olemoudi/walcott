@@ -1,7 +1,13 @@
 package es.makensi.android.walcott.ui.parent
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,19 +46,15 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.InsertChart
 import androidx.compose.material.icons.outlined.PauseCircle
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Storage
@@ -82,7 +84,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -94,7 +95,6 @@ import es.makensi.android.walcott.Distribution
 import es.makensi.android.walcott.R
 import es.makensi.android.walcott.enforcement.AppUpdates
 import es.makensi.android.walcott.data.ChildEntry
-import es.makensi.android.walcott.data.withBudget
 import es.makensi.android.walcott.provisioning.DeviceOwnerProvisioning
 import es.makensi.android.walcott.sync.ChildSnapshot
 import es.makensi.android.walcott.sync.ClockGuard
@@ -109,7 +109,6 @@ import es.makensi.android.walcott.sync.SyncNotifications
 import es.makensi.android.walcott.ui.WalcottViewModel
 import es.makensi.android.walcott.ui.components.CardGroup
 import es.makensi.android.walcott.ui.components.CardPosition
-import es.makensi.android.walcott.ui.components.FoldCard
 import es.makensi.android.walcott.ui.components.FoldSection
 import es.makensi.android.walcott.ui.components.SectionHeader
 import es.makensi.android.walcott.ui.components.WalcottCard
@@ -284,8 +283,10 @@ fun ChildDetailScreen(
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     // Same for the per-child rule overrides: an all-inherited child used to open on a wall
     // of greyed-out rules, which read as "settings to fix" instead of "nothing customized".
-    // Starts open only when something IS customized, so active state is never hidden.
-    var showRules by rememberSaveable { mutableStateOf(entry.overrides.customRuleCount > 0) }
+    // Closed even when something is customized: its subtitle says how many rules are.
+    var showRules by rememberSaveable { mutableStateOf(false) }
+    var showAssist by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     // Sending the parent to a rule of this child's own means opening the fold it lives in — and
     // that fold is near the bottom of a long screen, so expanding it alone looks like the button
     // did nothing. Bumping this asks the list to travel there, once the rows exist to travel to.
@@ -386,9 +387,9 @@ fun ChildDetailScreen(
     val locationActive = resolvedForLocation.trackingIntervalMinutes > 0 ||
         resolvedForLocation.locationHistoryEnabled || snapshot?.locations?.isNotEmpty() == true
 
-    val locationCard: @Composable () -> Unit = {
+    val locationSettingsCard: @Composable () -> Unit = {
         val resolved = settings.resolveForChild(childId)
-        LocationCard(
+        LocationSettingsCard(
             customized = entry.overrides.trackingIntervalMinutes != null ||
                 entry.overrides.locationHistoryEnabled != null,
             onSetCustomized = { on ->
@@ -404,8 +405,12 @@ fun ChildDetailScreen(
             onSetInterval = { viewModel.setTrackingInterval(childId, it) },
             historyEnabled = resolved.locationHistoryEnabled,
             onSetHistory = { viewModel.setLocationHistory(childId, it) },
+        )
+    }
+
+    val locationCard: @Composable () -> Unit = {
+        LocationCard(
             device = snapshot,
-            childName = entry.name,
             onSetLiveTracking = { minutes ->
                 snapshot?.let { viewModel.setLiveTracking(it.deviceId, minutes) }
             },
@@ -437,9 +442,6 @@ fun ChildDetailScreen(
             onRename = { showRename = true },
             onRemove = { showRemove = true },
             onShowCode = if (snapshot != null) ({ showCode = !showCode }) else null,
-            // The same sheet the home offers, because the parent who opened this page to "do
-            // something about it now" is the one who came here from a phone call, not a rule.
-            onQuickActions = { showQuickActions = true },
         )
         LazyColumn(
             state = listState,
@@ -521,7 +523,6 @@ fun ChildDetailScreen(
                     val today = childNow.toLocalDate().toEpochDay()
                     val ledger = ledgers[es.makensi.android.walcott.sync.UsageLedger.keyOf(snapshot.childId, snapshot.deviceId)].orEmpty()
                     ChildDashboardCard(
-                        childName = entry.name,
                         snapshot = snapshot,
                         rulesSyncing = snapshot.appliedPolicyVersion in 1 until rulesVersion,
                         // Running another phone's rules is not confirming this one's (see
@@ -543,10 +544,7 @@ fun ChildDetailScreen(
                         avg7 = es.makensi.android.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 7),
                         avg30 = es.makensi.android.walcott.sync.UsageLedger.averageDaily(ledger, today, days = 30),
                         defaultBudget = es.makensi.android.walcott.data.ChildStats.defaultBudgetToday(childConfig, childNow),
-                        events = es.makensi.android.walcott.sync.ParentEvent
-                            .collapseRepeats(events.filter { it.childId == childId && eventRenderable(it) })
-                            .take(3),
-                        nowMs = nowMs,
+                        onQuickActions = { showQuickActions = true },
                     )
                 }
             }
@@ -661,9 +659,6 @@ fun ChildDetailScreen(
                 item {
                     SectionHeader(
                         stringResource(R.string.assist_section_title),
-                        icon = Icons.Outlined.SupportAgent,
-                        accent = SectionAccent.FAMILY,
-                        supporting = stringResource(R.string.assist_section_hint),
                     )
                 }
                 item { assistedCards() }
@@ -679,9 +674,6 @@ fun ChildDetailScreen(
                 item {
                     SectionHeader(
                         stringResource(R.string.blocking_now_title),
-                        icon = Icons.Outlined.Block,
-                        accent = SectionAccent.RULES,
-                        supporting = stringResource(R.string.blocking_now_hint),
                     )
                 }
                 item {
@@ -751,9 +743,6 @@ fun ChildDetailScreen(
                 item {
                     SectionHeader(
                         stringResource(R.string.now_section_title),
-                        icon = Icons.Outlined.Schedule,
-                        accent = SectionAccent.RULES,
-                        supporting = stringResource(R.string.now_section_hint),
                     )
                 }
                 item {
@@ -774,23 +763,55 @@ fun ChildDetailScreen(
                 item {
                     SectionHeader(
                         stringResource(R.string.child_section_activity),
-                        icon = Icons.Outlined.InsertChart,
-                        accent = SectionAccent.ACTIVITY,
                     )
                 }
                 item {
-                    CardGroup {
-                        val hasHistory = snapshot.history.isNotEmpty()
-                        UsageTodayCard(
-                            snapshot,
-                            viewModel,
-                            position = if (hasHistory) CardPosition.First else CardPosition.Single,
-                            onGiveBonus = { bonusTarget = es.makensi.android.walcott.rules.ExtraTime.ALL_APPS },
-                        )
-                        if (hasHistory) {
-                            HistoryCard(snapshot, position = CardPosition.Last)
+                    UsageTodayCard(
+                        snapshot,
+                        viewModel,
+                        onGiveBonus = { bonusTarget = es.makensi.android.walcott.rules.ExtraTime.ALL_APPS },
+                    )
+                }
+                val childEvents = es.makensi.android.walcott.sync.ParentEvent
+                    .collapseRepeats(events.filter { it.childId == childId && eventRenderable(it) })
+                    .take(3)
+                if (snapshot.history.isNotEmpty() || childEvents.isNotEmpty()) {
+                    item {
+                        FoldSection(
+                            icon = Icons.Outlined.InsertChart,
+                            title = stringResource(R.string.child_history_fold),
+                            subtitle = null,
+                            expanded = showHistory,
+                            onToggle = { showHistory = !showHistory },
+                            accent = SectionAccent.ACTIVITY,
+                        ) {
+                            if (snapshot.history.isNotEmpty()) HistoryCard(snapshot)
+                            if (childEvents.isNotEmpty()) {
+                                WalcottCard {
+                                    Column(Modifier.padding(spacing.lg)) {
+                                        childEvents.forEach { (event, times) ->
+                                            EventLine(event, entry.name, nowMs, repeat = times)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+            }
+
+            // --- Helping with this phone: a child's sits folded, an adult's leads (see above) ---
+            // Before the rules, which have to stay second from the end (see openChildRules).
+            if (!entry.isAdult) {
+                item {
+                    FoldSection(
+                        icon = Icons.Outlined.SupportAgent,
+                        title = stringResource(R.string.assist_section_title),
+                        subtitle = stringResource(R.string.assist_section_hint),
+                        expanded = showAssist,
+                        onToggle = { showAssist = !showAssist },
+                        accent = SectionAccent.FAMILY,
+                    ) { assistedCards() }
                 }
             }
 
@@ -817,13 +838,14 @@ fun ChildDetailScreen(
                     onToggle = { showRules = !showRules },
                     accent = SectionAccent.RULES,
                 ) {
-                    // Each override is a connected pair: the switch that owns the rule on top, the
-                    // rule itself (always rendered, refused while inherited) attached below it.
+                    // Each override is a connected pair: the switch that owns the rule on top, and
+                    // attached below it, only while it is on, the rule itself. An inherited rule is
+                    // one line ("Family: 21:30"), not a disabled editor.
                     CardGroup {
                         OverrideSwitchRow(
                             title = stringResource(R.string.override_bedtime_title),
                             checked = entry.overrides.bedtime != null,
-                            position = CardPosition.First,
+                            position = if (entry.overrides.bedtime != null) CardPosition.First else CardPosition.Single,
                             childValue = windowValue(childConfig.bedtime[childDayType]),
                             familyValue = windowValue(familyConfig.bedtime[familyDayType]),
                             onToggle = { on ->
@@ -833,21 +855,23 @@ fun ChildDetailScreen(
                                 )
                             },
                         )
-                        BedtimeCard(
-                            bedtime = entry.overrides.bedtime ?: settings.bedtime,
-                            enabled = entry.overrides.bedtime != null,
-                            position = CardPosition.Last,
-                            specialDaysOwnRules = settings.specialDaysOwnRules,
-                            onOpenSpecialDays = onOpenSpecialDays,
-                            onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
-                            exceptionApps = remember(snapshot) {
-                                snapshot?.apps.orEmpty()
-                                    .map { es.makensi.android.walcott.ui.components.PickableApp(it.packageName, it.label) }
-                            },
-                            exceptionIcons = { viewModel.childAppIcon(it) },
-                            exceptionInventory = viewModel.repository.inventory,
-                        ) { updated ->
-                            viewModel.setChildOverrides(childId, entry.overrides.copy(bedtime = updated))
+                        OverrideEditor(entry.overrides.bedtime != null) {
+                            BedtimeCard(
+                                bedtime = entry.overrides.bedtime ?: settings.bedtime,
+                                enabled = entry.overrides.bedtime != null,
+                                position = CardPosition.Last,
+                                specialDaysOwnRules = settings.specialDaysOwnRules,
+                                onOpenSpecialDays = onOpenSpecialDays,
+                                onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
+                                exceptionApps = remember(snapshot) {
+                                    snapshot?.apps.orEmpty()
+                                        .map { es.makensi.android.walcott.ui.components.PickableApp(it.packageName, it.label) }
+                                },
+                                exceptionIcons = { viewModel.childAppIcon(it) },
+                                exceptionInventory = viewModel.repository.inventory,
+                            ) { updated ->
+                                viewModel.setChildOverrides(childId, entry.overrides.copy(bedtime = updated))
+                            }
                         }
                     }
                     // Family-wide screen-free windows, per child: the one field that used to be
@@ -857,7 +881,7 @@ fun ChildDetailScreen(
                         OverrideSwitchRow(
                             title = stringResource(R.string.override_windows_title),
                             checked = entry.overrides.allAppsBlockedWindows != null,
-                            position = CardPosition.First,
+                            position = if (entry.overrides.allAppsBlockedWindows != null) CardPosition.First else CardPosition.Single,
                             childValue = windowsValue(childConfig.blockedWindows[childDayType].orEmpty()),
                             familyValue = windowsValue(familyConfig.blockedWindows[familyDayType].orEmpty()),
                             onToggle = { on ->
@@ -869,39 +893,41 @@ fun ChildDetailScreen(
                                 )
                             },
                         )
-                        BlockedWindowsCard(
-                            title = stringResource(R.string.all_apps_windows_title),
-                            hint = stringResource(R.string.all_apps_windows_hint),
-                            windowsByDay = entry.overrides.allAppsBlockedWindows ?: settings.allAppsBlockedWindows,
-                            enabled = entry.overrides.allAppsBlockedWindows != null,
-                            position = CardPosition.Last,
-                            // This member's own apps: the picker for "still open during this
-                            // window" should offer what is actually on their phone.
-                            exceptionApps = remember(snapshot) {
-                                snapshot?.apps.orEmpty()
-                                    .map { es.makensi.android.walcott.ui.components.PickableApp(it.packageName, it.label) }
-                            },
-                            exceptionIcons = { viewModel.childAppIcon(it) },
-                            exceptionInventory = viewModel.repository.inventory,
-                            specialDaysOwnRules = settings.specialDaysOwnRules,
-                            onOpenSpecialDays = onOpenSpecialDays,
-                            onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
-                            onChange = { windows ->
-                                // The whole schedule in one write, same list under every day
-                                // type (see WalcottViewModel.setAllAppsWindows). An empty list
-                                // clears the override's map rather than storing empty ones.
-                                viewModel.setChildOverrides(
-                                    childId,
-                                    entry.overrides.copy(
-                                        allAppsBlockedWindows = if (windows.isEmpty()) {
-                                            emptyMap()
-                                        } else {
-                                            es.makensi.android.walcott.rules.DayType.entries.associate { it.name to windows }
-                                        },
-                                    ),
-                                )
-                            },
-                        )
+                        OverrideEditor(entry.overrides.allAppsBlockedWindows != null) {
+                            BlockedWindowsCard(
+                                title = stringResource(R.string.all_apps_windows_title),
+                                hint = stringResource(R.string.all_apps_windows_hint),
+                                windowsByDay = entry.overrides.allAppsBlockedWindows ?: settings.allAppsBlockedWindows,
+                                enabled = entry.overrides.allAppsBlockedWindows != null,
+                                position = CardPosition.Last,
+                                // This member's own apps: the picker for "still open during this
+                                // window" should offer what is actually on their phone.
+                                exceptionApps = remember(snapshot) {
+                                    snapshot?.apps.orEmpty()
+                                        .map { es.makensi.android.walcott.ui.components.PickableApp(it.packageName, it.label) }
+                                },
+                                exceptionIcons = { viewModel.childAppIcon(it) },
+                                exceptionInventory = viewModel.repository.inventory,
+                                specialDaysOwnRules = settings.specialDaysOwnRules,
+                                onOpenSpecialDays = onOpenSpecialDays,
+                                onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
+                                onChange = { windows ->
+                                    // The whole schedule in one write, same list under every day
+                                    // type (see WalcottViewModel.setAllAppsWindows). An empty list
+                                    // clears the override's map rather than storing empty ones.
+                                    viewModel.setChildOverrides(
+                                        childId,
+                                        entry.overrides.copy(
+                                            allAppsBlockedWindows = if (windows.isEmpty()) {
+                                                emptyMap()
+                                            } else {
+                                                es.makensi.android.walcott.rules.DayType.entries.associate { it.name to windows }
+                                            },
+                                        ),
+                                    )
+                                },
+                            )
+                        }
                     }
                     // This child's own version of the family default: the same one number, so
                     // "Ana gets two hours an app, her brother one" needs no new concept.
@@ -910,7 +936,7 @@ fun ChildDetailScreen(
                         OverrideSwitchRow(
                             title = stringResource(R.string.override_budgets_title),
                             checked = entry.overrides.defaultAppBudget != null,
-                            position = CardPosition.First,
+                            position = if (entry.overrides.defaultAppBudget != null) CardPosition.First else CardPosition.Single,
                             childValue = budgetValue(childConfig.defaultAppBudget[childDayType]),
                             familyValue = budgetValue(familyConfig.defaultAppBudget[familyDayType]),
                             onToggle = { on ->
@@ -922,19 +948,21 @@ fun ChildDetailScreen(
                                 )
                             },
                         )
-                        DailyBudgetCard(
-                            title = stringResource(R.string.default_budget_title),
-                            icon = Icons.Outlined.Apps,
-                            perDay = budget,
-                            enabled = entry.overrides.defaultAppBudget != null,
-                            position = CardPosition.Last,
-                            specialDaysOwnRules = settings.specialDaysOwnRules,
-                            onOpenSpecialDays = onOpenSpecialDays,
-                            onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
-                            onSetBudget = { dayType, minutes ->
-                                viewModel.setDefaultBudget(dayType, minutes, childId)
-                            },
-                        )
+                        OverrideEditor(entry.overrides.defaultAppBudget != null) {
+                            DailyBudgetCard(
+                                title = stringResource(R.string.default_budget_title),
+                                icon = Icons.Outlined.Apps,
+                                perDay = budget,
+                                enabled = entry.overrides.defaultAppBudget != null,
+                                position = CardPosition.Last,
+                                specialDaysOwnRules = settings.specialDaysOwnRules,
+                                onOpenSpecialDays = onOpenSpecialDays,
+                                onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
+                                onSetBudget = { dayType, minutes ->
+                                    viewModel.setDefaultBudget(dayType, minutes, childId)
+                                },
+                            )
+                        }
                     }
                     // This child's own ceiling. Its own switch rather than a row inside the
                     // per-app one: they are different fields with different answers — a child
@@ -943,7 +971,7 @@ fun ChildDetailScreen(
                         OverrideSwitchRow(
                             title = stringResource(R.string.override_screen_budget_title),
                             checked = entry.overrides.dailyScreenBudget != null,
-                            position = CardPosition.First,
+                            position = if (entry.overrides.dailyScreenBudget != null) CardPosition.First else CardPosition.Single,
                             childValue = budgetValue(childConfig.dailyScreenBudget[childDayType]),
                             familyValue = budgetValue(familyConfig.dailyScreenBudget[familyDayType]),
                             onToggle = { on ->
@@ -955,19 +983,21 @@ fun ChildDetailScreen(
                                 )
                             },
                         )
-                        DailyBudgetCard(
-                            title = stringResource(R.string.screen_budget_card_title),
-                            icon = Icons.Outlined.HourglassEmpty,
-                            perDay = childSettings.dailyScreenBudget,
-                            enabled = entry.overrides.dailyScreenBudget != null,
-                            position = CardPosition.Last,
-                            specialDaysOwnRules = settings.specialDaysOwnRules,
-                            onOpenSpecialDays = onOpenSpecialDays,
-                            onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
-                            onSetBudget = { dayType, minutes ->
-                                viewModel.setScreenBudget(dayType, minutes, childId)
-                            },
-                        )
+                        OverrideEditor(entry.overrides.dailyScreenBudget != null) {
+                            DailyBudgetCard(
+                                title = stringResource(R.string.screen_budget_card_title),
+                                icon = Icons.Outlined.HourglassEmpty,
+                                perDay = childSettings.dailyScreenBudget,
+                                enabled = entry.overrides.dailyScreenBudget != null,
+                                position = CardPosition.Last,
+                                specialDaysOwnRules = settings.specialDaysOwnRules,
+                                onOpenSpecialDays = onOpenSpecialDays,
+                                onSetSpecialDaysOwnRules = viewModel::setSpecialDaysOwnRules,
+                                onSetBudget = { dayType, minutes ->
+                                    viewModel.setScreenBudget(dayType, minutes, childId)
+                                },
+                            )
+                        }
                     }
                     // What those two rules cannot close on this phone, with the tap that lets them.
                     // Only where there is a bedtime or a total to be undermined, and only for a
@@ -1094,11 +1124,7 @@ fun ChildDetailScreen(
                     if (!locationActive) {
                         locationCard()
                     }
-                    // A child's phone gets the same three support cards, just not at the top: a
-                    // teenager's phone on silent for two days is the same problem as anybody's.
-                    if (!entry.isAdult) {
-                        assistedCards()
-                    }
+                    locationSettingsCard()
                     MemberKindCard(
                         kind = entry.kind,
                         inheritedFamilyRules = entry.overrides.inheritedFamilyRuleCount(settings),
@@ -1339,8 +1365,6 @@ private fun DetailTopBar(
     onRemove: () -> Unit,
     /** Toggles the enrollment code back on. Null before a device has ever linked (it is already shown). */
     onShowCode: (() -> Unit)?,
-    /** The small sheet of same-minute actions; null for an adult, who has no limits to bend. */
-    onQuickActions: (() -> Unit)? = null,
 ) {
     val spacing = Tokens.spacing
     Row(
@@ -1352,33 +1376,41 @@ private fun DetailTopBar(
         }
         Spacer(Modifier.width(spacing.xs))
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        onQuickActions?.let { open ->
-            IconButton(onClick = open) {
-                Icon(
-                    Icons.Outlined.Bolt,
-                    contentDescription = stringResource(R.string.quick_actions),
-                    tint = MaterialTheme.colorScheme.primary,
+        // Three things done about once ever, behind one button: none of them is what this page
+        // is opened for.
+        var menuOpen by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.child_more_options))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.rename_child)) },
+                    onClick = { menuOpen = false; onRename() },
+                )
+                if (onShowCode != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.child_detail_show_code)) },
+                        onClick = { menuOpen = false; onShowCode() },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.remove_child), color = MaterialTheme.colorScheme.error) },
+                    onClick = { menuOpen = false; onRemove() },
                 )
             }
-        }
-        // Re-enrolling a child happens about once ever, so the code lives here rather than in a
-        // card of its own at the top of the screen: the same door, out of the way of the things
-        // this screen is opened for.
-        if (onShowCode != null) {
-            IconButton(onClick = onShowCode) {
-                Icon(
-                    Icons.Outlined.QrCode2,
-                    contentDescription = stringResource(R.string.child_detail_show_code),
-                )
-            }
-        }
-        IconButton(onClick = onRename) {
-            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.rename_child))
-        }
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.remove_child))
         }
     }
+}
+
+/** An override's editor, shown under its switch only while the override is on. */
+@Composable
+private fun ColumnScope.OverrideEditor(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(tween(Tokens.motion.medium, easing = Tokens.motion.emphasized)) + fadeIn(tween(Tokens.motion.fast)),
+        exit = shrinkVertically(tween(Tokens.motion.fast)) + fadeOut(tween(Tokens.motion.fast)),
+    ) { content() }
 }
 
 /**
@@ -1648,13 +1680,11 @@ private fun EnrollInstallStep(mode: EnrollMode, onNoQr: () -> Unit) {
 
 /**
  * The child's day at a glance: screen time so far, budget left, and the week/month averages
- * from the parent-side ledger — plus this child's slice of the activity feed, and the state of
- * the device underneath it all. Sits at the top of the detail so the answer to "how are they
+ * from the parent-side ledger, the state of the device, and the button that acts on it. Sits at the top of the detail so the answer to "how are they
  * doing?" needs no scrolling.
  */
 @Composable
 private fun ChildDashboardCard(
-    childName: String,
     /** The device's own last report, for the status strip along the bottom. */
     snapshot: ChildSnapshot,
     rulesSyncing: Boolean,
@@ -1668,9 +1698,8 @@ private fun ChildDashboardCard(
     avg30: es.makensi.android.walcott.sync.UsageLedger.Average?,
     /** Budget left today across categories; null = nothing has a budget today ("no limit"). */
     defaultBudget: Duration?,
-    /** Collapsed feed entries: each with how many identical lines it stands for. */
-    events: List<Pair<es.makensi.android.walcott.sync.ParentEvent, Int>>,
-    nowMs: Long,
+    /** The same sheet the home offers: this page is often opened to do something right now. */
+    onQuickActions: () -> Unit,
 ) {
     val spacing = Tokens.spacing
     WalcottCard {
@@ -1687,17 +1716,23 @@ private fun ChildDashboardCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(spacing.md))
-            Row(Modifier.fillMaxWidth()) {
-                AvgTile(avg7, R.string.dashboard_avg7, Modifier.weight(1f))
-                AvgTile(avg30, R.string.dashboard_avg30, Modifier.weight(1f))
+            if (avg7 != null && avg30 != null) {
+                Text(
+                    stringResource(
+                        R.string.dashboard_averages,
+                        Duration.ofSeconds(avg7.seconds).humanize(),
+                        Duration.ofSeconds(avg30.seconds).humanize(),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.sm),
+                )
             }
-            if (events.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(vertical = spacing.md))
-                events.forEach { (event, times) -> EventLine(event, childName, nowMs, repeat = times) }
-            }
-            HorizontalDivider(Modifier.padding(vertical = spacing.md))
+            Spacer(Modifier.height(spacing.sm))
             DeviceStatusStrip(snapshot, rulesSyncing, rulesElsewhere, rulesConfirmedAtMs)
+            Button(onClick = onQuickActions, modifier = Modifier.fillMaxWidth().padding(top = spacing.md)) {
+                Text(stringResource(R.string.quick_actions))
+            }
         }
     }
 }
@@ -1783,17 +1818,13 @@ private fun DeviceStatusStrip(
             )
         }
         // The fleet is sideloaded + self-updating; a child stuck behind our own build
-        // (0 = legacy child that doesn't report it yet) is worth a red flag.
-        if (snapshot.appVersionCode > 0) {
-            val outdated = snapshot.appVersionCode < BuildConfig.VERSION_CODE
+        // (0 = legacy child that doesn't report it yet) is worth a red flag; the current one is
+        // not worth a line (it is under device health).
+        if (snapshot.appVersionCode in 1 until BuildConfig.VERSION_CODE) {
             StatusItem(
-                icon = if (outdated) Icons.Outlined.SystemUpdate else Icons.Outlined.Smartphone,
-                text = stringResource(
-                    if (outdated) R.string.child_version_outdated else R.string.child_version,
-                    snapshot.appVersionName,
-                    snapshot.appVersionCode,
-                ),
-                color = if (outdated) MaterialTheme.colorScheme.error else null,
+                icon = Icons.Outlined.SystemUpdate,
+                text = stringResource(R.string.child_version_outdated, snapshot.appVersionName, snapshot.appVersionCode),
+                color = MaterialTheme.colorScheme.error,
             )
         }
     }
@@ -1816,27 +1847,11 @@ private fun StatusItem(
     }
 }
 
-/** A [StatTile] for a ledger average, captioned with how many days actually back it. */
 @Composable
-private fun AvgTile(average: es.makensi.android.walcott.sync.UsageLedger.Average?, labelRes: Int, modifier: Modifier = Modifier) {
-    StatTile(
-        value = average?.let { Duration.ofSeconds(it.seconds).humanize() } ?: "—",
-        label = stringResource(labelRes),
-        caption = average?.let {
-            pluralStringResource(R.plurals.dashboard_avg_days, it.daysCounted, it.daysCounted)
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun StatTile(value: String, label: String, modifier: Modifier = Modifier, caption: String? = null) {
+private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(value, style = MaterialTheme.typography.titleLarge)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (caption != null) {
-            Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -2721,14 +2736,7 @@ private fun LiveHealthCard(
 
 @Composable
 private fun LocationCard(
-    customized: Boolean,
-    onSetCustomized: (Boolean) -> Unit,
-    intervalMinutes: Int,
-    onSetInterval: (Int) -> Unit,
-    historyEnabled: Boolean,
-    onSetHistory: (Boolean) -> Unit,
     device: ChildSnapshot?,
-    childName: String,
     onSetLiveTracking: (Int) -> Unit,
     locating: Boolean,
     onLocateNow: () -> Unit,
@@ -2738,6 +2746,53 @@ private fun LocationCard(
     WalcottCard {
         Column(Modifier.padding(spacing.lg)) {
             Text(stringResource(R.string.location_section_title), style = MaterialTheme.typography.titleMedium)
+            if (device != null) {
+                device.liveTrackingUntilMs.takeIf { it > System.currentTimeMillis() }?.let { untilMs ->
+                    LiveSessionBlock(device, untilMs, onSetLiveTracking)
+                }
+                // IntrinsicSize.Min + fillMaxHeight, so the pair is as tall as the taller of
+                // them. Half a row is not much width for "Localizar ahora", and at a larger font
+                // size it takes two lines — which left the button beside it noticeably shorter
+                // and the two of them looking like a mistake rather than a choice.
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    OutlinedButton(
+                        onClick = onLocateNow,
+                        enabled = !locating,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    ) {
+                        if (locating) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(spacing.xs))
+                            Text(stringResource(R.string.locate_in_progress))
+                        } else {
+                            Text(stringResource(R.string.locate_now))
+                        }
+                    }
+                    Button(onClick = onOpenMap, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        Text(stringResource(R.string.view_on_map))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How often this phone reports where it is, and whether it keeps a trail: set once, so it lives folded. */
+@Composable
+private fun LocationSettingsCard(
+    customized: Boolean,
+    onSetCustomized: (Boolean) -> Unit,
+    intervalMinutes: Int,
+    onSetInterval: (Int) -> Unit,
+    historyEnabled: Boolean,
+    onSetHistory: (Boolean) -> Unit,
+) {
+    val spacing = Tokens.spacing
+    WalcottCard {
+        Column(Modifier.padding(spacing.lg)) {
             // Children inherit the family's location defaults; the switch snapshots them
             // into a per-child override, mirroring the other override rows — and, like them,
             // it says so. An unlabelled switch under a heading reading "Location" is read as
@@ -2745,7 +2800,7 @@ private fun LocationCard(
             // what looked like "off" ON and then choosing "Off" inside — a sequence nobody
             // guesses. The title names what it customizes; the hint names what that is for.
             Row(
-                Modifier.fillMaxWidth().padding(top = spacing.xs),
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2807,156 +2862,62 @@ private fun LocationCard(
                     Switch(checked = historyEnabled, onCheckedChange = onSetHistory)
                 }
             }
-            if (device != null) {
-                // Close tracking sits under the ordinary interval because it is the answer to the
-                // question the interval provokes: "fifteen minutes is not enough RIGHT NOW". It is
-                // the same control as the one in the quick-actions sheet, in the place a parent
-                // arrives at from the other direction — through this child's settings.
-                CloseTrackingBlock(
-                    device = device,
-                    childName = childName,
-                    ordinaryIntervalMinutes = intervalMinutes,
-                    onSetLiveTracking = onSetLiveTracking,
-                )
-                // IntrinsicSize.Min + fillMaxHeight, so the pair is as tall as the taller of
-                // them. Half a row is not much width for "Localizar ahora", and at a larger font
-                // size it takes two lines — which left the button beside it noticeably shorter
-                // and the two of them looking like a mistake rather than a choice.
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    OutlinedButton(
-                        onClick = onLocateNow,
-                        enabled = !locating,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    ) {
-                        if (locating) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(spacing.xs))
-                            Text(stringResource(R.string.locate_in_progress))
-                        } else {
-                            Text(stringResource(R.string.locate_now))
-                        }
-                    }
-                    Button(onClick = onOpenMap, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        Text(stringResource(R.string.view_on_map))
-                    }
-                }
-            }
         }
     }
 }
 
 /**
- * Close tracking, offered where this child's location is configured.
- *
- * The same three states as the quick-actions sheet, because they are the same session: not
- * running (a button that asks first, since this is the one mode expensive enough to be bought
- * rather than switched on), running (what is left, half an hour more, or stop), and a child too
- * old to understand the command at all.
- *
- * The battery sits next to the buttons rather than in the dialog alone: a parent deciding whether
- * to follow a phone across town needs the number BEFORE the tap, and a session that quietly
- * throttles itself ten minutes in is not the moment to learn the handset was on 12%.
+ * The close-tracking session running on this phone: what is left, half an hour more, or stop.
+ * Starting one is in the quick actions, where the price is asked about first (see LiveTrackingDialog).
  */
 @Composable
-private fun CloseTrackingBlock(
-    device: ChildSnapshot,
-    childName: String,
-    ordinaryIntervalMinutes: Int,
-    onSetLiveTracking: (Int) -> Unit,
-) {
+private fun LiveSessionBlock(device: ChildSnapshot, runningUntilMs: Long, onSetLiveTracking: (Int) -> Unit) {
     val spacing = Tokens.spacing
     val snackbar = LocalSnackbar.current
-    val supported = LiveTracking.isSupported(device.appVersionCode)
-    val runningUntilMs = device.liveTrackingUntilMs.takeIf { it > System.currentTimeMillis() }
-    var asking by remember { mutableStateOf(false) }
     // Resolved here rather than inside the taps: the sentence has to be built while there is a
     // composition to build it in, and the duration is only known when the tap happens.
-    val startedFmt = stringResource(R.string.quick_live_started)
     val extendedFmt = stringResource(R.string.live_extended)
     val stopped = stringResource(R.string.quick_live_stopped)
-
-    if (asking) {
-        LiveTrackingDialog(
-            name = childName,
-            ordinaryIntervalMinutes = ordinaryIntervalMinutes,
-            drain = device.batteryDrain,
-            onDismiss = { asking = false },
-            onConfirm = { minutes ->
-                asking = false
-                onSetLiveTracking(minutes)
-                snackbar.show(
-                    String.format(startedFmt, childName, Duration.ofMinutes(minutes.toLong()).humanize()),
-                )
-            },
-        )
-    }
-
-    // Ruled off from the settings above it: those are what this phone does all day, this is what
-    // it is doing right now, and running them together made one card read as one thought.
-    androidx.compose.material3.HorizontalDivider(Modifier.padding(top = spacing.md))
     Text(
         stringResource(R.string.quick_live_title),
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.padding(top = spacing.md),
     )
-    runningUntilMs?.let {
-        Text(
-            stringResource(
-                R.string.quick_live_left,
-                Duration.ofMillis(it - System.currentTimeMillis()).humanize(),
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Text(
+        stringResource(
+            R.string.quick_live_left,
+            Duration.ofMillis(runningUntilMs - System.currentTimeMillis()).humanize(),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     LiveBatteryTag(device.batteryPercent, device.charging)
     LiveCostNote(device.batteryDrain)
     Row(
         Modifier.fillMaxWidth().padding(top = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        if (runningUntilMs != null) {
-            // Half an hour more, without asking again: the price was accepted when the session
-            // started, and whoever taps this is watching a phone move.
-            OutlinedButton(
-                onClick = {
-                    val asked = LiveTracking.extendedMinutes(runningUntilMs - System.currentTimeMillis())
-                    onSetLiveTracking(asked)
-                    snackbar.show(String.format(extendedFmt, Duration.ofMinutes(asked.toLong()).humanize()))
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.live_extend_fmt, LiveTracking.EXTEND_MINUTES))
-            }
-            OutlinedButton(
-                onClick = {
-                    onSetLiveTracking(0)
-                    snackbar.show(stopped)
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.quick_live_stop))
-            }
-        } else {
-            OutlinedButton(
-                onClick = { asking = true },
-                enabled = supported,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.quick_live_start))
-            }
+        // Without asking again: the price was accepted when the session started, and whoever
+        // taps this is watching a phone move.
+        OutlinedButton(
+            onClick = {
+                val asked = LiveTracking.extendedMinutes(runningUntilMs - System.currentTimeMillis())
+                onSetLiveTracking(asked)
+                snackbar.show(String.format(extendedFmt, Duration.ofMinutes(asked.toLong()).humanize()))
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.live_extend_fmt, LiveTracking.EXTEND_MINUTES))
         }
-    }
-    if (!supported && runningUntilMs == null) {
-        Text(
-            stringResource(R.string.quick_live_needs_update),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = spacing.xs),
-        )
+        OutlinedButton(
+            onClick = {
+                onSetLiveTracking(0)
+                snackbar.show(stopped)
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.quick_live_stop))
+        }
     }
 }
 

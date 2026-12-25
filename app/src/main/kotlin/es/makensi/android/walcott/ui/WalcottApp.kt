@@ -552,6 +552,7 @@ fun WalcottApp(
                         onOpenLocation = { screen = Screen.LOCATION },
                         onOpenAppSettings = { screen = Screen.APP_SETTINGS },
                         onOpenGuidedSetup = { screen = Screen.SETUP_PRESETS },
+                        onOpenFamilies = { screen = Screen.FAMILY_CHOOSER },
                         onBack = ::back,
                     )
                     Screen.APPS -> AppAssignScreen(

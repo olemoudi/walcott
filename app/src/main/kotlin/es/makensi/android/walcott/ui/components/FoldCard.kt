@@ -47,7 +47,7 @@ import es.makensi.android.walcott.ui.theme.Tokens
 fun FoldCard(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String?,
     expanded: Boolean,
     onToggle: () -> Unit,
     accent: SectionAccent? = null,
@@ -71,11 +71,13 @@ fun FoldCard(
             Spacer(Modifier.width(spacing.md))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Icon(
                 Icons.Outlined.ExpandMore,
@@ -104,7 +106,7 @@ fun FoldCard(
 fun FoldSection(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String?,
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,

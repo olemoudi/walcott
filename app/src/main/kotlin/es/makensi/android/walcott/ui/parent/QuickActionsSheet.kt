@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +31,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,7 +50,6 @@ import es.makensi.android.walcott.sync.SyncEngine
 import es.makensi.android.walcott.ui.WalcottViewModel
 import es.makensi.android.walcott.ui.components.ActionChip
 import es.makensi.android.walcott.ui.components.ChoiceChip
-import es.makensi.android.walcott.ui.components.CustomValueChip
 import es.makensi.android.walcott.ui.components.LocalSnackbar
 import es.makensi.android.walcott.ui.format.hhmm
 import es.makensi.android.walcott.ui.format.humanize
@@ -109,8 +105,8 @@ fun QuickActionsSheet(
     viewModel: WalcottViewModel,
     childId: String,
     onDismiss: () -> Unit,
-    /** Offered only where it goes somewhere new — not on the member's own page. */
-    onOpenDetail: (() -> Unit)? = null,
+    /** Null where there is no map to show, or it is already on the screen underneath. */
+    onOpenMap: (() -> Unit)? = null,
 ) {
     val spacing = Tokens.spacing
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -205,6 +201,17 @@ fun QuickActionsSheet(
     }
     val installsClosedSaid = stringResource(R.string.quick_installs_closed, entry.name)
     val lostAskedAll by viewModel.lostModeAsked.collectAsStateWithLifecycle()
+    // Time, a pause and tonight's bedtime are what this sheet is opened for; the rest waits behind
+    // one tap. Open from the start for an adult, whose phone has only the rest, and whenever
+    // something in there is running, so that a session or a lost phone is never hidden.
+    var showMore by androidx.compose.runtime.saveable.rememberSaveable(childId) {
+        mutableStateOf(
+            entry.isAdult || snapshot != null && (
+                snapshot.lostMode || snapshot.deviceId in lostAskedAll ||
+                    snapshot.liveTrackingUntilMs > System.currentTimeMillis()
+                ),
+        )
+    }
     // The template rather than the finished sentence, because the duration is only known at the
     // tap — resolved up here like `undo` and `locating` for the same reason they are.
     val liveStartedFmt = stringResource(R.string.quick_live_started)
@@ -375,13 +382,15 @@ fun QuickActionsSheet(
                             ActionChip(stringResource(R.string.quick_pause_until), enabled = understandsExceptions) {
                                 askPauseUntil = true
                             }
-                            // The open-ended one, which is still not open-ended: it ends at
-                            // OPEN_PAUSE_ENDS_AT_HOUR whatever happens, because a pause nobody
-                            // remembers to lift is a rule nobody wrote.
-                            val openSaid = stringResource(R.string.quick_paused_open, entry.name)
-                            ActionChip(stringResource(R.string.quick_pause_open), enabled = understandsExceptions) {
-                                viewModel.pauseChildUntil(childId, nextMorning(now, OPEN_PAUSE_ENDS_AT_HOUR))
-                                done(openSaid, undo) { viewModel.resumeChild(childId) }
+                            if (showMore) {
+                                // The open-ended one, which is still not open-ended: it ends at
+                                // OPEN_PAUSE_ENDS_AT_HOUR whatever happens, because a pause nobody
+                                // remembers to lift is a rule nobody wrote.
+                                val openSaid = stringResource(R.string.quick_paused_open, entry.name)
+                                ActionChip(stringResource(R.string.quick_pause_open), enabled = understandsExceptions) {
+                                    viewModel.pauseChildUntil(childId, nextMorning(now, OPEN_PAUSE_ENDS_AT_HOUR))
+                                    done(openSaid, undo) { viewModel.resumeChild(childId) }
+                                }
                             }
                         }
                     }
@@ -407,7 +416,7 @@ fun QuickActionsSheet(
                         } else {
                             // Earlier first, then later: the same row reads as one axis with
                             // tonight's usual hour in the middle of it.
-                            BEDTIME_EARLIER.forEach { minutes ->
+                            (if (showMore) BEDTIME_EARLIER else BEDTIME_EARLIER.take(1)).forEach { minutes ->
                                 val label = stringResource(R.string.quick_minus_minutes, minutes)
                                 val said = stringResource(R.string.quick_bedtime_earlier_done, entry.name, minutes)
                                 ActionChip(label, enabled = understandsEarlierBedtime) {
@@ -415,7 +424,7 @@ fun QuickActionsSheet(
                                     done(said, undo) { viewModel.setBedtimeTonight(childId, 0, off = false) }
                                 }
                             }
-                            BEDTIME_DELAYS.forEach { minutes ->
+                            (if (showMore) BEDTIME_DELAYS else BEDTIME_DELAYS.take(1)).forEach { minutes ->
                                 val label = stringResource(R.string.quick_plus_minutes, minutes)
                                 val said = stringResource(R.string.quick_bedtime_delayed, entry.name, minutes)
                                 ActionChip(label, enabled = understandsExceptions) {
@@ -423,12 +432,14 @@ fun QuickActionsSheet(
                                     done(said, undo) { viewModel.setBedtimeTonight(childId, 0, off = false) }
                                 }
                             }
-                            // Anything else: the two chips cover most nights and not the one
-                            // where the film ends at a quarter past.
-                            ActionChip(
-                                stringResource(R.string.quick_bedtime_custom),
-                                enabled = understandsExceptions,
-                            ) { askBedtimeMinutes = true }
+                            if (showMore) {
+                                // Anything else: the two chips cover most nights and not the one
+                                // where the film ends at a quarter past.
+                                ActionChip(
+                                    stringResource(R.string.quick_bedtime_custom),
+                                    enabled = understandsExceptions,
+                                ) { askBedtimeMinutes = true }
+                            }
                             val liftedSaid = stringResource(R.string.quick_bedtime_off_done, entry.name)
                             ActionChip(
                                 stringResource(R.string.quick_bedtime_off),
@@ -441,147 +452,156 @@ fun QuickActionsSheet(
                     }
                 }
 
-                // --- Installs, for setting a phone up ---
-                // Below the everyday answers on purpose: this is a setup afternoon, not a Tuesday.
-                if (installsHeld) {
+                // Above what it opens, so it stays under the finger that tapped it. An adult has
+                // nothing else on the sheet to make room for.
+                if (!entry.isAdult) {
+                    TextButton(onClick = { showMore = !showMore }) {
+                        Text(stringResource(if (showMore) R.string.quick_less else R.string.quick_more))
+                    }
+                }
+                if (showMore) {
+                    // --- Installs, for setting a phone up ---
+                    // Below the everyday answers on purpose: this is a setup afternoon, not a Tuesday.
+                    if (installsHeld) {
+                        QuickRow(
+                            Icons.Outlined.InstallMobile,
+                            stringResource(R.string.quick_installs_title),
+                            detail = installsOpenUntilMs?.let {
+                                stringResource(R.string.quick_installs_until, localTimeOf(it).hhmm())
+                            },
+                        ) {
+                            INSTALL_WINDOW_MINUTES.forEach { minutes ->
+                                // The same chip words as the rows above ("30 min"), not the compact
+                                // duration ("30m"), which read as a different kind of button beside them.
+                                val label = if (minutes % 60 == 0) {
+                                    stringResource(R.string.quick_hours, minutes / 60)
+                                } else {
+                                    stringResource(R.string.quick_minutes, minutes)
+                                }
+                                val said = stringResource(R.string.quick_installs_opened, entry.name, label)
+                                ActionChip(label, enabled = understandsInstallWindow) {
+                                    viewModel.allowInstallsOn(snapshot.deviceId, minutes)
+                                    done(said, undo) { viewModel.closeInstallsOn(snapshot.deviceId) }
+                                }
+                            }
+                        }
+                        Text(
+                            stringResource(
+                                if (understandsInstallWindow) R.string.quick_installs_hint
+                                else R.string.quick_installs_needs_update,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    // --- Catch up: re-adopt the rules, and take a new build if there is one. ---
+                    val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
+                    val rulesBehind = snapshot.appliedPolicyVersion in 1 until rulesVersion
+                    val buildBehind = snapshot.appVersionCode in 1 until es.makensi.android.walcott.BuildConfig.VERSION_CODE
                     QuickRow(
-                        Icons.Outlined.InstallMobile,
-                        stringResource(R.string.quick_installs_title),
-                        detail = installsOpenUntilMs?.let {
-                            stringResource(R.string.quick_installs_until, localTimeOf(it).hhmm())
+                        Icons.Outlined.Sync,
+                        stringResource(R.string.quick_catch_up_title),
+                        // Says what is actually behind rather than implying something is. Most of the
+                        // time nothing is: rules arrive by push in about a second, and the phone
+                        // checks for a build on its own every half hour.
+                        detail = when {
+                            rulesBehind && buildBehind -> stringResource(R.string.quick_catch_up_both)
+                            rulesBehind -> stringResource(R.string.quick_catch_up_rules)
+                            buildBehind -> stringResource(R.string.quick_catch_up_build)
+                            else -> stringResource(R.string.quick_catch_up_current)
                         },
                     ) {
-                        INSTALL_WINDOW_MINUTES.forEach { minutes ->
-                            // The same chip words as the rows above ("30 min"), not the compact
-                            // duration ("30m"), which read as a different kind of button beside them.
-                            val label = if (minutes % 60 == 0) {
-                                stringResource(R.string.quick_hours, minutes / 60)
-                            } else {
-                                stringResource(R.string.quick_minutes, minutes)
+                        val asked = stringResource(R.string.quick_catch_up_asked, entry.name)
+                        ActionChip(stringResource(R.string.quick_catch_up)) {
+                            viewModel.forceCatchUp(snapshot.deviceId)
+                            done(asked)
+                        }
+                    }
+
+                    // --- Close tracking. The one thing here that asks before it acts. ---
+                    val liveUntilMs = snapshot.liveTrackingUntilMs.takeIf { it > System.currentTimeMillis() }
+                    val understandsLive = LiveTracking.isSupported(snapshot.appVersionCode)
+                    QuickRow(
+                        Icons.Outlined.MyLocation,
+                        stringResource(R.string.quick_live_title),
+                        detail = liveUntilMs?.let {
+                            stringResource(
+                                R.string.quick_live_left,
+                                java.time.Duration.ofMillis(it - System.currentTimeMillis()).humanize(),
+                            )
+                        },
+                    ) {
+                        if (liveUntilMs != null) {
+                            val stopped = stringResource(R.string.quick_live_stopped)
+                            // Half an hour more without asking again: the price was accepted when the
+                            // session started, and a parent tapping this is watching a phone move.
+                            val asked = LiveTracking.extendedMinutes(liveUntilMs - System.currentTimeMillis())
+                            val extended = stringResource(
+                                R.string.live_extended,
+                                java.time.Duration.ofMinutes(asked.toLong()).humanize(),
+                            )
+                            ActionChip(stringResource(R.string.live_extend_fmt, LiveTracking.EXTEND_MINUTES)) {
+                                viewModel.setLiveTracking(snapshot.deviceId, asked)
+                                done(extended)
                             }
-                            val said = stringResource(R.string.quick_installs_opened, entry.name, label)
-                            ActionChip(label, enabled = understandsInstallWindow) {
-                                viewModel.allowInstallsOn(snapshot.deviceId, minutes)
-                                done(said, undo) { viewModel.closeInstallsOn(snapshot.deviceId) }
+                            ActionChip(stringResource(R.string.quick_live_stop)) {
+                                viewModel.setLiveTracking(snapshot.deviceId, 0)
+                                done(stopped)
+                            }
+                        } else {
+                            ActionChip(stringResource(R.string.quick_live_start), enabled = understandsLive) {
+                                askLive = true
                             }
                         }
                     }
-                    Text(
-                        stringResource(
-                            if (understandsInstallWindow) R.string.quick_installs_hint
-                            else R.string.quick_installs_needs_update,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                // --- Catch up: re-adopt the rules, and take a new build if there is one. ---
-                val rulesVersion by viewModel.rulesVersion.collectAsStateWithLifecycle()
-                val rulesBehind = snapshot.appliedPolicyVersion in 1 until rulesVersion
-                val buildBehind = snapshot.appVersionCode in 1 until es.makensi.android.walcott.BuildConfig.VERSION_CODE
-                QuickRow(
-                    Icons.Outlined.Sync,
-                    stringResource(R.string.quick_catch_up_title),
-                    // Says what is actually behind rather than implying something is. Most of the
-                    // time nothing is: rules arrive by push in about a second, and the phone
-                    // checks for a build on its own every half hour.
-                    detail = when {
-                        rulesBehind && buildBehind -> stringResource(R.string.quick_catch_up_both)
-                        rulesBehind -> stringResource(R.string.quick_catch_up_rules)
-                        buildBehind -> stringResource(R.string.quick_catch_up_build)
-                        else -> stringResource(R.string.quick_catch_up_current)
-                    },
-                ) {
-                    val asked = stringResource(R.string.quick_catch_up_asked, entry.name)
-                    ActionChip(stringResource(R.string.quick_catch_up)) {
-                        viewModel.forceCatchUp(snapshot.deviceId)
-                        done(asked)
+                    // What the session costs, where the tap that spends it is.
+                    if (understandsLive || liveUntilMs != null) {
+                        LiveBatteryTag(snapshot.batteryPercent, snapshot.charging)
+                        LiveCostNote(snapshot.batteryDrain)
                     }
-                }
-
-                // --- Close tracking. The one thing here that asks before it acts. ---
-                val liveUntilMs = snapshot.liveTrackingUntilMs.takeIf { it > System.currentTimeMillis() }
-                val understandsLive = LiveTracking.isSupported(snapshot.appVersionCode)
-                QuickRow(
-                    Icons.Outlined.MyLocation,
-                    stringResource(R.string.quick_live_title),
-                    detail = liveUntilMs?.let {
-                        stringResource(
-                            R.string.quick_live_left,
-                            java.time.Duration.ofMillis(it - System.currentTimeMillis()).humanize(),
+                    if (!understandsLive && liveUntilMs == null) {
+                        Text(
+                            stringResource(R.string.quick_live_needs_update),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    },
-                ) {
-                    if (liveUntilMs != null) {
-                        val stopped = stringResource(R.string.quick_live_stopped)
-                        // Half an hour more without asking again: the price was accepted when the
-                        // session started, and a parent tapping this is watching a phone move.
-                        val asked = LiveTracking.extendedMinutes(liveUntilMs - System.currentTimeMillis())
-                        val extended = stringResource(
-                            R.string.live_extended,
-                            java.time.Duration.ofMinutes(asked.toLong()).humanize(),
-                        )
-                        ActionChip(stringResource(R.string.live_extend_fmt, LiveTracking.EXTEND_MINUTES)) {
-                            viewModel.setLiveTracking(snapshot.deviceId, asked)
-                            done(extended)
-                        }
-                        ActionChip(stringResource(R.string.quick_live_stop)) {
-                            viewModel.setLiveTracking(snapshot.deviceId, 0)
-                            done(stopped)
-                        }
-                    } else {
-                        ActionChip(stringResource(R.string.quick_live_start), enabled = understandsLive) {
-                            askLive = true
-                        }
                     }
-                }
-                // What the session costs, where the tap that spends it is.
-                if (understandsLive || liveUntilMs != null) {
-                    LiveBatteryTag(snapshot.batteryPercent, snapshot.charging)
-                    LiveCostNote(snapshot.batteryDrain)
-                }
-                if (!understandsLive && liveUntilMs == null) {
-                    Text(
-                        stringResource(R.string.quick_live_needs_update),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
 
-                // --- Finding the phone: ring it, or lock it down and keep it reporting. ---
-                val canFind = RemoteAction.canFind(snapshot.appVersionCode)
-                val lostAskedHere = lostAskedAll.containsKey(snapshot.deviceId)
-                val ringing = stringResource(R.string.find_ringing, entry.name)
-                val lostCleared = stringResource(R.string.lost_cleared, entry.name)
-                QuickRow(
-                    Icons.Outlined.NotificationsActive,
-                    stringResource(R.string.find_title),
-                    detail = when {
-                        snapshot.lostMode -> stringResource(R.string.lost_on_short)
-                        lostAskedHere -> stringResource(R.string.lost_asked_line)
-                        else -> null
-                    },
-                ) {
-                    ActionChip(stringResource(R.string.find_ring), enabled = canFind) {
-                        viewModel.ringChild(snapshot.deviceId)
-                        done(ringing)
-                    }
-                    if (snapshot.lostMode || lostAskedHere) {
-                        ActionChip(stringResource(R.string.lost_disable), enabled = canFind) {
-                            viewModel.setChildLostMode(snapshot.deviceId, false)
-                            done(lostCleared)
+                    // --- Finding the phone: ring it, or lock it down and keep it reporting. ---
+                    val canFind = RemoteAction.canFind(snapshot.appVersionCode)
+                    val lostAskedHere = lostAskedAll.containsKey(snapshot.deviceId)
+                    val ringing = stringResource(R.string.find_ringing, entry.name)
+                    val lostCleared = stringResource(R.string.lost_cleared, entry.name)
+                    QuickRow(
+                        Icons.Outlined.NotificationsActive,
+                        stringResource(R.string.find_title),
+                        detail = when {
+                            snapshot.lostMode -> stringResource(R.string.lost_on_short)
+                            lostAskedHere -> stringResource(R.string.lost_asked_line)
+                            else -> null
+                        },
+                    ) {
+                        ActionChip(stringResource(R.string.find_ring), enabled = canFind) {
+                            viewModel.ringChild(snapshot.deviceId)
+                            done(ringing)
                         }
-                    } else {
-                        ActionChip(stringResource(R.string.lost_enable), enabled = canFind) { askLost = true }
+                        if (snapshot.lostMode || lostAskedHere) {
+                            ActionChip(stringResource(R.string.lost_disable), enabled = canFind) {
+                                viewModel.setChildLostMode(snapshot.deviceId, false)
+                                done(lostCleared)
+                            }
+                        } else {
+                            ActionChip(stringResource(R.string.lost_enable), enabled = canFind) { askLost = true }
+                        }
                     }
-                }
-                if (!canFind) {
-                    Text(
-                        stringResource(R.string.find_needs_update),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (!canFind) {
+                        Text(
+                            stringResource(R.string.find_needs_update),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 if (!understandsExceptions && (!entry.isAdult || config.scheduledBedtimeAt(now) != null || bedtimeChanged)) {
@@ -593,23 +613,17 @@ fun QuickActionsSheet(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 if (snapshot != null) {
                     TextButton(onClick = {
                         viewModel.requestLocation(snapshot.deviceId)
                         done(locating)
                     }) {
-                        Icon(Icons.Outlined.LocationOn, contentDescription = null, Modifier.size(18.dp))
-                        Text("  " + stringResource(R.string.locate_now))
+                        Text(stringResource(R.string.locate_now))
                     }
                 }
-                onOpenDetail?.let { open ->
-                    TextButton(onClick = {
-                        onDismiss()
-                        open()
-                    }) {
-                        Text(stringResource(R.string.quick_open_detail))
-                    }
+                onOpenMap?.let { open ->
+                    TextButton(onClick = open) { Text(stringResource(R.string.view_on_map)) }
                 }
             }
         }
