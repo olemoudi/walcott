@@ -416,6 +416,8 @@ class RemoteCommandRunner(
         fun updateDetail(outcome: UpdateCheckOutcome): Pair<Boolean, String> = when (outcome) {
             UpdateCheckOutcome.UP_TO_DATE -> true to "up_to_date"
             UpdateCheckOutcome.INSTALL_STARTED -> true to "installing"
+            // Never the answer to a forced update, which does not wait; it is on its way regardless.
+            UpdateCheckOutcome.WAITING_FOR_SCREEN -> true to "installing"
             UpdateCheckOutcome.TRANSIENT_FAILURE -> false to "download_failed"
             UpdateCheckOutcome.UNREACHABLE -> false to es.makensi.android.walcott.update.UpdateErrors.UNREACHABLE
             // A forced update overrides the wait, so this is for completeness.

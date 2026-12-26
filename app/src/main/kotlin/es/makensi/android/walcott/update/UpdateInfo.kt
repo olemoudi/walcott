@@ -189,6 +189,18 @@ fun nextUpdateStep(
 }
 
 /**
+ * Whether a checked APK waits for the person to leave the app before it is installed.
+ *
+ * An install replaces the running process, so one that asks nothing closes Walcott under the
+ * finger of whoever is using it — and opening the app is itself what triggers a check. A Device
+ * Owner child never waits (its updates are not negotiable), nor does an update somebody asked for
+ * ([force]) or needs to get out of a crash loop ([rescue]). Where the system is going to ask
+ * anyway ([silent] is false) there is nothing to protect: the dialog is best shown right now.
+ */
+fun waitsForScreen(silent: Boolean, onScreen: Boolean, deviceOwner: Boolean, force: Boolean, rescue: Boolean): Boolean =
+    silent && onScreen && !deviceOwner && !force && !rescue
+
+/**
  * Whether a downloaded APK's digest is the one version.json announced. A blank [expectedHex]
  * is a release published before the digest existed, and is accepted (see [UpdateInfo.sha256]).
  */

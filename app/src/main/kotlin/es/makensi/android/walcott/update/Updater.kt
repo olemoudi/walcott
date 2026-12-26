@@ -46,6 +46,8 @@ enum class UpdateCheckOutcome {
      * is no, and reporting UP_TO_DATE here is how a child sat months behind looking healthy.
      */
     WAITING_FOR_WIFI,
+    /** Downloaded and ready, but the app is on screen: installed once it is left (see [waitsForScreen]). */
+    WAITING_FOR_SCREEN,
     /** Another check already holds the lock; this caller stood aside instead of fighting it. */
     BUSY,
     /**
@@ -58,10 +60,11 @@ enum class UpdateCheckOutcome {
 
 /**
  * Self-updates from GitHub Releases. On a Device Owner device the install is silent (no
- * dialog, can't be skipped). Elsewhere the system asks first: a user-action-free install is still
- * requested, but outside a device owner Android grants it only to an installer that declares
- * `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, which this app does not — the parent confirms its own
- * updates, as the project intends. [InstallReceiver] surfaces that confirmation as a notification.
+ * dialog, can't be skipped). Elsewhere it is silent too on Android 12+, where an app updating
+ * itself may skip the question if it declares `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, is allowed to
+ * install apps, and targets a recent enough API (the floor rises with every Android version). The
+ * system can still ask — older Android, a manufacturer's own rules — and [InstallReceiver]
+ * surfaces that confirmation as a notification.
  *
  * The downloaded APK in the cache is deliberately the ONLY record that an update is pending.
  * Nothing else is persisted, and nothing needs to be: the file answers "is there one?", "which
@@ -249,7 +252,7 @@ class Updater(private val context: Context) {
                 // and a person who ignores this one twice a day is exactly who it is for.
                 val ready = staged!!
                 DebugLog.i(TAG, "installing the ${ready.versionName} APK already in the cache")
-                return@withContext commit(apkFile(), ready)
+                return@withContext commitUnlessInUse(ready, force, rescue)
             }
             UpdateStep.BACK_OFF -> {
                 val tried = attempts()
@@ -296,7 +299,19 @@ class Updater(private val context: Context) {
             UpdateCenter.report(UpdateUiState.Failed("bad download"))
             return@withContext UpdateCheckOutcome.TRANSIENT_FAILURE
         }
-        commit(apkFile(), arrived)
+        commitUnlessInUse(arrived, force, rescue)
+    }
+
+    /** [commit], unless the app is being used right now (see [waitsForScreen]). */
+    private suspend fun commitUnlessInUse(target: UpdateInfo, force: Boolean, rescue: Boolean): UpdateCheckOutcome {
+        val silent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        heldForScreen = waitsForScreen(silent, onScreen, isDeviceOwner(), force, rescue)
+        if (!heldForScreen) return commit(apkFile(), target)
+        DebugLog.i(TAG, "${target.versionName} is ready; waiting for the app to be left")
+        // Idle, with the APK on disk, is what the settings card shows as "ready to install".
+        UpdateCenter.report(UpdateUiState.Idle)
+        return UpdateCheckOutcome.WAITING_FOR_SCREEN
     }
 
     /**
@@ -548,9 +563,9 @@ class Updater(private val context: Context) {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Silent on Device Owner devices. Anywhere else the system falls back to asking
-            // (this app does not declare UPDATE_PACKAGES_WITHOUT_USER_ACTION), which lands in
-            // InstallReceiver as pending-user-action.
+            // Silent on Device Owner devices, and elsewhere thanks to
+            // UPDATE_PACKAGES_WITHOUT_USER_ACTION. If the system decides to ask all the same, it
+            // lands in InstallReceiver as pending-user-action.
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val sessionId = installer.createSession(params)
@@ -585,6 +600,15 @@ class Updater(private val context: Context) {
         private const val TAG = "WalcottUpdater"
         /** Process-wide: Updater is instantiated per check, so the lock must be shared. */
         private val updateMutex = kotlinx.coroutines.sync.Mutex()
+
+        /** Whether one of the app's screens is showing; kept by WalcottApplication.observeForeground. */
+        @Volatile
+        var onScreen = false
+
+        /** An update is ready and waiting for the app to be left (see [commitUnlessInUse]). */
+        @Volatile
+        var heldForScreen = false
+            private set
 
         /**
          * How long the install block is lifted around our own commit. Only a ceiling: the

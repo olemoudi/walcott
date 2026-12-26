@@ -90,6 +90,20 @@ class UpdateStepTest {
     }
 
     @Test
+    fun `a silent install waits while somebody is using the app, and only then`() {
+        fun waits(
+            silent: Boolean = true, onScreen: Boolean = true, deviceOwner: Boolean = false,
+            force: Boolean = false, rescue: Boolean = false,
+        ) = waitsForScreen(silent, onScreen, deviceOwner, force, rescue)
+        assertEquals(true, waits())
+        assertEquals(false, waits(onScreen = false))
+        assertEquals(false, waits(silent = false))
+        assertEquals(false, waits(deviceOwner = true))
+        assertEquals(false, waits(force = true))
+        assertEquals(false, waits(rescue = true))
+    }
+
+    @Test
     fun `the wait after a failed install grows, and belongs to that build alone`() {
         val now = 1_760_000_000_000L
         val once = InstallAttempts.NONE.plusAttempt(170, now)

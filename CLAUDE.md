@@ -208,7 +208,7 @@ These are standing rules for this repository. Follow them without being re-asked
 
 ### Auto-update
 - The app self-updates from GitHub Releases: `UpdateWorker` (periodic + on launch/boot) runs `Updater`, which reads `version.json`, compares `versionCode`, downloads the APK, and installs via `PackageInstaller`.
-- On the **child** (Device Owner) the install is **silent and non-skippable**. On the **parent** (not owner) the system shows the install confirmation. Don't gate the child update behind any UI.
+- On the **child** (Device Owner) the install is **silent and non-skippable**. On the **parent** (not owner) it is silent too on Android 12+ (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`), but an automatic update waits until the app is off screen, since installing closes it; older Android, or a system that insists, still shows the install confirmation. Don't gate the child update behind any UI.
 
 ### Data & config migrations (must stay transparent)
 - **Config (DataStore/JSON)** is forward-compatible by construction: new fields get defaults and decoders use `ignoreUnknownKeys`, so additive changes need no migration. For a *non-additive* change (rename/repurpose a field), migrate old JSON in the store's `decode`/read path — never break existing installs.

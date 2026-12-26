@@ -10,7 +10,7 @@ import es.makensi.android.walcott.runHeld
 
 /**
  * Receives PackageInstaller status callbacks. On a Device Owner device the install is silent
- * and lands as STATUS_SUCCESS. On a non-owner device (the parent) the system may ask for
+ * and lands as STATUS_SUCCESS. On a non-owner device (the parent) the system may still ask for
  * confirmation, which arrives here as STATUS_PENDING_USER_ACTION with an intent to launch.
  * Launching directly only works while the app is foregrounded (background activity starts
  * are blocked since Android 10), so we also post a tappable notification — that's what makes

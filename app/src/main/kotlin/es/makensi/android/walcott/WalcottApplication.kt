@@ -264,12 +264,17 @@ class WalcottApplication : Application(), androidx.work.Configuration.Provider {
             }
 
             override fun onActivityStarted(activity: android.app.Activity) {
+                es.makensi.android.walcott.update.Updater.onScreen = true
                 if (started++ == 0) setInteractive(true)
             }
 
             override fun onActivityStopped(activity: android.app.Activity) {
                 if (--started <= 0) {
                     started = 0
+                    es.makensi.android.walcott.update.Updater.onScreen = false
+                    if (es.makensi.android.walcott.update.Updater.heldForScreen) {
+                        UpdateWorker.runAfterLeaving(this@WalcottApplication)
+                    }
                     setInteractive(false)
                 }
             }

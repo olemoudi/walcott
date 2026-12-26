@@ -2048,6 +2048,9 @@
         <item>The activity wall filters by member and is grouped by day.</item>
         <item>Deleting a special day, a blocked domain or a schedule can be undone from the message that says it happened.</item>
     </string-array>
+        <string-array name="whats_new_0_124_0">
+        <item>Walcott now updates itself on your phone without asking you to confirm each time (Android 12 or later). If you are using the app, it waits until you leave it. Some phones may still ask.</item>
+    </string-array>
         <string-array name="whats_new_0_123_0">
         <item>The parent’s screens are simpler. The home shows one line per person, their page opens on what matters today, and what is rarely needed is folded away. Nothing has been removed: averages and location settings are on each person’s page, “Add family” is in the family settings, and “More actions” holds the rest of the quick actions.</item>
         <item>A protected phone no longer changes family just by scanning a code: it asks for the PIN of the family it belongs to.</item>

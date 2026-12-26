@@ -25,8 +25,8 @@ android {
         applicationId = "es.makensi.android.walcott"
         minSdk = 29
         targetSdk = 35
-        versionCode = 172
-        versionName = "0.123.0-beta"
+        versionCode = 173
+        versionName = "0.124.0-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

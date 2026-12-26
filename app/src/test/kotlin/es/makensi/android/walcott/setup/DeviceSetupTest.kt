@@ -76,7 +76,7 @@ class DeviceSetupTest {
         val simple = healthy(deviceOwner = false).copy(unknownAppsAllowed = false)
         assertTrue(DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.unmet(simple))
         assertTrue(DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.reportable(DeviceSetup.unmet(simple)))
-        // A Device Owner installs silently, and a parent confirms its own updates in person.
+        // A Device Owner installs silently, and a parent is told by the update card.
         assertFalse(
             DeviceRequirement.INSTALL_UNKNOWN_APPS in DeviceSetup.applicable(healthy().copy(unknownAppsAllowed = false)),
         )

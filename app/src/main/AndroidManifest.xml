@@ -43,6 +43,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets a phone that is not Device Owner (the parent's) update Walcott without the system
+         asking each time, on Android 12+ (see Updater). A normal permission: nothing to grant. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Lets the emergency release (PanicRelease) offer the system uninstall prompt for
          Walcott itself; without it the prompt is refused and the button does nothing. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

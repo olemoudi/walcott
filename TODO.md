@@ -3,6 +3,16 @@
 Nothing outstanding on the domain viewer. What was in flight on 2026-07-30 shipped as **v0.22.0**
 (versionCode 63); the notes below are kept only so none of it gets redone or re-litigated.
 
+## Shipped in v0.124.0 — the parent's phone updates without asking
+
+Asked for by ole. `UPDATE_PACKAGES_WITHOUT_USER_ACTION` is declared, so on Android 12+ a phone that
+is not Device Owner updates itself silently. Opening the app triggers a check, and a silent install
+closes the app, so an automatic one waits until the app has been off screen for five minutes
+(`waitsForScreen`); "Check for updates" and "Install now" do not wait.
+
+It takes effect from the update AFTER this one: 0.123 installs 0.124, and still asks. And the canary
+no longer has a person in it: children follow as soon as the parent's phone runs a build.
+
 ## Shipped in v0.123.0 — simpler parent screens, and the first half of the 0.122 review
 
 Two things asked for by ole. "La interfaz está muy recargada y desordenada, abruma un poco tanta

@@ -83,6 +83,6 @@ fun reportedUpdateError(outcome: UpdateCheckOutcome, previous: String): String {
         UpdateCheckOutcome.NO_SPACE -> UpdateErrors.NO_SPACE
         UpdateCheckOutcome.WAITING_FOR_PARENT -> UpdateErrors.WAITING_PARENT
         UpdateCheckOutcome.WAITING_FOR_WIFI -> UpdateErrors.WAITING_WIFI
-        UpdateCheckOutcome.BUSY -> previous
+        UpdateCheckOutcome.WAITING_FOR_SCREEN, UpdateCheckOutcome.BUSY -> previous
     }
 }

@@ -2040,6 +2040,9 @@
         <item>El muro de actividad se filtra por miembro y se agrupa por días.</item>
         <item>Borrar un día especial, un dominio bloqueado o un horario se puede deshacer desde el propio mensaje que lo cuenta.</item>
     </string-array>
+        <string-array name="whats_new_0_124_0">
+        <item>Walcott se actualiza solo en tu móvil, sin pedirte que lo confirmes cada vez (Android 12 o posterior). Si estás usando la app, espera a que salgas. Puede que algún móvil siga preguntando.</item>
+    </string-array>
         <string-array name="whats_new_0_123_0">
         <item>Las pantallas de los padres son más sencillas. El inicio enseña una línea por persona, su ficha empieza por lo importante de hoy y lo que se usa poco queda plegado. No se ha quitado nada: las medias y los ajustes de localización están en la ficha de cada persona, «Añadir familia» en los ajustes de la familia, y «Más acciones» guarda el resto de acciones rápidas.</item>
         <item>Un móvil protegido ya no cambia de familia solo con escanear un código: pide el PIN de la familia a la que pertenece.</item>

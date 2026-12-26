@@ -47,6 +47,9 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val KEY_STAGED_ONLY = "staged_only"
         private const val KEY_RESCUE = "rescue"
         private const val RESCUE = "walcott-update-rescue"
+        private const val AFTER_LEAVING = "walcott-update-after-leaving"
+        /** Long enough to come back from a file picker, the camera or a settings screen. */
+        private const val AFTER_LEAVING_MINUTES = 5L
         /** Minimum spacing between focus-triggered checks, so regaining focus repeatedly doesn't hammer GitHub. */
         private const val FOCUS_GUARD_MILLIS = 15 * 60 * 1000L
         private val lastEnqueueMs = AtomicLong(0)
@@ -99,6 +102,15 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             enqueue(context, INSTALL, ExistingWorkPolicy.REPLACE, Constraints.NONE, workDataOf(KEY_STAGED_ONLY to true))
         }
 
+        /**
+         * The update that waited for the app to be left (see [waitsForScreen]). A whole check, not
+         * just the install, so every other gate is asked again; if the app is back on screen by
+         * then it waits again, and leaving re-arms it (REPLACE).
+         */
+        fun runAfterLeaving(context: Context) {
+            enqueue(context, AFTER_LEAVING, ExistingWorkPolicy.REPLACE, connected, Data.EMPTY, AFTER_LEAVING_MINUTES)
+        }
+
         /** Focus-triggered check: runs at most once per guard window. */
         fun runIfStale(context: Context) {
             while (true) {
@@ -116,10 +128,12 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             policy: ExistingWorkPolicy,
             constraints: Constraints,
             input: Data,
+            delayMinutes: Long = 0,
         ) {
             val request = OneTimeWorkRequestBuilder<UpdateWorker>()
                 .setConstraints(constraints)
                 .setInputData(input)
+                .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request)
