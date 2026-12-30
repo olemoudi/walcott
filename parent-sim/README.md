@@ -52,14 +52,9 @@ reporting a green build that tested nothing.
 ## Before a release
 
 The device suites are the only proof that a phone can be freed, and a release that cannot free
-a phone is the one release that must never ship. Run, in this order, on a device that is
-Device Owner:
-
-```sh
-./gradlew :parent-sim:e2eTest             # everything that leaves the device as it found it
-./gradlew :parent-sim:e2eReleaseTest      # the destructive scenarios: PIN, remote, panic, interrupted
-./gradlew :parent-sim:e2eReleaseTest      # and again — one green run proves nothing about stability
-```
+a phone is the one release that must never ship. How much of them a release needs depends on what
+it touches: `scripts/test-plan.py release` prints the commands (see `docs/testing.md`). Run them on
+a device that is Device Owner, `e2eTest` first and `e2eReleaseTest`, the destructive one, last.
 
 `e2eReleaseTest` ends every scenario by putting Device Owner back (`ChildDevice.reprovisionDeviceOwner`,
 three attempts) and fails loudly when it cannot. If it could not, every later scenario skips
