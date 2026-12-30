@@ -3,6 +3,7 @@ package es.makensi.android.walcott.net
 import es.makensi.android.walcott.data.WalcottRepository
 import es.makensi.android.walcott.debug.DebugLog
 import es.makensi.android.walcott.rules.Curfew
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,19 +61,23 @@ object NetworkCurfew {
 
     @Volatile private var standing = Curfew.Standing(windowOpen = false, packages = emptySet())
 
-    /** When the standing half was last worked out, and when it was last worked out SUCCESSFULLY. */
-    @Volatile private var standingAt = 0L
+    /** When the standing half was last worked out SUCCESSFULLY. */
     @Volatile private var standingFreshAt = 0L
 
     /**
-     * The rescue flag the standing half was last worked out with.
+     * When the standing half was last worked out, and with which rescue flag.
      *
-     * Part of what is cached, not only of what is asked. The answer used to be held for its second
-     * whatever flag the NEXT caller brought, so for up to a second after a rescue code was typed
-     * the filter went on refusing the browsers as bedtime, and a watchdog pass that asked without
-     * the flag at all saw a window the rescue had opened and raised the tunnel for it.
+     * Shared, because the packet loop asks once per DNS query and several are always in flight.
+     * The one that worked the answer out used to mark it as fresh first, so the others left with
+     * the answer from before: the first lookups of a bedtime resolved in a browser already cut off.
+     *
+     * The flag is part of what is cached, not only of what is asked. The answer used to be held
+     * for its second whatever flag the NEXT caller brought, so for up to a second after a rescue
+     * code was typed the filter went on refusing the browsers as bedtime, and a watchdog pass that
+     * asked without the flag at all saw a window the rescue had opened and raised the tunnel for it.
      */
-    @Volatile private var standingRescued = false
+    private val standingRefresh =
+        SharedRefresh<Boolean>(STANDING_TTL_MS) { android.os.SystemClock.elapsedRealtime() }
 
     /** Whether the rules are currently unreadable, so the failure is logged once and not per query. */
     @Volatile private var readFailing = false
@@ -110,9 +115,8 @@ object NetworkCurfew {
      * default is only for a caller that does not act on it.
      */
     suspend fun cutOffNow(repository: WalcottRepository, rescued: Boolean = false): Set<String> {
-        val since = android.os.SystemClock.elapsedRealtime()
-        if (since - standingAt > STANDING_TTL_MS || rescued != standingRescued) {
-            standingAt = since
+        standingRefresh.ensureFresh(rescued) {
+            val since = android.os.SystemClock.elapsedRealtime()
             val fresh = runCatching {
                 val config = repository.configNow()
                 // The counters only for a family with a day's total, the one closing that reads
@@ -132,6 +136,8 @@ object NetworkCurfew {
                     navigation = if (counted) repository.inventory.navigationPackages() else emptySet(),
                 )
             }.onFailure {
+                // The asker went away, which says nothing about the rules: the next one works it out.
+                if (it is CancellationException) throw it
                 // Once per outage, not once per lookup: this sits in the path of every DNS query.
                 if (!readFailing) {
                     readFailing = true
@@ -169,7 +175,6 @@ object NetworkCurfew {
                     standing = Curfew.Standing(windowOpen = false, packages = emptySet())
                 }
             }
-            standingRescued = rescued
         }
         return standing.with(_packages.value)
     }

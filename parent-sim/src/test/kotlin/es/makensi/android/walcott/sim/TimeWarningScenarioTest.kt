@@ -187,8 +187,18 @@ class TimeWarningScenarioTest : DeviceScenario() {
      * surface. So the group is checked too, and it is the check that would have caught it.
      */
     private fun assertShown(warning: ChildDevice.Posted) {
+        // The platform lists a notification first and marks it as interruptive afterwards (260 ms
+        // apart on a busy emulator), so a warning caught in between reads as never shown.
+        val deadline = System.currentTimeMillis() + ALERT_MARK_MS
+        var alerted = warning.interruptive
+        while (!alerted && System.currentTimeMillis() < deadline) {
+            Thread.sleep(500)
+            alerted = device.timeWarnings().any {
+                it.key == warning.key && it.postedAtMs == warning.postedAtMs && it.interruptive
+            }
+        }
         assertTrue(
-            warning.interruptive,
+            alerted,
             "the platform did not alert for this warning: ${warning.title}",
         )
         assertTrue(
@@ -248,6 +258,9 @@ class TimeWarningScenarioTest : DeviceScenario() {
          * so this gap is belt to that braces rather than the defence itself.
          */
         const val RUNG_GAP_MS = 60_000L
+
+        /** How long the platform gets to mark a warning it has just posted as shown. */
+        const val ALERT_MARK_MS = 5_000L
         const val DAY_MINUTES = 24 * 60
     }
 }

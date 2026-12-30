@@ -3,6 +3,22 @@
 Nothing outstanding on the domain viewer. What was in flight on 2026-07-30 shipped as **v0.22.0**
 (versionCode 63); the notes below are kept only so none of it gets redone or re-litigated.
 
+## Shipped in v0.125.0 — the interface with less on it
+
+Asked for by ole: a pass of the `unslop-ui` skill over the app. The hero gradient, the coloured rail
+beside folds, the sparkle icons and the child's greeting and mode badge are gone; container colours
+are the app's own; durations are written one way (`humanize`) and silences in days
+(`humanizeSilence`); buttons and texts say what they do.
+
+Left on purpose: one icon colour per settings section (`SectionAccent`). Outstanding: a request card
+shows the name the child's phone sends, which may be the old one after a rename.
+
+The full sweep before it (2026-12-30, 167 scenarios) failed twice, on code this version had not
+touched. `NetworkCurfew` marked its answer as fresh before working it out, so DNS lookups arriving
+meanwhile got the previous one and a browser could resolve for an instant as bedtime began; it now
+goes through `SharedRefresh`. And `TimeWarningScenarioTest` read a warning before Android had marked
+it as shown; it waits for the mark. Only the affected scenarios were repeated after those two fixes.
+
 ## Shipped in v0.124.0 — the parent's phone updates without asking
 
 Asked for by ole. `UPDATE_PACKAGES_WITHOUT_USER_ACTION` is declared, so on Android 12+ a phone that

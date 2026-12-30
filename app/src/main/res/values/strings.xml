@@ -2047,6 +2047,10 @@
         <item>The activity wall filters by member and is grouped by day.</item>
         <item>Deleting a special day, a blocked domain or a schedule can be undone from the message that says it happened.</item>
     </string-array>
+    <string-array name="whats_new_0_125_0">
+        <item>Cleaner screens and plainer words throughout the app. Times are always written the same way, and a phone that has been quiet for long says so in days.</item>
+        <item>The list of apps shows each app’s own initial when it has no icon, the chosen location interval is always in view, and a search survives turning the phone.</item>
+    </string-array>
         <string-array name="whats_new_0_124_0">
         <item>Walcott now updates itself on your phone without asking you to confirm each time (Android 12 or later). If you are using the app, it waits until you leave it. Some phones may still ask.</item>
     </string-array>
