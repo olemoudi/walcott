@@ -95,21 +95,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import es.makensi.android.walcott.BuildConfig
 import es.makensi.android.walcott.R
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.components.WalcottAlertDialog
+import es.makensi.android.walcott.ui.format.midSentence
 import es.makensi.android.walcott.ui.labelRes
 import es.makensi.android.walcott.ui.parent.dayTypeChangeWhen
 import es.makensi.android.walcott.enforcement.UsageAccess
 import es.makensi.android.walcott.location.LocationPolicy
 import es.makensi.android.walcott.rules.BlockReason
 import es.makensi.android.walcott.sync.ChildRequest
-import es.makensi.android.walcott.sync.DeviceMode
 import es.makensi.android.walcott.sync.FamilyIdentity
 import es.makensi.android.walcott.sync.Role
 import es.makensi.android.walcott.ui.AppStatusUi
 import es.makensi.android.walcott.ui.ChildUiState
 import es.makensi.android.walcott.ui.WalcottViewModel
 import es.makensi.android.walcott.ui.components.AppIcon
-import es.makensi.android.walcott.ui.components.ModeBadge
 import es.makensi.android.walcott.ui.format.hhmm
 import es.makensi.android.walcott.ui.format.humanize
 import es.makensi.android.walcott.ui.theme.NumberDisplay
@@ -648,7 +648,7 @@ internal fun ChannelOfflineCard(
     onScan: (() -> Unit)?,
 ) {
     val spacing = Tokens.spacing
-    val since = android.text.format.DateUtils.getRelativeTimeSpanString(sinceMs).toString()
+    val since = android.text.format.DateUtils.getRelativeTimeSpanString(sinceMs).toString().midSentence()
     val (title, desc) = when (reason) {
         es.makensi.android.walcott.sync.RelayOutage.Reason.NO_NETWORK -> R.string.channel_offline_title_no_network to R.string.channel_offline_desc_no_network
         es.makensi.android.walcott.sync.RelayOutage.Reason.REFUSED -> R.string.channel_offline_title_refused to R.string.channel_offline_desc_relay
@@ -683,12 +683,12 @@ internal fun ChannelOfflineCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = spacing.sm),
                 )
-                Row(Modifier.padding(top = spacing.xs)) {
+                Row(Modifier.padding(top = spacing.xs), horizontalArrangement = Arrangement.spacedBy(spacing.xl)) {
                     if (onRescue != null) {
-                        TextButton(onClick = onRescue) { Text(stringResource(R.string.rescue_have_code)) }
+                        TextButton(onClick = onRescue, contentPadding = FlushTextButtonPadding) { Text(stringResource(R.string.rescue_have_code)) }
                     }
                     if (onScan != null && reason != es.makensi.android.walcott.sync.RelayOutage.Reason.NO_NETWORK) {
-                        TextButton(onClick = onScan) { Text(stringResource(R.string.repoint_scan_short)) }
+                        TextButton(onClick = onScan, contentPadding = FlushTextButtonPadding) { Text(stringResource(R.string.repoint_scan_short)) }
                     }
                 }
             }
@@ -1446,11 +1446,9 @@ private fun Header(identity: FamilyIdentity, familyName: String, onOpenParent: (
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                if (enrolled && identity.displayName.isNotBlank()) {
-                    stringResource(R.string.child_greeting_named, identity.displayName)
-                } else {
-                    stringResource(R.string.child_greeting)
-                },
+                // Whose phone this is, not a greeting: the family's name underneath it, or the
+                // date on a phone that has neither yet.
+                identity.displayName.takeIf { enrolled && it.isNotBlank() } ?: stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(
@@ -1459,7 +1457,6 @@ private fun Header(identity: FamilyIdentity, familyName: String, onOpenParent: (
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        ModeBadge(DeviceMode.CHILD)
         IconButton(onClick = onOpenParent) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_content_desc))
         }
@@ -1502,19 +1499,10 @@ private fun HeroCard(
         state.screenFreeNow != null -> R.string.screen_free_title to state.screenFreeNow.end
         else -> null
     }
-    // The signature gradient marks "your time today"; a closed phone swaps to the calm container.
-    val heroBrush = Tokens.heroBrush
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = if (closed != null) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
-            .then(
-                if (closed != null) {
-                    Modifier
-                } else {
-                    Modifier.background(heroBrush, RoundedCornerShape(28.dp))
-                },
-            ),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         AnimatedContent(
             targetState = closed,
@@ -1572,7 +1560,7 @@ private fun HeroCard(
                     Text(
                         stringResource(R.string.hero_today_title),
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Spacer(Modifier.height(spacing.xs))
                     // "No limits today" has to mean it. A family default or a bedtime IS a limit,
@@ -1598,7 +1586,7 @@ private fun HeroCard(
                     Text(
                         summary,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     // Their own number, which the card is titled after and never actually said.
                     // A limit is somebody else's decision; this is just what the day has been.
@@ -1606,7 +1594,7 @@ private fun HeroCard(
                         Text(
                             stringResource(R.string.child_today_screen_time, screenTimeToday.humanize()),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(top = spacing.xs),
                         )
                     }
@@ -1617,7 +1605,7 @@ private fun HeroCard(
                         Text(
                             stringResource(R.string.child_earned_today, state.earnedMinutes),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(top = spacing.xs),
                         )
                     }
@@ -1677,12 +1665,12 @@ private fun HeroCard(
                     if (insight != null) {
                         Spacer(Modifier.height(spacing.md))
                         androidx.compose.material3.HorizontalDivider(
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.25f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f),
                         )
                         Text(
                             insight,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(top = spacing.md),
                         )
                     }
@@ -1692,7 +1680,7 @@ private fun HeroCard(
     }
 }
 
-/** One standing rule inside the hero: an icon and a short line, on the gradient. */
+/** One standing rule inside the hero: an icon and a short line. */
 @Composable
 private fun HeroLimitLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     val spacing = Tokens.spacing
@@ -1703,14 +1691,14 @@ private fun HeroLimitLine(icon: androidx.compose.ui.graphics.vector.ImageVector,
         Icon(
             icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(spacing.sm))
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 }

@@ -16,29 +16,47 @@ import java.util.Locale
  */
 object DurationUnits {
     @Volatile var hour: String = "h"
-    @Volatile var minute: String = "m"
+    @Volatile var minute: String = "min"
     @Volatile var second: String = "s"
+    @Volatile var days: String = "days"
 
     fun load(context: android.content.Context) {
         hour = context.getString(es.makensi.android.walcott.R.string.duration_unit_hour)
         minute = context.getString(es.makensi.android.walcott.R.string.duration_unit_minute)
         second = context.getString(es.makensi.android.walcott.R.string.duration_unit_second)
+        days = context.getString(es.makensi.android.walcott.R.string.duration_unit_days)
     }
 }
 
-/** "1h 20m", "20m", "45s" — in the device's language (see [DurationUnits]). Compact form for counters. */
+/**
+ * A number and its unit, held together by a no-break space: "20 min", the way the minute chips
+ * and the language itself write it.
+ */
+private fun amount(value: Long, unit: String) = "$value\u00A0$unit"
+
+/** "1 h 20 min", "20 min", "45 s" — in the device's language (see [DurationUnits]). Compact form for counters. */
 fun Duration.humanize(): String {
     val totalSeconds = seconds.coerceAtLeast(0)
     val h = totalSeconds / 3600
     val m = (totalSeconds % 3600) / 60
     val s = totalSeconds % 60
     return when {
-        h > 0 && m > 0 -> "$h${DurationUnits.hour} $m${DurationUnits.minute}"
-        h > 0 -> "$h${DurationUnits.hour}"
-        m > 0 -> "$m${DurationUnits.minute}"
-        else -> "$s${DurationUnits.second}"
+        h > 0 && m > 0 -> "${amount(h, DurationUnits.hour)} ${amount(m, DurationUnits.minute)}"
+        h > 0 -> amount(h, DurationUnits.hour)
+        m > 0 -> amount(m, DurationUnits.minute)
+        else -> amount(s, DurationUnits.second)
     }
 }
+
+/**
+ * How long a phone has been quiet. In days from the second one: "115 h 56 min" is a sum the reader
+ * has to do. Not for limits or totals, where 26 hours of a week are 26 hours.
+ */
+fun Duration.humanizeSilence(): String =
+    if (toHours() >= 48) amount(toDays(), DurationUnits.days) else humanize()
+
+/** A relative age placed inside a sentence: Android writes "Hace 5 días" with its capital. */
+fun String.midSentence(): String = replaceFirstChar { it.lowercase(ClockFormat.locale()) }
 
 /**
  * The phone's clock, for the times of day every screen and the permanent notification print.

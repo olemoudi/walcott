@@ -44,8 +44,8 @@ import es.makensi.android.walcott.sync.PanicProtocol
 import es.makensi.android.walcott.sync.ParentEvent
 import es.makensi.android.walcott.sync.RemoteAction
 import es.makensi.android.walcott.sync.SyncNotifications
-import es.makensi.android.walcott.ui.format.humanize
 import es.makensi.android.walcott.ui.components.WalcottCard
+import es.makensi.android.walcott.ui.format.humanizeSilence
 import es.makensi.android.walcott.ui.theme.Tokens
 import java.time.Duration
 
@@ -232,7 +232,7 @@ private fun eventText(event: ParentEvent, name: String): String? = when (event.t
         }
     ParentEvent.TYPE_WRONG_PIN -> pluralStringResource(R.plurals.event_wrong_pin, event.count, name, event.count)
     ParentEvent.TYPE_STALE -> stringResource(
-        R.string.event_stale, name, Duration.ofMillis(event.detail.toLongOrNull() ?: 0L).humanize(),
+        R.string.event_stale, name, Duration.ofMillis(event.detail.toLongOrNull() ?: 0L).humanizeSilence(),
     )
     ParentEvent.TYPE_NEVER_REPORTED -> stringResource(R.string.never_reported_title, name)
     ParentEvent.TYPE_BACK -> stringResource(R.string.event_back_online, name)

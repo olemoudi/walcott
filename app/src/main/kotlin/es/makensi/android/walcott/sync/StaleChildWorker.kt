@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import es.makensi.android.walcott.FamilyScope
 import es.makensi.android.walcott.WalcottApplication
 import es.makensi.android.walcott.ui.format.humanize
+import es.makensi.android.walcott.ui.format.humanizeSilence
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
@@ -68,7 +69,7 @@ class StaleChildWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val silence = Duration.ofMillis(now - seenMs)
             val owner = SyncNotifications.deviceOwner(context, name, snapshot, state.children)
             SyncNotifications.notifyStaleChild(
-                context, SyncNotifications.who(owner, label), silence.humanize(), deviceId,
+                context, SyncNotifications.who(owner, label), silence.humanizeSilence(), deviceId,
                 snapshot?.childId.orEmpty(),
                 lastWord = snapshot?.lastGasp?.let { LastGaspText.describe(context, it) },
             )

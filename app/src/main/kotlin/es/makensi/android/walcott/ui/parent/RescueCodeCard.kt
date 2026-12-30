@@ -31,6 +31,7 @@ import es.makensi.android.walcott.R
 import es.makensi.android.walcott.sync.RescueCode
 import es.makensi.android.walcott.ui.WalcottViewModel
 import es.makensi.android.walcott.ui.components.ActionChip
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.components.WalcottCard
 import es.makensi.android.walcott.ui.theme.Tokens
 import kotlinx.coroutines.delay
@@ -93,7 +94,7 @@ internal fun RescueCodeCard(viewModel: WalcottViewModel) {
                 }
             }
             if (!showing) {
-                TextButton(onClick = { showing = true }, modifier = Modifier.padding(top = spacing.sm)) {
+                TextButton(onClick = { showing = true }, contentPadding = FlushTextButtonPadding, modifier = Modifier.padding(top = spacing.sm)) {
                     Text(stringResource(R.string.rescue_show))
                 }
                 return@Column

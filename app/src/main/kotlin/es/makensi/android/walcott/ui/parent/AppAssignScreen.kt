@@ -79,7 +79,7 @@ fun AppAssignScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val iconRefresh by viewModel.iconRefresh.collectAsStateWithLifecycle()
     val ledgers by viewModel.usageByApp.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     // Alphabetical is how you FIND an app you already have in mind; by use is how you find the
     // one that needs a limit, which is the reason a parent opens this screen at all and was the
     // one order it did not offer. The numbers are already on this phone (see UsageLedger).
@@ -232,7 +232,7 @@ fun AppAssignScreen(
                                 policy?.let { it.budgets.isNotEmpty() || it.blockedWindows.isNotEmpty() } == true
                         },
                         usedThisWeek = usageWeek[row.app.packageName] ?: 0L,
-                        showOwners = showOwners,
+                        showOwners = showOwners && row.owners.size < allOwners.size,
                         iconRefresh = iconRefresh,
                         onClick = { onOpenApp(row.app.packageName) },
                     )
@@ -283,21 +283,8 @@ private fun AppAssignRow(
                 // What this app's day looks like — its own limit, the family default, or
                 // nothing — then a badge per rule it carries of its own.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // The limit, then what the week actually did with it. The second half is what
-                    // makes the first half a decision rather than a guess.
                     Text(
-                        if (usedThisWeek > 0) {
-                            stringResource(
-                                R.string.dot_join,
-                                limitLabel,
-                                stringResource(
-                                    R.string.apps_used_week,
-                                    java.time.Duration.ofSeconds(usedThisWeek).humanize(),
-                                ),
-                            )
-                        } else {
-                            limitLabel
-                        },
+                        limitLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         // The badges are the row's other half and must not be measured into
                         // whatever this leaves behind: unweighted, this line took the width and
@@ -309,7 +296,19 @@ private fun AppAssignRow(
                     )
                     AppRestrictionBadges(restrictions, Modifier.padding(start = Tokens.spacing.sm))
                 }
-                // Tags: where the app came from, whether its limit is real, and who has it.
+                // What the week actually did with that limit: what makes it a decision rather
+                // than a guess.
+                if (usedThisWeek > 0) {
+                    Text(
+                        stringResource(
+                            R.string.apps_used_week,
+                            java.time.Duration.ofSeconds(usedThisWeek).humanize(),
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Tags: where the app came from, whether its limit is real, and who has it when not
+                // everybody does.
                 val owners = if (showOwners) row.owners.map { it.name } else emptyList()
                 if (row.app.isSystem || row.reachOut || row.alwaysAvailable || limitIdle || owners.isNotEmpty()) {
                     FlowRow(
@@ -359,6 +358,7 @@ private fun AppAssignRow(
                 size = 40.dp,
                 remoteLoader = { viewModel.childAppIcon(it) },
                 refreshKey = iconRefresh,
+                label = row.app.label,
             )
         },
         trailingContent = {

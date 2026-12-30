@@ -78,6 +78,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.makensi.android.walcott.R
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.components.LocalSnackbar
 import es.makensi.android.walcott.data.ChildEntry
 import es.makensi.android.walcott.data.PolicyDiff
@@ -99,6 +100,8 @@ import es.makensi.android.walcott.ui.components.WalcottAlertDialog
 import es.makensi.android.walcott.ui.components.WalcottCard
 import es.makensi.android.walcott.ui.components.cardPosition
 import es.makensi.android.walcott.ui.format.humanize
+import es.makensi.android.walcott.ui.format.humanizeSilence
+import es.makensi.android.walcott.ui.format.midSentence
 import es.makensi.android.walcott.ui.format.relativeAge
 import es.makensi.android.walcott.ui.theme.SectionAccent
 import es.makensi.android.walcott.ui.theme.Tokens
@@ -747,7 +750,7 @@ private fun ChildRow(
     }
     // A line of its own when there is something to say: no phone yet, or a phone that has gone
     // quiet. Otherwise the day's figure is all there is under the name.
-    val silence = Duration.ofMillis(Staleness.silenceMs(lastSeenMs, nowMs) ?: 0).humanize()
+    val silence = Duration.ofMillis(Staleness.silenceMs(lastSeenMs, nowMs) ?: 0).humanizeSilence()
     // The phone's own account of why it is quiet, when it left one (see LastGasp): "its battery
     // ran out at 17:42" outranks any silence counted from here.
     val lastWord = snapshot?.lastGasp?.let { es.makensi.android.walcott.sync.LastGaspText.describe(LocalContext.current, it) }
@@ -791,11 +794,15 @@ private fun ChildRow(
                         val today = stringResource(R.string.child_today_line, Duration.ofSeconds(usageToday).humanize())
                         // "Protected" is said, but as text: a badge is for the exceptions below.
                         val protected = worstEnforcement(devices) == EnforcementStatus.DEVICE_OWNER
-                        Text(
-                            if (protected) "$today · ${stringResource(R.string.chip_protected)}" else today,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                            listOfNotNull(today, stringResource(R.string.chip_protected).takeIf { protected }).forEach {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                     subtitle?.let { (text, color) ->
                         Text(text, style = MaterialTheme.typography.bodySmall, color = color)
@@ -1071,7 +1078,7 @@ private fun LegacyDeviceRow(
                         )
                         Spacer(Modifier.width(spacing.xs))
                         Text(
-                            stringResource(R.string.release_pending_hint, relativeAge(release.sentAtMs, nowMs)),
+                            stringResource(R.string.release_pending_hint, relativeAge(release.sentAtMs, nowMs).midSentence()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
@@ -1345,6 +1352,7 @@ private fun EnableLocalBackupCard(onEnable: () -> Unit) {
             )
             androidx.compose.material3.TextButton(
                 onClick = onEnable,
+                contentPadding = FlushTextButtonPadding,
                 modifier = Modifier.padding(top = spacing.xs),
             ) { Text(stringResource(R.string.local_backup_enable_action)) }
         }

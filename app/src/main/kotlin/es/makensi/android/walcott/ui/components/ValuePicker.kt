@@ -77,6 +77,12 @@ fun ActionChip(label: String, enabled: Boolean = true, modifier: Modifier = Modi
 /** Comfortable content padding for chip labels (used where a Surface-based pill mimics a chip). */
 val ComfortableChipPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
+/**
+ * For a text button that sits under text rather than in a dialog's corner: no side padding, so its
+ * label starts on the same line as what is above it. The 48 dp touch height is the button's own.
+ */
+val FlushTextButtonPadding = PaddingValues(vertical = 8.dp)
+
 private val MINUTE_PRESETS = listOf(15, 30, 60)
 
 /**

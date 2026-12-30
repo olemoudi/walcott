@@ -9,7 +9,6 @@
     <string name="back">Atrás</string>
 
     <!-- Pantalla del niño -->
-    <string name="child_greeting">Hola 👋</string>
     <string name="hero_today_title">Tu tiempo de hoy</string>
     <!-- The hero says what is about to bite, not how many apps are fine. -->
     <plurals name="hero_running_low">
@@ -32,7 +31,7 @@
     <string name="bedtime_title">Hora de dormir</string>
     <string name="override_screen_budget_title">Su propio total diario</string>
     <string name="home_limit_screen">%1$s de móvil al día</string>
-    <string name="home_limit_screen_left">%1$s de móvil al día · quedan %2$s</string>
+    <string name="home_limit_screen_left">Quedan %2$s de %1$s de móvil hoy</string>
     <string name="pause_everyone">Pausar a todos</string>
     <string name="pause_everyone_done">Todos en pausa %1$d min</string>
     <string name="pause_everyone_resumed">Todos tienen su móvil otra vez</string>
@@ -60,10 +59,10 @@
     <string name="blocking_until">Hasta las %1$s</string>
     <string name="blocking_out_of_time">%1$s de %2$s usados hoy</string>
     <string name="blocking_give_time">Dar tiempo</string>
-    <string name="blocking_detail_window">Horario · de %1$s a %2$s</string>
-    <string name="blocking_detail_blocked">Bloqueada todo el día · hoy no tiene tiempo ninguno</string>
-    <string name="blocking_detail_budget">Sin tiempo · %1$s de %2$s usados hoy</string>
-    <string name="blocking_detail_budget_extra">Sin tiempo · %1$s de %2$s usados hoy (%3$s de límite + %4$s concedidos)</string>
+    <string name="blocking_detail_window">De %1$s a %2$s</string>
+    <string name="blocking_detail_blocked">Bloqueada todo el día</string>
+    <string name="blocking_detail_budget">%1$s usados de %2$s</string>
+    <string name="blocking_detail_budget_extra">%1$s usados de %2$s (%3$s de límite y %4$s concedidos)</string>
     <string name="blocking_origin_child">Regla propia de %1$s</string>
     <string name="blocking_origin_family">Regla de la familia</string>
     <string name="blocking_origin_child_app">Límite propio de %1$s para esta app</string>
@@ -78,12 +77,12 @@
     <string name="now_when_weekday">el %1$s a las %2$s</string>
     <string name="now_special_day">Hoy es día especial</string>
     <string name="now_bedtime_running">Hora de dormir, hasta las %1$s</string>
-    <string name="now_bedtime_later">No es hora de dormir · empieza a las %1$s</string>
+    <string name="now_bedtime_later">La hora de dormir empieza a las %1$s</string>
     <string name="now_bedtime_over">La hora de dormir de hoy ya pasó</string>
     <string name="now_screenfree_running">Horario sin pantalla, hasta las %1$s</string>
-    <string name="now_screenfree_later">No hay horario sin pantalla · el siguiente es de %1$s a %2$s</string>
+    <string name="now_screenfree_later">Próximo horario sin pantalla, de %1$s a %2$s</string>
     <string name="now_screenfree_over">Hoy ya no queda ningún horario sin pantalla</string>
-    <string name="blocking_origin_family_default">Límite por defecto de la familia, que esta app sigue</string>
+    <string name="blocking_origin_family_default">Límite por defecto de la familia</string>
     <!-- Volver a las reglas de la familia para un hijo -->
     <string name="override_inherit_all">Usar las reglas de la familia para todo</string>
     <string name="override_inherit_all_title">¿Volver a las reglas de la familia?</string>
@@ -91,8 +90,8 @@
     <string name="override_inherit_all_confirm">Heredarlo todo</string>
     <!-- Qué dice cada regla hoy, en las filas de override -->
     <string name="override_row_inherited">De la familia: %1$s</string>
-    <string name="override_row_custom">%1$s · la familia: %2$s</string>
-    <string name="override_row_same">%1$s — igual que la familia, pero ya no la sigue</string>
+    <string name="override_row_custom">%1$s (la familia: %2$s)</string>
+    <string name="override_row_same">%1$s, igual que la familia, pero ya no la sigue</string>
     <string name="override_value_none">Ninguno</string>
     <string name="override_value_no_limit">Sin límite</string>
     <plurals name="override_value_windows">
@@ -198,6 +197,7 @@
     <string name="pin_too_short">Usa al menos 6 dígitos</string>
     <string name="duration_unit_hour">h</string>
     <string name="duration_unit_minute">min</string>
+    <string name="duration_unit_days">días</string>
     <string name="duration_unit_second">s</string>
     <string name="parent_pin_short_warning">Este PIN tiene menos de %1$d dígitos. Cámbialo: protege las reglas de la familia en todos los móviles, y cuatro dígitos se adivinan rápido.</string>
     <string name="pin_mismatch">Los PIN no coinciden</string>
@@ -208,10 +208,10 @@
     <string name="pin_forgot_biometric_subtitle">Desbloquea para poner un PIN nuevo sin saber el actual</string>
     <string name="pin_forgot_needs_biometrics">Para cambiarlo sin el PIN actual, configura huella o desbloqueo facial en este móvil.</string>
     <string name="pin_forgot_needs_app_lock_biometrics">Para cambiarlo sin el PIN actual, activa antes el desbloqueo biométrico del bloqueo de la app.</string>
-    <string name="parent_pin_title">PIN parental</string>
+    <string name="parent_pin_title">PIN de la familia</string>
     <string name="parent_pin_desc">Abre el modo padre y autoriza la liberación de emergencia en el móvil del hijo.</string>
     <string name="parent_pin_not_shown">Este móvil todavía no tiene una copia legible del PIN actual. Introdúcelo una vez —para entrar en modo padre o para cambiarlo— y a partir de ahí se podrá ver aquí.</string>
-    <string name="parent_pin_reminder_hint">¿No te acuerdas? Se puede ver en este móvil. A los móviles de los hijos solo les llega un hash irreversible.</string>
+    <string name="parent_pin_reminder_hint">¿No te acuerdas? Se puede ver en este móvil. En los móviles de los hijos no se puede leer.</string>
     <string name="parent_pin_show">Ver el PIN</string>
     <string name="parent_pin_create">Poner el PIN de la familia</string>
     <string name="parent_pin_create_why">Abre el modo padre, y es lo que libera el móvil de un hijo si algún día pierdes este. Sin él, eso pasa por una petición de 12 horas desde el móvil del hijo.</string>
@@ -229,7 +229,7 @@
     <string name="parent_pin_children_title">Reglas en el móvil de cada hijo</string>
     <string name="parent_pin_child_up_to_date">Al día</string>
     <string name="parent_pin_child_pending">Actualizando</string>
-    <string name="parent_pin_child_unknown">Sin reportar</string>
+    <string name="parent_pin_child_unknown">Sin respuesta aún</string>
     <string name="parent_pin_child_ahead">Ignora este móvil</string>
     <string name="parent_pin_change_prompt">Escribe tu PIN actual para cambiarlo.</string>
     <string name="parent_pin_new_prompt">Elige el PIN nuevo. Cada móvil de los hijos lo recoge en la siguiente sincronización.</string>
@@ -302,7 +302,7 @@
     <string name="enroll_mode_do">Protección total</string>
     <string name="enroll_mode_fallback">Instalación simple</string>
     <string name="enroll_mode_computer">Con un ordenador</string>
-    <string name="enroll_computer_title">1 · Configura desde un ordenador</string>
+    <string name="enroll_computer_title">1. Configura desde un ordenador</string>
     <string name="enroll_computer_instructions">Para un móvil o reproductor de música cuya primera pantalla de configuración no tiene lector de códigos. Restablécelo y termina la configuración sin añadir ninguna cuenta. Activa la depuración USB (Ajustes › Información › toca 7 veces «Número de compilación» y luego Opciones de desarrollador), conéctalo a un ordenador con adb, descarga walcott.apk y ejecuta:</string>
     <string name="enroll_computer_script">Si Android responde que hay cuentas en el dispositivo, usa en su lugar scripts/enroll-adb.sh del código de Walcott: descarga la app, apaga durante ese paso lo que Android cuenta como cuentas y lo comprueba todo antes.</string>
     <string name="self_enroll_entry">Proteger este móvil sin ordenador</string>
@@ -375,11 +375,11 @@
     <string name="noqr_check_old">Walcott no ofrece «Proteger este móvil sin ordenador»: el aparato tiene un Android anterior al 12. Usa un ordenador.</string>
     <string name="noqr_link_title">Vincúlalo a la familia</string>
     <string name="noqr_link_body">Último paso: el mismo que para cualquier móvil. En el aparato, en Walcott, toca «Teclear un código» (o escanea, si tiene cámara). A continuación verás el código para teclear.</string>
-    <string name="enroll_do_title">1 · Configurar con protección total</string>
+    <string name="enroll_do_title">1. Configura con protección total</string>
     <string name="enroll_do_instructions">La mejor opción: borra el móvil del hijo (restablecimiento de fábrica). En la primera pantalla de bienvenida, toca la pantalla 6 veces para abrir el lector de códigos y escanea este código. Walcott se instala solo, con una protección que el hijo no puede quitar.</string>
     <string name="enroll_do_troubleshoot">Si el móvil dice «No se puede configurar el dispositivo», restablécelo y vuelve a probar. Lo de tocar seis veces solo funciona en móviles con el asistente de configuración de Google: en un móvil o reproductor sin él, sigue la guía paso a paso de arriba: la misma protección, desde el propio aparato o con un ordenador. Puede que un móvil gestionado no acepte la cuenta de Google supervisada de un niño (Family Link): añádela después de la configuración o usa una cuenta de adolescente o de adulto.</string>
-    <string name="pairing_step_download">1 · Instala la app</string>
-    <string name="pairing_step_link">2 · Vincula el dispositivo</string>
+    <string name="pairing_step_download">1. Instala la app</string>
+    <string name="pairing_step_link">2. Vincula el dispositivo</string>
     <string name="enroll_next">Siguiente</string>
     <string name="pairing_failed">No se pudo leer ese código</string>
     <string name="pairing_success">Vinculado a tu familia ✓</string>
@@ -387,11 +387,11 @@
     <string name="child_waiting_title">Esperando respuesta</string>
     <!-- Trailing label in the request picker: short, because the row is narrow. -->
     <string name="request_asked_short">Ya pedido</string>
-    <string name="request_waiting_button">Enviada — esperando respuesta</string>
+    <string name="request_waiting_button">Enviada. Esperando respuesta</string>
     <string name="notice_approved_time">¡Aprobado! +%1$d min de %2$s</string>
     <string name="notice_approved_app">Ya puedes instalar %1$s</string>
     <string name="notice_approved_app_ask">Tus padres han dicho que sí a %1$s</string>
-    <string name="notice_approved_app_ask_desc">Búscala en Google Play, toca Compartir y elige Walcott — así se instala.</string>
+    <string name="notice_approved_app_ask_desc">Búscala en Google Play, toca Compartir y elige Walcott. Así se instala.</string>
     <string name="notice_approved_other">Te han dicho que sí: %1$s</string>
     <string name="notice_denied">Esta vez no</string>
     <string name="notice_denied_desc">Tu petición no ha sido aprobada</string>
@@ -400,8 +400,8 @@
     <string name="install_window_desc">Instalar está permitido durante %1$s más</string>
     <!-- Indicador de sincronización de reglas (lado padre) -->
     <string name="chip_rules_syncing">Actualizando reglas</string>
-    <string name="detail_rules_syncing">Enviando los últimos cambios de reglas — se aplicarán en el próximo check-in</string>
-    <string name="detail_rules_current">Reglas al día — confirmado %1$s</string>
+    <string name="detail_rules_syncing">Enviando los últimos cambios de reglas</string>
+    <string name="detail_rules_current">Reglas al día, confirmado %1$s</string>
     <string name="event_rules_applied">%1$s aplicó las nuevas reglas</string>
     <string name="pending_push_chip">Actualizando…</string>
 
@@ -410,7 +410,7 @@
     <string name="no_children">Aún no hay dispositivos vinculados</string>
     <string name="pending_requests">Peticiones pendientes</string>
     <string name="request_time_card_title">Pedir más tiempo</string>
-    <string name="request_time_card_desc">Pide tiempo extra — para todo, o para una app</string>
+    <string name="request_time_card_desc">Para todo, o para una app</string>
     <string name="request_time_pick">Más tiempo para…</string>
     <string name="request_all_apps">Todas las apps</string>
     <string name="request_time_for">Más tiempo para %1$s</string>
@@ -419,20 +419,20 @@
     <string name="usage_other_apps">Otras apps</string>
     <string name="approve">Aprobar</string>
     <string name="deny">Denegar</string>
-    <string name="request_summary">%1$s · %2$d min</string>
+    <string name="request_summary">%2$d min para %1$s</string>
     <string name="request_used_today">Ya lleva %1$s hoy</string>
     <string name="request_used_today_of">Ya lleva %1$s de %2$s hoy</string>
     <string name="request_phone_today_of">El móvil: %1$s de %2$s hoy. Los minutos que concedas aquí también amplían ese total.</string>
     <string name="request_grant_minutes">Dar %1$d min</string>
 
     <!-- Sync: tiempo extra remoto -->
-    <string name="request_sent">Petición enviada — esperando que un adulto la apruebe</string>
+    <string name="request_sent">Petición enviada. Esperando que un adulto la apruebe</string>
     <string name="send_request">Enviar petición</string>
     <string name="reason_optional">Motivo (opcional)</string>
 
     <!-- Fase 3: tiempo ganado, calendario, informe semanal -->
     <string name="nav_earn_title">Tiempo ganado</string>
-    <string name="nav_earn_subtitle">Convierte tiempo de estudio en tiempo de ocio</string>
+    <string name="nav_earn_subtitle">Minutos extra por dejar el móvil</string>
     <string name="nav_calendar_title">Días especiales</string>
     <string name="nav_report_title">Informe de tiempo de pantalla</string>
     <string name="earn_add_rule">Añadir regla</string>
@@ -509,9 +509,9 @@
     <string name="webfilter_choose_app">Elegir app</string>
     <string name="webfilter_mode_allow_only">Permitir solo desde esta app</string>
     <string name="webfilter_mode_block_in">Bloquear en esta app</string>
-    <string name="webfilter_rule_allow_only">%1$s · solo desde %2$s</string>
-    <string name="webfilter_rule_block_in">%1$s · bloqueado en %2$s</string>
-    <string name="webfilter_dns_note">Bloqueo a nivel DNS. Apps con su propio DNS cifrado (algunos navegadores, la app de YouTube) pueden saltárselo.</string>
+    <string name="webfilter_rule_allow_only">%1$s, solo desde %2$s</string>
+    <string name="webfilter_rule_block_in">%1$s, bloqueado en %2$s</string>
+    <string name="webfilter_dns_note">Algunos navegadores y la app de YouTube pueden saltarse el filtro.</string>
 
     <!-- Listas incluidas -->
     <string name="blocklist_section_title">Listas ya hechas</string>
@@ -521,7 +521,7 @@
     <string name="blocklist_gambling_title">Apuestas y juego</string>
     <string name="blocklist_gambling_desc">Casas de apuestas, casinos y juego con skins.</string>
     <string name="blocklist_social_title">Redes sociales</string>
-    <string name="blocklist_social_desc">Instagram, TikTok, Snapchat, Reddit, Discord y compañía — en el navegador además de en la app. WhatsApp no está en esta lista.</string>
+    <string name="blocklist_social_desc">Instagram, TikTok, Snapchat, Reddit, Discord y compañía, en el navegador además de en la app. WhatsApp no está en esta lista.</string>
     <string name="blocklist_video_title">Vídeo y streaming</string>
     <string name="blocklist_video_desc">YouTube, Twitch, Netflix, Prime Video, Disney+ y las plataformas de televisión españolas.</string>
     <string name="blocklist_piracy_title">Piratería y torrents</string>
@@ -529,15 +529,15 @@
     <string name="blocklist_scam_title">Estafas y phishing</string>
     <string name="blocklist_scam_desc">Tiendas falsas, timos de premios y páginas hechas para robar una cuenta.</string>
     <string name="blocklist_bypass_title">Saltarse el filtro</string>
-    <string name="blocklist_bypass_desc">VPN, proxies web, Tor y DNS cifrado — lo que usa un móvil para dejar de estar filtrado.</string>
+    <string name="blocklist_bypass_desc">VPN, proxies web, Tor y DNS cifrado: lo que usa un móvil para dejar de estar filtrado.</string>
     <string name="blocklist_trackers_title">Rastreadores y publicidad</string>
     <string name="blocklist_trackers_desc">Servidores de publicidad y analítica que perfilan a quien tiene el móvil en la mano.</string>
     <string name="blocklist_may_break_warning">Si una app empieza a fallar, esta es la primera lista que hay que apagar.</string>
     <plurals name="blocklist_domain_count">
-        <item quantity="one">%d dominio · lista incluida en la app</item>
-        <item quantity="other">%d dominios · lista incluida en la app</item>
+        <item quantity="one">%d dominio, lista incluida en la app</item>
+        <item quantity="other">%d dominios, lista incluida en la app</item>
     </plurals>
-    <string name="blocklist_domain_count_public">Unos %1$s dominios · lista pública, se actualiza en el móvil</string>
+    <string name="blocklist_domain_count_public">Lista pública de unos %1$s dominios</string>
     <string name="blocklist_refresh_title">Cada cuánto actualizar las listas</string>
     <string name="blocklist_refresh_hint">Las listas se rehacen incluso cada hora. Actualizar más a menudo va al día de lo que apareció ayer; actualizar menos gasta menos datos del móvil del hijo.</string>
     <string name="blocklist_refresh_daily">A diario</string>
@@ -552,7 +552,7 @@
     <string name="blocklist_quick_setup">Configurar el filtro en un minuto</string>
     <string name="setup_step_filter">Activar el filtro web</string>
     <string name="preset_filter_title">Configuración rápida del filtro</string>
-    <string name="step_blocklists_teach">Elige qué bloquea esta familia. Contenido adulto y apuestas son las que nadie discute y no pueden estorbar a ninguna app — buen sitio para pararse si tienes dudas. Las demás las eliges tú.</string>
+    <string name="step_blocklists_teach">Elige qué bloquea esta familia. Contenido adulto y apuestas son las que nadie discute y no pueden estorbar a ninguna app, buen sitio para pararse si tienes dudas. Las demás las eliges tú.</string>
     <string name="step_blocklists_own_domains">Después puedes añadir dominios tuyos en Filtro web.</string>
     <plurals name="summary_blocklists">
         <item quantity="one">%d lista</item>
@@ -569,18 +569,16 @@
     <string name="family_name_label">Nombre de la familia</string>
     <string name="family_default_name">Mi familia</string>
     <string name="action_continue">Continuar</string>
-    <string name="badge_parent_mode">Modo padre</string>
-    <string name="badge_child_mode">Modo hijo</string>
 
     <!-- Familias (home del padre) -->
     <string name="children_section">Sus móviles</string>
-    <string name="children_empty">Aún no hay nadie. Añade a alguien para generar su código de enrolamiento.</string>
+    <string name="children_empty">Aún no hay nadie. Añade a alguien para generar el código con el que se vincula su móvil.</string>
     <string name="add_child">Añadir a alguien</string>
     <string name="child_name_label">Nombre</string>
     <string name="device_not_linked">Aún sin vincular</string>
     <string name="home_section_manage">Gestión</string>
     <string name="legacy_devices_header">Otros dispositivos vinculados</string>
-    <string name="legacy_device_hint">Vinculado con una versión antigua — sin ajustes por hijo</string>
+    <string name="legacy_device_hint">Vinculado con una versión antigua. Sin ajustes por hijo</string>
     <string name="device_settings_title">Ajustes del dispositivo</string>
 
     <!-- Detalle del hijo (modo padre) -->
@@ -646,18 +644,17 @@
 
     <!-- Tracking de localización -->
     <string name="location_section_title">Localización</string>
-    <string name="tracking_periodic_title">Tracking periódico</string>
+    <string name="tracking_periodic_title">Cada cuánto avisa de dónde está</string>
     <string name="tracking_off">Desactivado</string>
     <string name="tracking_minutes_fmt">%1$d min</string>
-    <string name="tracking_battery_warning">El reporte GPS frecuente aumenta el consumo de batería del dispositivo del hijo.</string>
+    <string name="tracking_battery_warning">Cuanto más a menudo, más batería gasta su móvil.</string>
     <string name="locate_now">Localizar ahora</string>
     <string name="locate_in_progress">Localizando…</string>
     <string name="view_on_map">Ver en mapa</string>
     <string name="map_title">Localización</string>
-    <string name="map_no_locations">Aún no hay ubicación reportada. Aparecerá cuando el dispositivo del hijo haga check-in.</string>
+    <string name="map_no_locations">Aún no hay ubicación. Aparecerá cuando su móvil vuelva a conectar.</string>
 
     <!-- Home del hijo: identidad + enrolamiento + avance de hora de dormir -->
-    <string name="child_greeting_named">Hola %1$s 👋</string>
     <string name="join_family_title">Únete a tu familia</string>
     <string name="join_family_desc">Pide tu código a un padre y escanéalo aquí</string>
     <string name="bedtime_range">%1$s – %2$s</string>
@@ -679,16 +676,16 @@
     <string name="update_state_checking">Comprobando…</string>
     <string name="update_state_up_to_date">Tienes la última versión</string>
     <string name="update_state_downloading">Descargando %1$s…</string>
-    <string name="update_state_pending">Falta confirmar la instalación — mira tus notificaciones</string>
+    <string name="update_state_pending">Falta confirmar la instalación. Mira tus notificaciones</string>
     <string name="update_state_failed">La actualización falló (%1$s)</string>
     <string name="update_samsung_auto_blocker">En los móviles Samsung, «Auto Blocker» impide las actualizaciones que no vienen de una tienda de apps. Desactívalo en Ajustes › Seguridad y privacidad › Auto Blocker y vuelve a intentarlo.</string>
     <string name="update_silent_note">Este dispositivo instala las actualizaciones en silencio</string>
     <string name="update_state_installing">Instalando %1$s…</string>
-    <string name="update_state_waiting_wifi">Ya está disponible %1$s — esperando al Wi-Fi para descargarla</string>
+    <string name="update_state_waiting_wifi">Ya está disponible %1$s. Esperando al Wi-Fi para descargarla</string>
     <string name="update_state_staged">%1$s ya está descargada y lista para instalar</string>
     <string name="update_install_staged">Instalar %1$s ahora</string>
     <string name="update_declined_title">La actualización no se instaló</string>
-    <string name="update_declined_text">Toca para terminar de actualizar Walcott — no hay que descargar nada otra vez</string>
+    <string name="update_declined_text">Toca para terminar de actualizar Walcott: no hay que descargar nada otra vez</string>
     <string name="nav_debug_title">Registros de depuración</string>
     <string name="nav_debug_subtitle">Actividad interna reciente, para diagnóstico</string>
     <string name="debug_logs_title">Registros de depuración</string>
@@ -705,25 +702,25 @@
     <string name="perm_parent_notifications_missing">Las notificaciones están desactivadas: no recibirás alertas ni peticiones de los dispositivos de tus hijos</string>
     <string name="sync_ask_title">%1$s pide algo</string>
     <string name="enforcement_degraded_title">%1$s perdió la protección completa</string>
-    <string name="enforcement_degraded_text">El dispositivo ya no está totalmente gestionado — el bloqueo depende ahora de un respaldo más débil</string>
+    <string name="enforcement_degraded_text">El dispositivo ya no está totalmente gestionado. El bloqueo depende ahora de un respaldo más débil</string>
     <string name="usage_access_off_title">El recuento de tiempo está apagado en %1$s</string>
-    <string name="usage_access_off_text">Se revocó el acceso de uso — las apps con límite quedan bloqueadas hasta reactivarlo</string>
+    <string name="usage_access_off_text">Se revocó el acceso de uso. Las apps con límite quedan bloqueadas hasta reactivarlo</string>
     <string name="usage_access_off_child">El acceso de uso está apagado en este dispositivo, así que las apps con límite quedan bloqueadas. El hijo puede arreglarlo desde el aviso de su pantalla de inicio, o usa «Pedir que arreglen permisos» más abajo.</string>
     <string name="mock_location_title">%1$s podría estar falseando su ubicación</string>
     <string name="mock_location_text">Las ubicaciones recientes vienen de una app de GPS simulado</string>
     <string name="low_battery_title">Al móvil de %1$s le queda poca batería</string>
-    <string name="low_battery_text">Batería al %1$d%% y sin enchufar — podría agotarse y quedarse sin conexión</string>
+    <string name="low_battery_text">Batería al %1$d%% y sin enchufar. Podría agotarse y quedarse sin conexión</string>
     <string name="low_storage_title">El móvil de %1$s está casi lleno</string>
     <string name="low_storage_text">Solo quedan %1$s libres. Sin espacio, Walcott no puede guardar reglas nuevas ni dar señales, y las actualizaciones se paran. Libera espacio en el móvil.</string>
     <string name="net_location_off_title">No se puede localizar a %1$s en interiores</string>
     <string name="net_location_off_text">La ubicación por Wi-Fi/red está apagada en su móvil, así que solo funciona en exteriores con GPS</string>
     <string name="child_battery">Batería %1$d%%</string>
-    <string name="child_battery_charging">Batería %1$d%% · cargando</string>
+    <string name="child_battery_charging">Batería %1$d%%, cargando</string>
     <string name="child_storage_low">Almacenamiento casi lleno: %1$s libres</string>
     <string name="new_app_title">App nueva en el dispositivo de %1$s</string>
-    <string name="new_app_text">Se instaló "%1$s" — todavía sin límite propio</string>
-    <string name="new_app_text_more">Se instalaron "%1$s" y %2$d más — todavía sin límite propio</string>
-    <string name="child_version_outdated">Versión de la app %1$s (%2$d) — desactualizada</string>
+    <string name="new_app_text">Se instaló "%1$s", todavía sin límite propio</string>
+    <string name="new_app_text_more">Se instalaron "%1$s" y %2$d más, todavía sin límite propio</string>
+    <string name="child_version_outdated">Versión de la app %1$s (%2$d), desactualizada</string>
     <string name="chip_protected">Protegido</string>
     <string name="chip_partial">Parcial</string>
     <string name="chip_unprotected">Sin protección</string>
@@ -731,13 +728,13 @@
     <string name="chip_indoor_off">Sin ubicación interior</string>
     <string name="chip_outdated">Desactualizada</string>
     <string name="budget_apply_all">Aplicar a todos los días:</string>
-    <string name="override_customized_hint">Personalizado — no seguirá los cambios de la familia</string>
+    <string name="override_customized_hint">Personalizado. No seguirá los cambios de la familia</string>
     <string name="back_online_title">%1$s vuelve a dar señales</string>
     <string name="back_online_text">Estuvo %1$s sin conexión. No hay nada que hacer: es solo para que lo sepas.</string>
     <string name="back_online_first_text">Su teléfono ha dado señales por primera vez.</string>
     <string name="event_back_online">%1$s vuelve a dar señales</string>
     <string name="never_reported_title">%1$s no se ha conectado</string>
-    <string name="never_reported_text">Este móvil nunca hizo check-in — quizá no se completó el enrolamiento</string>
+    <string name="never_reported_text">Este móvil no ha conectado nunca. Quizá no se terminó de configurar.</string>
     <string name="hero_pending_setup">Hoy no hay límites de tiempo configurados</string>
     <string name="setup_title">Termina la configuración</string>
     <!-- Configuración guiada (presets) -->
@@ -745,7 +742,7 @@
     <string name="guided_setup_card_desc">Responde unas preguntas y las reglas se configuran solas</string>
     <string name="setup_presets_title">¿Cuánto quieres configurar ahora?</string>
     <string name="setup_presets_subtitle">Elige un plan. Todo se puede cambiar después, y puedes volver aquí cuando quieras desde la pantalla de familia.</string>
-    <string name="setup_presets_skip">Ahora no — lo haré más tarde</string>
+    <string name="setup_presets_skip">Ahora no</string>
     <string name="preset_minutes">~%1$d min</string>
     <string name="preset_basic_title">Lo esencial</string>
     <string name="preset_basic_desc">Hora de dormir, límite diario de pantalla y qué cambia el finde. Las apps educativas y las llamadas nunca se bloquean.</string>
@@ -757,10 +754,10 @@
     <string name="wizard_finish">Terminar</string>
     <string name="step_bedtime_teach">Desde la hora de dormir hasta la mañana todas las apps quedan bloqueadas. Las llamadas siguen funcionando, y se aplica cada noche.</string>
     <string name="step_screen_time_title">Tiempo de pantalla al día</string>
-    <string name="step_screen_time_teach">Un límite diario que recibe cada app salvo que le des el suyo — cada una con su contador, así una hora de una no le quita tiempo a otra. El teléfono en sí siempre funciona. Déjalo apagado si prefieres limitar app por app.</string>
+    <string name="step_screen_time_teach">Un límite diario que recibe cada app salvo que le des el suyo: cada una con su contador, así una hora de una no le quita tiempo a otra. El teléfono en sí siempre funciona. Déjalo apagado si prefieres limitar app por app.</string>
     <string name="step_protection_teach">También activamos las protecciones anti-manipulación recomendadas: cambios de hora, VPNs, forzar el cierre de Walcott e instalar fuera de Play.</string>
     <string name="step_protection_installs">Pedir permiso para apps nuevas</string>
-    <string name="step_protection_installs_desc">Play sigue funcionando — así las apps del móvil siguen recibiendo parches — y lo que aparezca sin tu aprobación se suspende en segundos y te lo ponemos delante.</string>
+    <string name="step_protection_installs_desc">Play sigue funcionando, así las apps del móvil siguen recibiendo parches, y lo que aparezca sin tu aprobación se suspende en segundos y te lo ponemos delante.</string>
     <string name="install_mode_title">Cómo se tratan las apps nuevas</string>
     <string name="install_mode_note">Android no sabe permitir actualizaciones y negar apps nuevas: para él, actualizar es instalar. Así que el bloqueo tiene que levantarse un rato, o cambiarse por vigilar lo que aparece.</string>
     <string name="install_mode_strict">Bloqueado, con ventana nocturna</string>
@@ -777,26 +774,26 @@
     <string name="update_window_no_bedtime">Esta familia no tiene horario de sueño, así que se usa la franja de abajo.</string>
     <string name="pause_watch_title">Pausar la vigilancia</string>
     <string name="pause_watch_desc">Instala varias apps de golpe sin que se vayan suspendiendo</string>
-    <string name="pause_watch_active">Sin vigilar — quedan %1$s. Toca para cambiarlo o volver a vigilar</string>
+    <string name="pause_watch_active">Sin vigilar, quedan %1$s. Toca para cambiarlo o volver a vigilar</string>
     <string name="pause_watch_q_temporary">¿Estás preparando este móvil ahora mismo?</string>
     <string name="pause_watch_permanent_hint">Para dejar de vigilar del todo, desactiva «Pedir permiso para apps nuevas» en Protección del dispositivo, desde el móvil del padre. Un cambio hecho aquí lo sobrescribiría la siguiente sincronización.</string>
     <string name="pause_watch_unsure_hint">La vigilancia queda en pausa 8 horas. Tu móvil te lo recuerda cada hora, y vuelve sola.</string>
     <string name="pause_watch_resume">Volver a vigilar ya</string>
     <string name="pause_watch_setup_hint">¿Estás preparando el móvil? Pausa la vigilancia desde el propio móvil del niño (Ajustes → Pausar la vigilancia) e instala todo de una vez: vuelve sola, y te lo recordamos.</string>
-    <string name="update_window_open_fmt">Actualizando ahora · quedan %1$s</string>
+    <string name="update_window_open_fmt">Actualizando ahora, quedan %1$s</string>
     <string name="unauthorized_app_installer_play">La ha instalado Play Store</string>
     <string name="unauthorized_app_installer_other">La ha instalado %1$s</string>
     <string name="unauthorized_app_installer_unknown">Instalada desde fuera de Play Store</string>
     <string name="new_app_alerts_title">Avisarme de apps nuevas</string>
     <string name="new_app_alerts_desc">Recibe una notificación cuando se instale una app nueva en el móvil de un hijo</string>
-    <string name="step_location_teach">Ver dónde está el móvil en un mapa, actualizado con la frecuencia que elijas. Opcional — déjalo apagado si lo prefieres.</string>
+    <string name="step_location_teach">Ver dónde está el móvil en un mapa, actualizado con la frecuencia que elijas. Opcional. Déjalo apagado si lo prefieres.</string>
     <string name="step_earn_teach">El tiempo sin pantalla puede ganar tiempo extra de juego, con topes para que no se acumule sin control.</string>
     <string name="step_earn_enable">Activar tiempo ganado</string>
     <string name="step_earn_enable_desc">10 min sin usar el móvil ganan 5 min de juegos, con tope por tramo y por semana</string>
     <string name="step_webfilter_teach">Bloquea webs por dominio en todo el móvil. Añade las que ya conozcas; la lista se puede editar después.</string>
     <string name="step_webfilter_hint">p. ej. ejemplo.com</string>
     <string name="step_summary_title">Todo listo</string>
-    <string name="step_summary_teach">Esto es lo que has configurado — todo se puede editar desde la pantalla de familia.</string>
+    <string name="step_summary_teach">Esto es lo que has configurado. Todo se puede editar desde la pantalla de familia.</string>
     <string name="step_screen_time_weekdays_note">Este es el tope de entre semana; el del finde lo eliges en el paso siguiente.</string>
     <string name="step_weekend_title">Findes</string>
     <string name="step_weekend_teach">En la mayoría de las casas el finde tiene más manga ancha. Si en la tuya no, déjalo apagado y todos los días funcionan igual.</string>
@@ -813,14 +810,14 @@
     <string name="summary_not_set">Sin configurar</string>
     <string name="summary_on">Activado</string>
     <string name="summary_off">Desactivado</string>
-    <string name="summary_next_hint">Siguiente paso: enrola el móvil de un hijo. Sus apps aparecerán aquí, donde puedes ponerle un límite a cualquiera.</string>
-    <string name="setup_step_child">Enrola un dispositivo hijo</string>
+    <string name="summary_next_hint">Siguiente paso: vincula el móvil de un hijo. Sus apps aparecerán aquí, donde puedes ponerle un límite a cualquiera.</string>
+    <string name="setup_step_child">Vincula el móvil de un hijo</string>
     <string name="setup_step_limits">Pon límites de tiempo diarios</string>
     <string name="setup_step_bedtime">Configura una hora de dormir</string>
 
     <!-- Protección del dispositivo (restricciones de usuario) -->
     <string name="nav_protection_title">Protección del dispositivo</string>
-    <string name="protection_note">Estos bloqueos se aplican en móviles de hijo con protección total (Device Owner). Mientras Walcott esté en beta, los bloqueos que podrían dejar un dispositivo irrecuperable (restablecimiento de fábrica, modo seguro, APKs, depuración USB) no se ofrecen a propósito — el aviso de check-in cubre las manipulaciones.</string>
+    <string name="protection_note">Estos bloqueos solo funcionan en móviles con protección total. El restablecimiento de fábrica nunca se bloquea: es la salida si algo va mal.</string>
     <string name="restriction_vpn_title">Proteger el filtro web</string>
     <string name="restriction_vpn_desc">Los ajustes de VPN y de DNS privado quedan bloqueados: el filtro no se puede quitar ni esquivar</string>
     <string name="restriction_location_title">Ubicación siempre activa</string>
@@ -830,7 +827,7 @@
     <string name="restriction_biometrics_title">Desactivar desbloqueo biométrico</string>
     <string name="restriction_biometrics_desc">Huella y cara dejan de desbloquear; solo funciona el PIN o patrón</string>
     <string name="restriction_installs_title">Pedir permiso para apps nuevas</string>
-    <string name="restriction_installs_desc">Las apps nuevas necesitan tu visto bueno. Cómo se hace cumplir — dejando a Play funcionar y suspendiendo lo que aparezca, o rechazando a Play en la puerta — es la elección de abajo.</string>
+    <string name="restriction_installs_desc">Las apps nuevas necesitan tu visto bueno. Cómo se hace cumplir (dejando a Play funcionar y suspendiendo lo que aparezca, o rechazando a Play en la puerta) es la elección de abajo.</string>
     <string name="restriction_add_user_title">Bloquear usuarios nuevos</string>
     <string name="restriction_add_user_desc">Un segundo usuario o un invitado escaparía a todas las reglas, y también cambiar a uno que ya exista</string>
     <string name="restriction_debugging_title">Bloquear la depuración USB</string>
@@ -869,32 +866,32 @@
     <string name="location_network_off_warning">El seguimiento en interior está desactivado en este dispositivo: activa "Precisión de la ubicación de Google" (Ajustes › Ubicación) para que funcionen los fixes por Wi-Fi/celda en interior.</string>
 
     <!-- Check-in / falta de señal -->
-    <string name="child_resting_line">Última señal hace %1$s — normal si el móvil está en reposo</string>
-    <string name="child_stale_line">Sin señal desde hace %1$s — comprueba que Walcott siga activo en el móvil</string>
+    <string name="child_resting_line">Última señal hace %1$s, normal si el móvil está en reposo</string>
+    <string name="child_stale_line">Sin señal desde hace %1$s. Comprueba que Walcott siga activo en el móvil</string>
     <string name="urgent_channel_name">Alertas de protección</string>
     <string name="status_channel_name">Novedades de estado</string>
     <!-- El propio móvil del padre estorbando (se revisa siempre, no es un paso de setup) -->
     <string name="parent_check_notifications_title">Las notificaciones están desactivadas</string>
     <string name="parent_check_notifications_text">Walcott no puede avisarte de nada: ni de una petición de más tiempo, ni de una alerta de manipulación, ni de un hijo pidiendo que le liberen el móvil.</string>
     <string name="parent_check_battery_title">El sistema está durmiendo a Walcott</string>
-    <string name="parent_check_battery_text">La optimización de batería retrasa lo que tardan en llegarte los mensajes de tus hijos con la app cerrada — horas, por la noche.</string>
+    <string name="parent_check_battery_text">La optimización de batería retrasa lo que tardan en llegarte los mensajes de tus hijos con la app cerrada. De noche pueden ser horas.</string>
     <string name="parent_check_open_settings">Abrir ajustes</string>
     <!-- Configuración del dispositivo: lo que este móvil necesita activado -->
     <string name="req_notifications_title">Activa las notificaciones</string>
-    <string name="req_notifications_body">Sin ellas Walcott no puede avisarte de nada — ni de una petición de más tiempo, ni de una alerta, ni siquiera de que hay algo más aquí que arreglar.</string>
+    <string name="req_notifications_body">Sin ellas Walcott no puede avisarte de nada: ni de una petición de más tiempo, ni de una alerta, ni siquiera de que hay algo más aquí que arreglar.</string>
     <string name="req_usage_access_title">Activa el acceso de uso</string>
     <string name="req_usage_access_body">El tiempo de pantalla no se está contando, así que los límites diarios nunca se agotan. Walcott bloquea las apps limitadas hasta que vuelva.</string>
     <string name="req_accessibility_title">Activa el servicio de accesibilidad de Walcott</string>
     <string name="req_accessibility_body">Ahora mismo no se está bloqueando nada en este móvil. Sin Device Owner, esto es lo único que aplica las reglas. Si Android dice que el ajuste está restringido, abre la información de la app de Walcott, toca ⋮, elige «Permitir ajustes restringidos» y vuelve a intentarlo.</string>
     <string name="req_web_filter_title">Vuelve a activar el filtro web</string>
-    <string name="req_web_filter_body">Las webs bloqueadas se están cargando con normalidad. Puede que otra app de VPN haya tomado el control — solo puede haber una a la vez.</string>
+    <string name="req_web_filter_body">Las webs bloqueadas se están cargando con normalidad. Puede que otra app de VPN haya tomado el control: solo puede haber una a la vez.</string>
     <string name="req_location_permission_title">Permite la ubicación</string>
     <string name="req_location_permission_body">Tu familia pidió poder encontrar este móvil, y ahora mismo no se puede localizar.</string>
     <string name="location_precise_needed">Walcott necesita la ubicación exacta, no la aproximada. En Permisos › Ubicación, activa «Usar ubicación precisa».</string>
     <string name="req_location_service_title">Activa la ubicación</string>
     <string name="req_location_service_body">La ubicación está apagada para todo el móvil, así que este dispositivo no se puede encontrar.</string>
     <string name="req_battery_title">Deja que Walcott funcione en segundo plano</string>
-    <string name="req_battery_body">La optimización de batería retrasa los check-in horas con la app cerrada — de noche, eso son mensajes que nadie ve hasta la mañana.</string>
+    <string name="req_battery_body">La optimización de batería retrasa horas los mensajes con la app cerrada: de noche, nadie los ve hasta la mañana.</string>
     <string name="req_oem_background_title">Deja que Walcott arranque solo</string>
     <string name="req_oem_background_body">El fabricante de este móvil cierra las apps en segundo plano por su cuenta y puede impedir que Walcott vuelva a arrancar. Pulsa Activar y, en la pantalla que se abre, deja que Walcott se inicie solo («Inicio automático») y pon su uso de batería en «Sin restricciones».</string>
     <string name="oem_help_channel_hint">Para las llamadas de ayuda, activa también «Notificaciones flotantes» y «Notificaciones en pantalla de bloqueo».</string>
@@ -929,18 +926,18 @@
     <string name="journey_title">Preparar este móvil</string>
     <string name="journey_intro_title">Vamos a dejar este móvil listo</string>
     <string name="journey_intro_title_named">Vamos a dejar listo el móvil de %1$s</string>
-    <string name="journey_intro_body">El código ha vinculado este móvil a tu familia, pero las reglas necesitan unos permisos que solo puede dar quien lo tenga en la mano. Quédate un minuto — a nadie más se le van a pedir.</string>
+    <string name="journey_intro_body">El código ha vinculado este móvil a tu familia, pero las reglas necesitan unos permisos que solo puede dar quien lo tenga en la mano. Quédate un minuto. A nadie más se le van a pedir.</string>
     <plurals name="journey_intro_count">
         <item quantity="one">Falta %d cosa por activar</item>
         <item quantity="other">Faltan %d cosas por activar</item>
     </plurals>
-    <string name="journey_intro_nothing">No falta nada — vamos a repasarlo</string>
+    <string name="journey_intro_nothing">No falta nada. Vamos a repasarlo</string>
     <string name="journey_start">Empezar</string>
     <string name="journey_intro_check">Repasar este móvil</string>
     <string name="journey_step_of">Paso %1$d de %2$d</string>
     <string name="journey_step_how">Qué va a pasar</string>
-    <string name="journey_step_how_body">Walcott abre la pantalla exacta del sistema para esto. Actívalo ahí y vuelve — este paso se marca solo.</string>
-    <string name="journey_step_done">Hecho — seguimos</string>
+    <string name="journey_step_how_body">Walcott abre la pantalla exacta del sistema para esto. Actívalo ahí y vuelve: este paso se marca solo.</string>
+    <string name="journey_step_done">Hecho. Seguimos</string>
     <string name="journey_skip">Saltar</string>
     <string name="journey_retry">Ir a lo que falta</string>
     <string name="journey_finish">Terminar</string>
@@ -958,8 +955,8 @@
     </plurals>
     <!-- Lado del padre: lo mismo, visto desde el otro móvil -->
     <string name="setup_step_prepare">Prepara el móvil del hijo</string>
-    <string name="enroll_step_prepare">3 · Prepara el móvil</string>
-    <string name="enroll_step_prepare_body">Escanear vincula el móvil; no concede nada. Walcott abre en ese dispositivo una configuración guiada corta justo después del escaneo — hazla ahí, antes de devolver el teléfono. Es donde se activan el acceso de uso, el bloqueo y lo demás.</string>
+    <string name="enroll_step_prepare">3. Prepara el móvil</string>
+    <string name="enroll_step_prepare_body">Escanear vincula el móvil; no concede nada. Walcott abre en ese dispositivo una configuración guiada corta justo después del escaneo: hazla ahí, antes de devolver el teléfono. Es donde se activan el acceso de uso, el bloqueo y lo demás.</string>
     <string name="enroll_prepare_waiting">Esperando a que ese móvil dé señales…</string>
     <string name="enroll_prepare_done">Ese móvil tiene todo lo que necesita</string>
     <plurals name="enroll_prepare_missing">
@@ -1125,7 +1122,7 @@
     <!-- Excepción de instalación + peticiones del hijo -->
     <string name="allow_installs_title">Permitir instalar apps</string>
     <string name="allow_installs_desc">Levanta el bloqueo de instalación en este dispositivo durante un rato</string>
-    <string name="allow_installs_active">Instalación permitida — quedan %1$s. Toca para cambiar o volver a bloquear</string>
+    <string name="allow_installs_active">Instalación permitida, quedan %1$s. Toca para cambiar o volver a bloquear</string>
     <string name="allow_installs_q_temporary">¿Es un desbloqueo temporal?</string>
     <string name="allow_installs_temp_yes">Sí, temporal</string>
     <string name="allow_installs_temp_no">No</string>
@@ -1175,14 +1172,17 @@
     <string name="app_lock_biometric_subtitle">Confirma que eres tú para abrir el modo padre</string>
     <string name="app_lock_use_pin">Usar PIN</string>
 
-    <string name="action_fix">Arreglar</string>
-    <string name="action_run">Ejecutar</string>
 
     <!-- Arreglos remotos (el padre actúa sobre el móvil del hijo) -->
     <string name="remote_fix_section">Arreglar en remoto</string>
     <string name="remote_fix_hint">Actúa sobre este móvil sin tenerlo delante.</string>
     <string name="remote_update_now">Actualizar ahora</string>
     <string name="remote_update_desc">Descarga e instala la última versión de Walcott en este móvil</string>
+    <string name="remote_update_action">Actualizar</string>
+    <string name="remote_reapply_action">Reaplicar</string>
+    <string name="remote_ask_permissions_action">Pedir</string>
+    <string name="orphan_release_action">Liberar</string>
+    <string name="release_cancel_action">Cancelar</string>
     <string name="remote_reapply">Reaplicar protección</string>
     <string name="remote_reapply_desc">Reinicia el bloqueo y vuelve a aplicar las reglas, si dejó de funcionar</string>
     <string name="remote_ask_permissions">Pedir que arreglen permisos</string>
@@ -1242,16 +1242,16 @@
     <string name="relay_use_default">Usar el servidor predeterminado</string>
     <string name="relay_error_invalid">Eso no parece la dirección de un servidor. Usa algo como ntfy.ejemplo.com.</string>
     <string name="relay_migrate_title">¿Mover a toda la familia?</string>
-    <string name="relay_migrate_body">Se avisará a todos los teléfonos que cuidas para que se muden a %1$s. El relay antiguo sigue conectado hasta que lo hayan hecho todos, así que un teléfono que ahora esté apagado encontrará el aviso cuando vuelva.</string>
+    <string name="relay_migrate_body">Se avisará a todos los teléfonos que cuidas para que se muden a %1$s. El servidor de enlace antiguo sigue conectado hasta que lo hayan hecho todos, así que un teléfono que ahora esté apagado encontrará el aviso cuando vuelva.</string>
     <string name="relay_migrate_confirm">Mover a todos</string>
     <plurals name="relay_stranded">
         <item quantity="one">%1$d teléfono no pudo llegar al relay nuevo y se queda en %2$s, que sigue abierto para él. Para volver a tener una sola dirección, devuelve la familia a %2$s.</item>
         <item quantity="other">%1$d teléfonos no pudieron llegar al relay nuevo y se quedan en %2$s, que sigue abierto para ellos. Para volver a tener una sola dirección, devuelve la familia a %2$s.</item>
     </plurals>
-    <string name="relay_sent_today">Mensajes hoy: %1$d de los 250 que el relay público permite por conexión de casa (este móvil: %2$d).</string>
-    <string name="relay_migrating">Mudándose a %1$s: %2$d de %3$d teléfonos han seguido. El relay antiguo sigue en pie hasta que estén todos.</string>
+    <string name="relay_sent_today">Mensajes hoy: %1$d de los 250 que el servidor de enlace público permite por conexión de casa (este móvil: %2$d).</string>
+    <string name="relay_migrating">Mudándose a %1$s: %2$d de %3$d teléfonos han seguido. El servidor de enlace antiguo sigue en pie hasta que estén todos.</string>
     <string name="relay_error_migrating">Ya hay una mudanza en marcha. Espera a que los teléfonos la sigan antes de empezar otra.</string>
-    <string name="relay_error_locked">El servidor solo se puede cambiar antes de configurar el primer móvil de un hijo — un móvil ya emparejado se quedaría escuchando al anterior.</string>
+    <string name="relay_error_locked">El servidor solo se puede cambiar antes de configurar el primer móvil de un hijo: un móvil ya emparejado se quedaría escuchando al anterior.</string>
     <string name="relay_policy_too_large">Tus reglas han crecido tanto que ya no caben en un mensaje, así que no están llegando a los teléfonos que cuidas. Quitar dominios bloqueados o reglas por aplicación debería arreglarlo.</string>
     <string name="relay_failing">Ahora mismo los mensajes no están llegando a este servidor.</string>
     <string name="relay_rate_limited">Este servidor está rechazando tus mensajes por enviar demasiados. Un servidor propio no tiene ese límite.</string>
@@ -1264,7 +1264,6 @@
     <string name="home_section_family">Familia</string>
     <string name="home_section_insights">Actividad</string>
     <string name="budgets_section_schedules">Horarios</string>
-    <string name="child_section_activity">Tiempo de pantalla</string>
     <string name="child_section_device">Dispositivo y salud</string>
     <string name="child_more_title">Ajustes adicionales</string>
     <string name="child_more_subtitle">Arreglos remotos, salud del dispositivo y actualizaciones</string>
@@ -1277,9 +1276,9 @@
     <string name="override_webfilter_title">Filtro web personalizado</string>
     <string name="override_protection_title">Protección del dispositivo personalizada</string>
     <string name="override_location_title">Ajustes de localización personalizados</string>
-    <string name="location_customize_hint">Actívalo para darle a este hijo otra frecuencia — o ninguna.</string>
-    <string name="location_inherited">Ajuste de la familia: %1$s · historial %2$s</string>
-    <string name="location_customized">Personalizado para este hijo: %1$s · historial %2$s</string>
+    <string name="location_customize_hint">Actívalo para darle a este hijo otra frecuencia, o ninguna.</string>
+    <string name="location_inherited">Ajuste de la familia: %1$s, historial %2$s</string>
+    <string name="location_customized">Personalizado para este hijo: %1$s, historial %2$s</string>
     <string name="location_history_on">activado</string>
     <string name="location_history_off">desactivado</string>
     <string name="webfilter_child_rules_note">Las reglas de dominio por app se gestionan a nivel de familia y siguen aplicando a este hijo.</string>
@@ -1306,11 +1305,11 @@
     <string name="sync_install_ask_title">%1$s quiere instalar una app</string>
     <string name="sync_install_ask_text">Pide: %1$s</string>
     <string name="ask_install_view_play">Ver en Google Play</string>
-    <string name="remote_result_wrong_app">se instaló otra app distinta — se ha eliminado</string>
-    <string name="remote_result_wrong_app_pkg">instaló %1$s en su lugar — se ha eliminado</string>
+    <string name="remote_result_wrong_app">se instaló otra app distinta y se ha eliminado</string>
+    <string name="remote_result_wrong_app_pkg">instaló %1$s en su lugar y se ha eliminado</string>
     <string name="wrong_app_title">%1$s instaló una app distinta</string>
     <string name="wrong_app_text">Instaló %1$s en vez de la app aprobada. Se ha eliminado.</string>
-    <string name="event_wrong_app">%1$s instaló %2$s sin permiso — se ha eliminado</string>
+    <string name="event_wrong_app">%1$s instaló %2$s sin permiso y se ha eliminado</string>
     <!-- Home del hijo: tarjetas de límite por app -->
     <string name="app_card_blocked">No disponible ahora mismo</string>
     <string name="ask_install_hint">Aprobar instala solo esta app; todo lo demás sigue bloqueado.</string>
@@ -1323,11 +1322,11 @@
     <string name="remote_result_no_package">no se indicó ninguna app</string>
     <!-- Acciones remotas pendientes (inicio del padre) -->
     <string name="pending_ops_title">Acciones pendientes</string>
-    <string name="pending_ops_hint">Se ejecutan en el próximo check-in del dispositivo; cancelar solo funciona hasta entonces.</string>
+    <string name="pending_ops_hint">Se ejecutan la próxima vez que conecte el móvil; cancelar solo funciona hasta entonces.</string>
     <string name="pending_op_install">Instalar %1$s</string>
     <string name="pending_op_locate">Petición de ubicación</string>
-    <string name="pending_op_meta">%1$s · enviada hace %2$s</string>
-    <string name="pending_op_waiting_install">Abierta en el dispositivo — esperando la instalación en Play</string>
+    <string name="pending_op_meta">%1$s, enviada hace %2$s</string>
+    <string name="pending_op_waiting_install">Abierta en el dispositivo. Esperando la instalación en Play</string>
     <!-- Instalación aprobada pendiente de terminar (inicio del hijo) -->
     <string name="install_child_card_title">Ya puedes instalar %1$s</string>
     <string name="install_child_card_desc">Toca aquí para abrirla en Google Play y pulsa Instalar.</string>
@@ -1345,31 +1344,31 @@
     <string name="unauthorized_app_card_state">Está bloqueada en su móvil y se está eliminando.</string>
     <string name="unauthorized_app_card_state_held">En pausa en su móvil hasta que decidas. Si no, se quitará el %1$s.</string>
     <string name="unauthorized_app_card_state_component">Sin icono propio, instalada desde una tienda. En pausa en su móvil hasta que decidas; no se quita automáticamente.</string>
-    <string name="unauthorized_app_card_state_unsuspended">Su móvil no ha podido bloquearla — elimínala desde aquí.</string>
+    <string name="unauthorized_app_card_state_unsuspended">Su móvil no ha podido bloquearla. Elimínala desde aquí.</string>
     <string name="unauthorized_app_card_stuck">Su móvil ha intentado eliminarla %1$d veces y sigue ahí. Continúa bloqueada y no se puede usar, pero solo se puede desinstalar desde ese móvil.</string>
     <string name="remote_result_removing">eliminándola</string>
     <string name="remote_result_not_installed">esa app no está instalada allí</string>
     <string name="remote_result_allowed">la app puede quedarse</string>
-    <string name="remote_result_relay_unreachable">no pudo llegar al relay nuevo, así que se ha quedado en el antiguo</string>
+    <string name="remote_result_relay_unreachable">no pudo llegar al servidor de enlace nuevo, así que se ha quedado en el antiguo</string>
     <string name="remote_result_already_removed">ya se había quitado: compártela desde Google Play con Walcott para mandársela</string>
     <string name="update_wifi_only_title">Actualizar solo con Wi-Fi</string>
     <string name="update_wifi_only_desc">Los dispositivos de los hijos descargan actualizaciones y listas de bloqueo solo con Wi-Fi (no con datos móviles). «Actualizar ahora» sigue funcionando con cualquier conexión.</string>
     <string name="update_wifi_following_family">Sigue el ajuste de la familia: %1$s</string>
     <!-- Ajustes por app (Apps y límites) -->
     <string name="app_own_limit">Límite diario propio de esta app</string>
-    <string name="app_own_limit_hint">El límite diario propio de esta app. Bloquéala algunos días, limitala otros, o déjala con el límite por defecto de la familia.</string>
+    <string name="app_own_limit_hint">Bloquéala algunos días, limítala otros, o déjala con el límite por defecto de la familia.</string>
     <string name="app_limit_blocked">Bloqueada</string>
     <string name="app_limit_timed">Con límite</string>
     <string name="app_own_window">Bloquear esta app en un horario</string>
     <string name="app_windows_hint">La app se bloquea en estos horarios, los días que elijas. Añade tantos como necesites.</string>
     <string name="all_apps_windows_title">Horarios sin pantalla</string>
-    <string name="all_apps_windows_hint">Todas las apps se bloquean en estos horarios, los días que elijas — comidas, deberes, tiempo en familia.</string>
+    <string name="all_apps_windows_hint">Todas las apps se bloquean en estos horarios, los días que elijas: comidas, deberes, tiempo en familia.</string>
     <string name="window_add">Añadir horario</string>
     <string name="window_delete">Quitar</string>
     <!-- Per-rule special-days state, which replaced the special-days section. -->
     <!-- RuleReview: what the schedule editor says back about the rules in it. -->
     <string name="review_title">Simplificar</string>
-    <string name="review_never_fires">%1$s no bloquea nada — empieza a la misma hora que acaba.</string>
+    <string name="review_never_fires">%1$s no bloquea nada: empieza a la misma hora que acaba.</string>
     <string name="review_redundant">%1$s ya está cubierta por %2$s.</string>
     <plurals name="review_mergeable">
         <item quantity="one">%d regla se puede escribir como una.</item>
@@ -1386,10 +1385,10 @@
     <!-- Tiempo ganado por idle (modelo de ventanas de tokens) -->
     <string name="minutes_fmt">%1$d min</string>
     <string name="hours_fmt">%1$d h</string>
-    <string name="earn_idle_intro">Premia el tiempo idle: mientras tu hijo NO usa apps restringidas (la pantalla apagada también cuenta), acumula tiempo que se convierte en minutos extra, con topes, como un presupuesto de tokens.</string>
-    <string name="earn_enable">Ganar tiempo extra estando idle</string>
+    <string name="earn_idle_intro">Mientras no usa apps con límite, gana minutos extra. El tiempo con la pantalla apagada también cuenta.</string>
+    <string name="earn_enable">Ganar tiempo por dejar el móvil</string>
     <string name="earn_rate_title">Tasa de conversión</string>
-    <string name="earn_idle_per">Idle necesario</string>
+    <string name="earn_idle_per">Tiempo sin usar el móvil</string>
     <string name="earn_reward_each">Extra ganado cada vez</string>
     <string name="earn_caps_title">Límites</string>
     <string name="earn_caps_hint">Limita a qué velocidad (ventana rodante) y cuánto (por semana) se puede ganar.</string>
@@ -1402,8 +1401,8 @@
     <!-- Auto-test de bloqueo (el heartbeat verifica que el bloqueo funciona de verdad) -->
     <string name="enforcement_gap_title">%1$s: el bloqueo no está funcionando</string>
     <plurals name="enforcement_gap_text">
-        <item quantity="one">%d app que debería estar bloqueada no está realmente suspendida — Walcott lo está reaplicando</item>
-        <item quantity="other">%d apps que deberían estar bloqueadas no están realmente suspendidas — Walcott lo está reaplicando</item>
+        <item quantity="one">%d app que debería estar bloqueada no está realmente suspendida. Walcott lo está reaplicando</item>
+        <item quantity="other">%d apps que deberían estar bloqueadas no están realmente suspendidas. Walcott lo está reaplicando</item>
     </plurals>
     <string name="restriction_gap_child">Algunas protecciones están encendidas pero no en vigor en este móvil: %1$s</string>
     <string name="restriction_gap_mobile_data">Ese móvil tiene los datos móviles apagados, y bloquear los ajustes de red le quitaría la pantalla donde se vuelven a encender, así que se ha dejado sin bloquear. Enciende ahí los datos móviles y esto se aplica solo.</string>
@@ -1414,23 +1413,23 @@
         <item quantity="other">Walcott no estuvo funcionando en este móvil durante %1$d minutos mientras se usaba (%2$s), así que no se aplicó ninguna regla. Puede que el fabricante lo esté cerrando: en el móvil, deja que Walcott se inicie automáticamente; su lista de configuración indica dónde.</item>
     </plurals>
     <plurals name="enforcement_gap_child">
-        <item quantity="one">Auto-test fallido: %d app que debería estar bloqueada no lo estaba realmente en el dispositivo. Walcott reaplica el bloqueo en cada check-in.</item>
-        <item quantity="other">Auto-test fallido: %d apps que deberían estar bloqueadas no lo estaban realmente en el dispositivo. Walcott reaplica el bloqueo en cada check-in.</item>
+        <item quantity="one">Auto-test fallido: %d app que debería estar bloqueada no lo estaba realmente en el dispositivo. Walcott reaplica el bloqueo cada vez que conecta.</item>
+        <item quantity="other">Auto-test fallido: %d apps que deberían estar bloqueadas no lo estaban realmente en el dispositivo. Walcott reaplica el bloqueo cada vez que conecta.</item>
     </plurals>
     <!-- Filtro web activo / caído (el túnel puede ser rechazado, revocado o robado) -->
     <string name="web_filter_down_title">%1$s: el filtro web no está funcionando</string>
     <string name="web_filter_down_text">Las webs bloqueadas se están cargando con normalidad. Puede que otra app de VPN haya tomado el control, o que se le haya retirado el permiso al filtro.</string>
-    <string name="web_filter_down_child">El filtro web está desactivado en este dispositivo. Abre Walcott para volver a activarlo — puede que otra app de VPN haya ocupado su lugar.</string>
+    <string name="web_filter_down_child">El filtro web está desactivado en este dispositivo. Abre Walcott para volver a activarlo. Puede que otra app de VPN haya ocupado su lugar.</string>
     <string name="event_web_filter_back">%1$s: el filtro web vuelve a funcionar</string>
     <!-- El móvil del hijo se abrió solo porque Walcott moría al arrancar (CrashBreaker) -->
-    <string name="safe_mode_title">%1$s: reglas en pausa — Walcott se cerraba solo</string>
+    <string name="safe_mode_title">%1$s: reglas en pausa porque Walcott se cerraba solo</string>
     <string name="safe_mode_text">Walcott dejó de poder arrancar en este móvil, así que ha devuelto todas las apps para que el móvil se pueda usar. Las reglas vuelven con la próxima actualización, o ya mismo con «Reaplicar protección» en su ficha.</string>
     <string name="event_safe_mode_over">%1$s: las reglas vuelven a aplicarse</string>
     <!-- La app del hijo murió por una excepción no capturada -->
     <string name="child_crashed_title">%1$s: Walcott se ha cerrado solo</string>
     <plurals name="child_crashed_text">
-        <item quantity="one">La app se cerró inesperadamente una vez desde el último check-in. La protección se reinicia sola, pero conviene mirarlo.</item>
-        <item quantity="other">La app se cerró inesperadamente %d veces desde el último check-in. La protección se reinicia sola, pero conviene mirarlo.</item>
+        <item quantity="one">La app se cerró inesperadamente una vez desde el último aviso. La protección se reinicia sola, pero conviene mirarlo.</item>
+        <item quantity="other">La app se cerró inesperadamente %d veces desde el último aviso. La protección se reinicia sola, pero conviene mirarlo.</item>
     </plurals>
     <plurals name="event_child_crashed">
         <item quantity="one">Walcott se cerró solo en el móvil de %1$s</item>
@@ -1438,7 +1437,7 @@
     </plurals>
     <!-- Detección de reloj manipulado -->
     <string name="clock_tamper_title">El reloj de %1$s parece cambiado</string>
-    <string name="clock_tamper_text">El reloj del dispositivo va %1$s — puede que lo hayan cambiado para saltarse los límites</string>
+    <string name="clock_tamper_text">El reloj del dispositivo va %1$s. Puede que lo hayan cambiado para saltarse los límites</string>
     <string name="clock_tamper_child">El reloj de este dispositivo va %1$s. Si el niño lo cambió para saltarse límites, activa la protección de fecha y hora.</string>
     <string name="skew_hours_minutes">%1$d h %2$d min</string>
     <string name="skew_behind">%1$s atrasado</string>
@@ -1449,14 +1448,14 @@
     <!-- Diagnóstico remoto (informe de salud) -->
     <string name="diag_section">Informes de salud</string>
     <string name="diag_hint">Cada informe es una foto de un momento, y se guardan para poder comparar: el estado actual está en la pantalla del hijo.</string>
-    <string name="diag_none_yet">Aún no hay informes. Pide uno y llegará en el siguiente check-in del dispositivo.</string>
-    <string name="diag_all_clear">Nada que reportar</string>
+    <string name="diag_none_yet">Aún no hay informes. Pide uno y llegará la próxima vez que conecte el móvil.</string>
+    <string name="diag_all_clear">Todo en orden</string>
     <plurals name="diag_problems">
         <item quantity="one">%d problema</item>
         <item quantity="other">%d problemas</item>
     </plurals>
     <string name="health_section">Salud</string>
-    <string name="health_as_of">Según el último check-in, %1$s</string>
+    <string name="health_as_of">Según su última conexión, %1$s</string>
     <string name="health_never_seen">Este dispositivo aún no ha dado señales</string>
     <string name="health_reports_subtitle">Fotos de un momento concreto, con el registro del dispositivo</string>
     <plurals name="health_reports_count">
@@ -1486,36 +1485,36 @@
     <string name="diag_battery_charging">%1$d%% (cargando)</string>
     <string name="diag_version">Versión de la app</string>
     <string name="diag_android">Android</string>
-    <string name="diag_android_value">%1$s (API %2$d) · parche de seguridad %3$s</string>
+    <string name="diag_android_value">%1$s (API %2$d), parche de seguridad %3$s</string>
     <string name="diag_version_value">%1$s (%2$d)</string>
     <string name="diag_update_error">Última actualización</string>
     <string name="diag_suspend_failures">Rechazó bloquear</string>
     <string name="diag_show_log">Ver registro (%1$d)</string>
     <string name="diag_hide_log">Ocultar registro</string>
     <string name="remote_result_diag_sent">informe de salud enviado</string>
-    <string name="remote_result_expired">el móvil estuvo más de una semana sin aparecer y la orden caducó — envíala otra vez</string>
+    <string name="remote_result_expired">el móvil estuvo más de una semana sin aparecer y la orden caducó; envíala otra vez</string>
     <!-- Canario de actualizaciones (los hijos siguen la versión del padre) -->
-    <string name="update_state_waiting_parent">Ya está disponible %1$s — este dispositivo espera a que el móvil del padre la tenga</string>
-    <string name="child_update_waiting_parent">Se actualizará después de tu móvil — tu móvil es el canario de las versiones nuevas.</string>
+    <string name="update_state_waiting_parent">Ya está disponible %1$s. Este dispositivo espera a que el móvil del padre la tenga</string>
+    <string name="child_update_waiting_parent">Se actualiza después de tu móvil, que prueba antes cada versión nueva.</string>
     <string name="remote_result_waiting_parent">esperando a que tu móvil se actualice primero</string>
     <string name="remote_result_waiting_wifi">esperando al Wi-Fi para descargarla</string>
-    <string name="remote_result_busy">ocupado con otra comprobación — inténtalo en un momento</string>
+    <string name="remote_result_busy">ocupado con otra comprobación; inténtalo en un momento</string>
     <string name="remote_result_backing_off">el último intento no llegó a instalarse; lo volverá a intentar más tarde</string>
     <string name="remote_result_unreachable">no pudo conectar con el servidor de actualizaciones (¿sin internet?)</string>
     <string name="remote_result_pending_confirmation">esperando a que quien tenga el móvil pulse Instalar</string>
     <string name="remote_result_install_refused">Android se negó a instalarla (%1$s)</string>
     <!-- Copia de seguridad / restauración de la familia -->
     <string name="backup_card_title">Copia de seguridad de la familia</string>
-    <string name="backup_card_desc">Un fichero cifrado con las claves y reglas de la familia. Si este móvil se pierde o se rompe, restáurala en uno nuevo y los hijos siguen obedeciendo — sin re-enrolar.</string>
+    <string name="backup_card_desc">Un fichero cifrado con las claves y reglas de la familia. Si este móvil se pierde o se rompe, restáurala en uno nuevo y los móviles de los hijos siguen como estaban.</string>
     <string name="backup_last">Última copia: %1$s</string>
-    <string name="backup_never">Aún no hay copia — si este móvil se pierde, la familia no se puede recuperar.</string>
+    <string name="backup_never">Aún no hay copia. Si este móvil se pierde, la familia no se puede recuperar.</string>
     <string name="backup_save_file">Guardar en un fichero</string>
     <string name="backup_share">Enviar una copia</string>
     <string name="backup_share_subject">Copia de seguridad de la familia Walcott</string>
     <string name="backup_saved">Copia guardada</string>
     <string name="backup_save_failed">No se pudo guardar la copia</string>
     <string name="backup_pass_title">Contraseña de la copia</string>
-    <string name="backup_pass_desc">La necesitarás para restaurar la familia. Si la pierdes, la copia no sirve — no hay forma de recuperarla.</string>
+    <string name="backup_pass_desc">La necesitarás para restaurar la familia. Si la pierdes, la copia no sirve: no hay forma de recuperarla.</string>
     <string name="backup_pass_label">Contraseña</string>
     <string name="backup_pass_repeat">Repite la contraseña</string>
     <string name="backup_pass_mismatch">No coinciden</string>
@@ -1530,13 +1529,13 @@
     <string name="local_backup_enable_action">Activar</string>
     <string name="local_backup_pass_prompt">Elige la contraseña que abrirá las copias si algún día las restauras. No se puede recuperar, así que guárdala con tu otro backup.</string>
     <string name="backup_local_note">Walcott guarda además tres copias cifradas en este móvil (%1$s), actualizadas cada noche y protegidas con la contraseña que elegiste para ellas. Sobreviven a desinstalar la app, pero no a perder o romper el móvil: para eso está el backup de arriba.</string>
-    <string name="restore_pin_title">PIN parental</string>
-    <string name="restore_pin_label">PIN parental</string>
+    <string name="restore_pin_title">PIN de la familia</string>
+    <string name="restore_pin_label">PIN de la familia</string>
     <string name="restore_pin_failed">PIN incorrecto o fichero de backup no válido</string>
     <string name="restore_action">Restaurar</string>
     <string name="backup_reminders_switch">Recordatorios de copia de seguridad</string>
     <string name="backup_reminder_title_never">Tu familia no tiene copia de seguridad</string>
-    <string name="backup_reminder_text_never">Si este móvil se pierde, la familia no se puede recuperar. Se hace en un minuto — toca para configurarla.</string>
+    <string name="backup_reminder_text_never">Si este móvil se pierde, la familia no se puede recuperar. Se hace en un minuto. Toca para configurarla.</string>
     <string name="backup_reminder_title_stale">La copia de seguridad de tu familia está desactualizada</string>
     <string name="backup_reminder_text_stale">Las reglas han cambiado desde la última copia. Toca para guardar una nueva.</string>
     <string name="backup_reminder_mute">No recordar más</string>
@@ -1548,7 +1547,7 @@
     <string name="timeline_window">Los últimos 7 días.</string>
     <string name="timeline_empty">Aún no ha pasado nada.</string>
     <!-- Edad de una línea del muro que representa varias entradas idénticas: "hace 2 h · ×3". -->
-    <string name="event_repeat_times">%1$s · ×%2$d</string>
+    <string name="event_repeat_times">%1$s, %2$d veces</string>
     <plurals name="event_enforcement_gap">
         <item quantity="one">%1$s: %2$d app no está realmente bloqueada, se está reaplicando</item>
         <item quantity="other">%1$s: %2$d apps no están realmente bloqueadas, se está reaplicando</item>
@@ -1570,8 +1569,8 @@
     <string name="event_request_approved_ask">Aprobada la petición de %1$s</string>
     <string name="event_request_denied">Denegada la petición de %1$s</string>
     <string name="event_bonus">Bonus para %1$s: +%2$d min</string>
-    <string name="event_remote_ok">%1$s: hecho — %2$s</string>
-    <string name="event_remote_failed">%1$s: falló — %2$s</string>
+    <string name="event_remote_ok">%1$s: hecho, %2$s</string>
+    <string name="event_remote_failed">%1$s: falló, %2$s</string>
     <!-- Dashboard del hijo (arriba del detalle) -->
     <string name="dashboard_used_today">Usado hoy</string>
     <!-- Desactivación de emergencia con PIN (ajustes del dispositivo, móvil del hijo) -->
@@ -1610,7 +1609,7 @@
     <string name="panic_active_notices">%1$d de %2$d avisos entregados</string>
     <string name="panic_active_sending">Enviando el aviso %1$d de %2$d… si no sale tras 3 intentos más, la petición se acaba.</string>
     <string name="panic_active_next">Siguiente aviso en %1$s</string>
-    <string name="panic_active_releasing">Se libera en %1$s — tus padres aún pueden rechazarlo</string>
+    <string name="panic_active_releasing">Se libera en %1$s. Tus padres aún pueden rechazarlo</string>
     <plurals name="panic_active_left">
         <item quantity="one">Queda %d hora aproximadamente</item>
         <item quantity="other">Quedan %d horas aproximadamente</item>
@@ -1721,7 +1720,7 @@
     <string name="calendar_pick_start">Inicio del periodo</string>
     <string name="calendar_pick_end">Fin del periodo</string>
     <string name="calendar_scope_title">¿Para quién es este día?</string>
-    <string name="calendar_scope_hint">No marques a nadie para toda la familia, o elige los hijos a los que les toca — un cumpleaños es solo suyo.</string>
+    <string name="calendar_scope_hint">No marques a nadie para toda la familia, o elige los hijos a los que les toca: un cumpleaños es solo suyo.</string>
     <string name="calendar_scope_everyone">Toda la familia</string>
     <string name="nav_family_settings_title">Todos los ajustes de la familia</string>
     <string name="nav_family_settings_subtitle">Apps, filtro web, protección, ubicación, informes…</string>
@@ -1753,10 +1752,10 @@
     <string name="add_family_duplicate">Este móvil ya gestiona esa familia.</string>
     <string name="action_create">Crear</string>
     <string name="remove_family_title">¿Dejar de gestionar %1$s?</string>
-    <string name="remove_family_text">Este móvil olvida la familia: sus reglas, sus hijos y su historial. NO libera a los hijos — sus móviles siguen aplicando las últimas reglas que recibieron y nadie podrá cambiarlas desde aquí. Guarda antes una copia de seguridad por si algún día la quieres de vuelta.</string>
+    <string name="remove_family_text">Este móvil olvida la familia: sus reglas, sus hijos y su historial. NO libera a los hijos: sus móviles siguen aplicando las últimas reglas que recibieron y nadie podrá cambiarlas desde aquí. Guarda antes una copia de seguridad por si algún día la quieres de vuelta.</string>
     <string name="remove_family_action">Dejar de gestionar</string>
     <string name="default_budget_title">Límite por defecto</string>
-    <string name="default_budget_hint">Opcional y apagado por defecto. Cada app tiene ese tiempo al día con su propio contador — una hora de una no le quita tiempo a otra. Las apps con límite propio lo ignoran.</string>
+    <string name="default_budget_hint">Opcional y apagado por defecto. Cada app tiene ese tiempo al día con su propio contador: una hora de una no le quita tiempo a otra. Las apps con límite propio lo ignoran.</string>
     <string name="app_limit_own">Límite propio: %1$s al día</string>
     <string name="app_limit_default">Por defecto de la familia: %1$s al día</string>
     <string name="app_limit_none">Sin límite</string>
@@ -1803,13 +1802,13 @@
     <string name="other_space_remove_confirm_button">Quitar</string>
     <string name="app_limit_not_applied">Este límite no hace nada todavía: la app viene con el móvil. Activa el interruptor de arriba para que sea de verdad.</string>
     <string name="app_keep_available">Siempre disponible</string>
-    <string name="app_keep_available_hint">Ninguna regla la limita nunca — ni la hora de dormir, ni una pausa, ni un móvil bloqueado —, igual que las llamadas y los contactos. Para apps que no pueden quedarse en silencio: médicas, de seguridad, de un cuidador.</string>
+    <string name="app_keep_available_hint">Ninguna regla la limita nunca (ni la hora de dormir, ni una pausa, ni un móvil bloqueado), igual que las llamadas y los contactos. Para apps que no pueden quedarse en silencio: médicas, de seguridad, de un cuidador.</string>
     <string name="app_no_limit_ever">No limitar nunca esta app</string>
     <string name="app_no_limit_ever_hint">Ignora el límite por defecto de la familia. La hora de dormir y los horarios sin pantalla siguen aplicando.</string>
     <string name="dashboard_default_limit">Límite por app</string>
     <string name="event_app_time_out">A %1$s se le acabó el tiempo de %2$s</string>
     <string name="event_bedtime">Empezó la hora de dormir de %1$s</string>
-    <string name="event_curfew_cut">%1$s siguió usando %2$s con el móvil cerrado — se le ha cortado el acceso a internet hasta que acabe el horario</string>
+    <string name="event_curfew_cut">%1$s siguió usando %2$s con el móvil cerrado. Se le ha cortado el acceso a internet hasta que acabe el horario</string>
     <string name="event_screen_free">Empezó un horario sin pantalla para %1$s</string>
     <!-- Heads-up on the child device before something closes (30 and 5 minutes ahead). -->
     <!-- The fleeting banner shown as a child opens an app after a while away. -->
@@ -1840,9 +1839,9 @@
     <string name="member_kind_compare">¿Qué cambia?</string>
     <string name="member_kind_sheet_title">Un hijo, o un adulto al que ayudas</string>
     <string name="member_kind_sheet_intro">Ninguna de las dos quita nada: todos los ajustes están disponibles para las dos. Lo que cambia es con qué empieza este móvil y qué te pregunta la app después.</string>
-    <string name="member_kind_sheet_child_title">Un hijo — el móvil pone límites</string>
+    <string name="member_kind_sheet_child_title">Un hijo: el móvil pone límites</string>
     <string name="member_kind_sheet_child_body">Empieza con la ubicación activada y las protecciones antimanipulación de la familia, y hereda las reglas de la familia. Después la app te guía por la hora de dormir, los límites diarios y los horarios sin pantalla. En su móvil ve el tiempo que le queda y los botones para pedir más.</string>
-    <string name="member_kind_sheet_adult_title">Un adulto al que ayudas — el móvil evita accidentes</string>
+    <string name="member_kind_sheet_adult_title">Un adulto al que ayudas: el móvil evita accidentes</string>
     <string name="member_kind_sheet_adult_body">Empieza sin ubicación, sin hora de dormir y sin límites. Mantiene su propio timbre audible y bloquea los ajustes que se cambian sin querer: modo avión, idioma, brillo, apagado de pantalla, datos móviles, restablecer red, cuentas, apps por defecto e instalar o desinstalar apps. En su móvil ve una sola pantalla con un botón de «Pedir ayuda». Ese botón no es un teléfono de emergencias: con tu app cerrada el aviso puede tardar hasta diez minutos en llegarte, así que sirve para decir «llámame», no para pedir una ambulancia.</string>
     <string name="member_kind_sheet_shared_title">Disponible para las dos</string>
     <string name="member_kind_sheet_shared_body">El timbre, la pantalla de bloqueo y el registro de notificaciones se ofrecen para todos los móviles de aquí. Un móvil de adolescente dos días en silencio es el mismo problema que el de un abuelo.</string>
@@ -1883,7 +1882,7 @@
     <string name="notiflog_desc">Guarda lo que llega a ese móvil durante 48 horas, con título y texto, para poder responder «¿ha llegado?».</string>
     <string name="notiflog_no_access">Ese móvil aún no ha dado acceso a las notificaciones, así que no se está guardando nada.</string>
     <string name="notiflog_open">Ver lo que ha llegado</string>
-    <string name="notiflog_screen_title">%1$s — notificaciones</string>
+    <string name="notiflog_screen_title">Notificaciones de %1$s</string>
     <string name="notiflog_screen_hint">No se envía nada solo. Tú preguntas y ese móvil contesta una vez.</string>
     <string name="notiflog_asked_at">Última respuesta: %1$s</string>
     <string name="notiflog_filter_all">Todo</string>
@@ -1997,7 +1996,7 @@
     <string name="rescue_locked">Demasiados intentos. Espera %1$d min.</string>
     <string name="rescue_opened">Tu móvil está abierto un rato</string>
     <string name="rescue_have_code">Tengo un código</string>
-    <string name="rescue_running">Abierto con un código · queda %1$s</string>
+    <string name="rescue_running">Abierto con un código, queda %1$s</string>
     <string name="event_rescue">%1$s usó un código de rescate</string>
     <string name="hero_still_open">Sigue abierto: %1$s</string>
     <string name="window_still_open">sigue abierto: %1$s</string>
@@ -2327,7 +2326,7 @@
     <string name="live_extend_fmt">+%1$d min</string>
     <string name="live_extended">Seguimiento ampliado: quedan %1$s</string>
     <string name="event_live_tracking_ended">Seguimiento estrecho detenido: quedaba poca batería</string>
-    <string name="map_live_active">Seguimiento estrecho · quedan %1$s</string>
+    <string name="map_live_active">Seguimiento estrecho, quedan %1$s</string>
     <string name="map_point_count_of">%1$d de %2$d ubicaciones en las últimas 48 h</string>
     <string name="map_accuracy_unknown">precisión desconocida</string>
     <string name="map_fix_age">hace %1$s</string>
@@ -2348,7 +2347,7 @@
     <string name="list_join_two">%1$s y %2$s</string>
     <string name="list_join_more">%1$s, %2$s</string>
     <!-- Two facts about one thing on one line, e.g. "Step 2 of 5 · about 3 min". -->
-    <string name="dot_join">%1$s · %2$s</string>
+    <string name="dot_join">%1$s, %2$s</string>
     <string name="panic_start_refused">Ahora mismo no se ha podido iniciar la solicitud. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="backup_local_needs_pin">Las copias diarias en este móvil están desactivadas. Se cifran con una contraseña que eliges tú, nunca con el PIN: actívalas desde la tarjeta de tu pantalla de inicio.</string>
     <string name="backup_local_failed">La copia diaria en %1$s no se pudo escribir la última vez que se intentó.</string>
@@ -2434,8 +2433,8 @@
     <string name="policy_too_large_text">Los cambios de reglas no llegan a los móviles. Quita límites que ya no necesites, y comprueba que todos los móviles han actualizado Walcott, que deja pasar reglas más grandes.</string>
     <string name="relay_refusing_title">Tus móviles no pueden hablar entre ellos</string>
     <string name="relay_refusing_title_family">%1$s: tus móviles no pueden hablar entre ellos</string>
-    <string name="relay_refusing_text">El relay está rechazando los mensajes de este móvil, así que los cambios de reglas no llegan a los hijos. Revisa el servidor de relay en los ajustes.</string>
-    <string name="relay_refusing_rate_limited">El relay está rechazando los mensajes de este móvil por enviar demasiados. Ese límite se comparte con todo lo que salga de tu conexión. Un servidor de relay propio lo quita: mira los ajustes.</string>
+    <string name="relay_refusing_text">El servidor de enlace está rechazando los mensajes de este móvil, así que los cambios de reglas no llegan a los hijos. Revisa el servidor de enlace en los ajustes.</string>
+    <string name="relay_refusing_rate_limited">El servidor de enlace está rechazando los mensajes de este móvil por enviar demasiados. Ese límite se comparte con todo lo que salga de tu conexión. Un servidor de enlace propio lo quita: mira los ajustes.</string>
     <string name="req_background_title">Deja que Walcott funcione en segundo plano</string>
     <string name="req_background_body">Este móvil tiene Walcott con el uso de batería «Restringido», así que Android solo le deja comprobar novedades más o menos una vez al día. Las peticiones, los avisos y una liberación de emergencia no llegarán a tiempo. Abre los ajustes de batería de la app y elige «Sin restricciones» u «Optimizado».</string>
     <string name="installs_open_title">Instalaciones abiertas</string>
@@ -2512,12 +2511,12 @@
     <string name="device_unnamed">Dispositivo %1$s</string>
     <string name="device_last_heard">Última señal: %1$s</string>
     <string name="device_never_heard">Nunca ha dado señales</string>
-    <string name="relay_family_refused_title">El relay está rechazando los móviles de tu familia</string>
-    <string name="relay_family_refused_title_family">%1$s: el relay está rechazando tus móviles</string>
-    <string name="relay_family_refused_text">Los móviles de tu conexión de casa han gastado los mensajes diarios del relay público. Hasta las %1$s no recibirán cambios de reglas ni podrán enviar peticiones. Un servidor de relay propio quita el límite: mira los ajustes.</string>
-    <string name="relay_near_limit_title">Tu familia está cerca del límite diario del relay</string>
-    <string name="relay_near_limit_title_family">%1$s: cerca del límite diario del relay</string>
-    <string name="relay_near_limit_text">Tus móviles han enviado unos %1$d de los %2$d mensajes al día que el relay público permite a cada conexión de casa. Si llegan al límite, no pasará nada más hasta que acabe el día del relay. Un servidor de relay propio quita el límite: mira los ajustes.</string>
+    <string name="relay_family_refused_title">El servidor de enlace está rechazando los móviles de tu familia</string>
+    <string name="relay_family_refused_title_family">%1$s: el servidor de enlace está rechazando tus móviles</string>
+    <string name="relay_family_refused_text">Los móviles de tu conexión de casa han gastado los mensajes diarios del servidor de enlace público. Hasta las %1$s no recibirán cambios de reglas ni podrán enviar peticiones. Un servidor de enlace propio quita el límite: mira los ajustes.</string>
+    <string name="relay_near_limit_title">Tu familia está cerca del límite diario del servidor de enlace</string>
+    <string name="relay_near_limit_title_family">%1$s: cerca del límite diario del servidor de enlace</string>
+    <string name="relay_near_limit_text">Tus móviles han enviado unos %1$d de los %2$d mensajes al día que el servidor de enlace público permite a cada conexión de casa. Si llegan al límite, no pasará nada más hasta que acabe el día del servidor de enlace. Un servidor de enlace propio quita el límite: mira los ajustes.</string>
     <string name="handed_over_title">Este móvil ya no gestiona la familia</string>
     <string name="handed_over_body">Dejaste la familia en manos del otro móvil. Las reglas que cambies aquí se quedan en este móvil y no llegan a nadie. Para volver a gestionar la familia desde aquí, recupérala.</string>
     <string name="detail_rules_elsewhere">Sigue las reglas de otro móvil: los cambios hechos aquí no le llegan</string>

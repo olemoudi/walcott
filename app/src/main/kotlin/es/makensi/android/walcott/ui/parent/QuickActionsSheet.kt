@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.makensi.android.walcott.sync.RemoteAction
 import es.makensi.android.walcott.R
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.components.MinutesPickerDialog
 import es.makensi.android.walcott.ui.components.TimePickerDialog
 import es.makensi.android.walcott.rules.ExtraTime
@@ -455,7 +456,7 @@ fun QuickActionsSheet(
                 // Above what it opens, so it stays under the finger that tapped it. An adult has
                 // nothing else on the sheet to make room for.
                 if (!entry.isAdult) {
-                    TextButton(onClick = { showMore = !showMore }) {
+                    TextButton(onClick = { showMore = !showMore }, contentPadding = FlushTextButtonPadding) {
                         Text(stringResource(if (showMore) R.string.quick_less else R.string.quick_more))
                     }
                 }
@@ -613,17 +614,17 @@ fun QuickActionsSheet(
                 }
             }
 
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xl)) {
                 if (snapshot != null) {
                     TextButton(onClick = {
                         viewModel.requestLocation(snapshot.deviceId)
                         done(locating)
-                    }) {
+                    }, contentPadding = FlushTextButtonPadding) {
                         Text(stringResource(R.string.locate_now))
                     }
                 }
                 onOpenMap?.let { open ->
-                    TextButton(onClick = open) { Text(stringResource(R.string.view_on_map)) }
+                    TextButton(onClick = open, contentPadding = FlushTextButtonPadding) { Text(stringResource(R.string.view_on_map)) }
                 }
             }
         }
@@ -648,17 +649,19 @@ private fun QuickRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
+            Spacer(Modifier.width(spacing.sm))
             Text(
-                "  " + title,
+                title,
                 style = MaterialTheme.typography.titleSmall,
                 // Weighted so the title, not the detail, absorbs a narrow phone. Unweighted it
                 // was measured first and took the whole line, leaving the detail beside it —
-                // "· 45m left", the part that changes — a couple of characters to wrap into.
+                // "45 min left", the part that changes — a couple of characters to wrap into.
                 modifier = Modifier.weight(1f, fill = false),
             )
             detail?.let {
+                Spacer(Modifier.width(spacing.sm))
                 Text(
-                    "  · $it",
+                    it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -34,6 +34,7 @@ import es.makensi.android.walcott.R
 import es.makensi.android.walcott.sync.RelayServer
 import es.makensi.android.walcott.sync.SyncManager
 import es.makensi.android.walcott.ui.WalcottViewModel
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.components.WalcottCard
 import es.makensi.android.walcott.ui.theme.Tokens
 import kotlinx.coroutines.launch
@@ -290,7 +291,7 @@ private fun BackupRelays(
                         listOfNotNull(
                             stringResource(status),
                             stringResource(R.string.relay_with_token).takeIf { spec.token.isNotEmpty() },
-                        ).joinToString(" · "),
+                        ).joinToString(". "),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (status == R.string.relay_status_ok || status == R.string.relay_status_unknown) {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -304,9 +305,9 @@ private fun BackupRelays(
                 }
             }
         }
-        Row(Modifier.padding(top = spacing.xs)) {
-            if (canAdd) TextButton(onClick = onAdd) { Text(stringResource(R.string.relay_backup_add)) }
-            TextButton(onClick = onShowCode) { Text(stringResource(R.string.relay_repoint_show)) }
+        Column(Modifier.padding(top = spacing.xs)) {
+            if (canAdd) TextButton(onClick = onAdd, contentPadding = FlushTextButtonPadding) { Text(stringResource(R.string.relay_backup_add)) }
+            TextButton(onClick = onShowCode, contentPadding = FlushTextButtonPadding) { Text(stringResource(R.string.relay_repoint_show)) }
         }
     }
 }

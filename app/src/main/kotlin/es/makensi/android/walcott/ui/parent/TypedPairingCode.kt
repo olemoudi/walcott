@@ -32,6 +32,7 @@ import es.makensi.android.walcott.R
 import es.makensi.android.walcott.sync.PairingCode
 import es.makensi.android.walcott.sync.PairingCodeRelay
 import es.makensi.android.walcott.sync.PairingPayload
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.format.hhmm
 import es.makensi.android.walcott.ui.theme.Tokens
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ internal fun TypedPairingCode(pairingText: String) {
             )
         }
         if (taken != PUBLISHING || expired) {
-            TextButton(onClick = ::newCode, modifier = Modifier.padding(top = spacing.xs)) {
+            TextButton(onClick = ::newCode, contentPadding = FlushTextButtonPadding, modifier = Modifier.padding(top = spacing.xs)) {
                 Text(stringResource(R.string.pairing_code_another))
             }
         }

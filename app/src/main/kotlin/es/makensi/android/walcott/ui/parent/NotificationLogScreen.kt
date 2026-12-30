@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -63,7 +64,7 @@ fun NotificationLogScreen(
     val iconRefresh by viewModel.iconRefresh.collectAsStateWithLifecycle()
 
     /** "" = every app. Which pages count, what the buttons ask for, and what the counts mean. */
-    var filter by remember { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
 
     // Only the pages that answer the question being asked: a page about one app is not part of the

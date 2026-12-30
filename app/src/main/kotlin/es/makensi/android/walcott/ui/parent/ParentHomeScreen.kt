@@ -16,9 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.GroupAdd
@@ -172,7 +172,7 @@ fun ParentHomeScreen(
                 if (!childDevice) {
                     NavCard(Icons.Outlined.Groups, stringResource(R.string.nav_children_title), null, onOpenChildren, position = CardPosition.Middle, accent = SectionAccent.FAMILY)
                     // The guided wizards stay reachable forever, not only during onboarding.
-                    NavCard(Icons.Outlined.AutoFixHigh, stringResource(R.string.guided_setup_card_title), stringResource(R.string.guided_setup_card_desc), onOpenGuidedSetup, position = CardPosition.Middle, accent = SectionAccent.FAMILY)
+                    NavCard(Icons.Outlined.Checklist, stringResource(R.string.guided_setup_card_title), stringResource(R.string.guided_setup_card_desc), onOpenGuidedSetup, position = CardPosition.Middle, accent = SectionAccent.FAMILY)
                     NavCard(Icons.Outlined.GroupAdd, stringResource(R.string.add_family), null, onOpenFamilies, position = CardPosition.Last, accent = SectionAccent.FAMILY)
                 }
             }

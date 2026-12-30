@@ -119,7 +119,7 @@ fun ChildRulesScreen(viewModel: WalcottViewModel, onBack: () -> Unit) {
                             .sorted()
                             .takeIf { it.isNotEmpty() }
                             ?.let { stringResource(R.string.window_still_open, joinList(it)) },
-                    ).joinToString(" · ").takeIf { it.isNotBlank() },
+                    ).joinToString("\n").takeIf { it.isNotBlank() },
                 )
             }
             // The phone's own day, before the per-app limits: it is the one that governs.

@@ -227,7 +227,7 @@ private fun CandidateRow(
                     stringResource(if (fits) R.string.relay_switch_fits else R.string.relay_switch_small),
                 )
                 Text(
-                    details.joinToString(" · "),
+                    details.joinToString(". "),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (ok && fits) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )

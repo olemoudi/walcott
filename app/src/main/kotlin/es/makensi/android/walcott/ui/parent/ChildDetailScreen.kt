@@ -121,6 +121,7 @@ import es.makensi.android.walcott.rules.ruleContext
 import es.makensi.android.walcott.ui.format.hhmm
 import es.makensi.android.walcott.ui.components.LocalSnackbar
 import es.makensi.android.walcott.ui.format.humanize
+import es.makensi.android.walcott.ui.format.midSentence
 import es.makensi.android.walcott.ui.format.relativeAge
 import es.makensi.android.walcott.ui.qr.rememberQrBitmap
 import es.makensi.android.walcott.ui.theme.SectionAccent
@@ -760,11 +761,6 @@ fun ChildDetailScreen(
 
             // --- Stats ---
             if (snapshot != null) {
-                item {
-                    SectionHeader(
-                        stringResource(R.string.child_section_activity),
-                    )
-                }
                 item {
                     UsageTodayCard(
                         snapshot,
@@ -1704,7 +1700,7 @@ private fun ChildDashboardCard(
     val spacing = Tokens.spacing
     WalcottCard {
         Column(Modifier.padding(spacing.lg)) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
                 StatTile(
                     value = usedToday.humanize(),
                     label = stringResource(if (allDevices) R.string.dashboard_used_today_all else R.string.dashboard_used_today),
@@ -1777,7 +1773,7 @@ private fun DeviceStatusStrip(
                 icon = Icons.Filled.CheckCircle,
                 text = stringResource(
                     R.string.detail_rules_current,
-                    android.text.format.DateUtils.getRelativeTimeSpanString(rulesConfirmedAtMs).toString(),
+                    android.text.format.DateUtils.getRelativeTimeSpanString(rulesConfirmedAtMs).toString().midSentence(),
                 ),
                 iconColor = MaterialTheme.colorScheme.secondary,
             )
@@ -2390,6 +2386,7 @@ private fun RemoteFixCard(
 
             RemoteFixRow(
                 title = stringResource(R.string.remote_update_now),
+                action = stringResource(R.string.remote_update_action),
                 description = stringResource(R.string.remote_update_desc),
                 emphasized = snapshot.updateError !in setOf(
                         es.makensi.android.walcott.update.UpdateErrors.INSTALLING,
@@ -2403,6 +2400,7 @@ private fun RemoteFixCard(
             )
             RemoteFixRow(
                 title = stringResource(R.string.remote_reapply),
+                action = stringResource(R.string.remote_reapply_action),
                 description = stringResource(R.string.remote_reapply_desc),
                 emphasized = snapshot.enforcement == EnforcementStatus.NONE,
                 onClick = {
@@ -2413,6 +2411,7 @@ private fun RemoteFixCard(
             )
             RemoteFixRow(
                 title = stringResource(R.string.remote_ask_permissions),
+                action = stringResource(R.string.remote_ask_permissions_action),
                 description = stringResource(R.string.remote_ask_permissions_desc),
                 emphasized = needsPermissionNudge,
                 onClick = {
@@ -2432,13 +2431,15 @@ private fun RemoteFixCard(
             if (release != null && !release.expired) {
                 RemoteFixRow(
                     title = stringResource(R.string.release_cancel),
-                    description = stringResource(R.string.release_pending_hint, relativeAge(release.sentAtMs, nowMs)),
+                    action = stringResource(R.string.release_cancel_action),
+                    description = stringResource(R.string.release_pending_hint, relativeAge(release.sentAtMs, nowMs).midSentence()),
                     emphasized = false,
                     onClick = { onCancelRelease(release.commandId) },
                 )
             } else if (RemoteAction.canRelease(snapshot.appVersionCode)) {
                 RemoteFixRow(
                     title = stringResource(R.string.orphan_release),
+                    action = stringResource(R.string.orphan_release_action),
                     description = stringResource(
                         if (release != null) R.string.release_unconfirmed_text else R.string.release_child_desc,
                     ),
@@ -2500,7 +2501,7 @@ private fun RemoteFixCard(
 }
 
 @Composable
-private fun RemoteFixRow(title: String, description: String, emphasized: Boolean, onClick: () -> Unit) {
+private fun RemoteFixRow(title: String, description: String, action: String, emphasized: Boolean, onClick: () -> Unit) {
     val spacing = Tokens.spacing
     Row(
         Modifier.fillMaxWidth().padding(top = spacing.md),
@@ -2521,9 +2522,9 @@ private fun RemoteFixRow(title: String, description: String, emphasized: Boolean
         }
         Spacer(Modifier.width(spacing.sm))
         if (emphasized) {
-            Button(onClick = onClick) { Text(stringResource(R.string.action_fix)) }
+            Button(onClick = onClick) { Text(action) }
         } else {
-            OutlinedButton(onClick = onClick) { Text(stringResource(R.string.action_run)) }
+            OutlinedButton(onClick = onClick) { Text(action) }
         }
     }
 }
@@ -2617,7 +2618,7 @@ private fun LiveHealthCard(
                                 es.makensi.android.walcott.ui.format.ageReference(lastSeenMs, nowMs),
                                 android.text.format.DateUtils.MINUTE_IN_MILLIS,
                             )
-                            .toString(),
+                            .toString().midSentence(),
                     )
                 } else {
                     stringResource(R.string.health_never_seen)
@@ -2771,7 +2772,7 @@ private fun LocationCard(
                             Text(stringResource(R.string.locate_now))
                         }
                     }
-                    Button(onClick = onOpenMap, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    OutlinedButton(onClick = onOpenMap, modifier = Modifier.weight(1f).fillMaxHeight()) {
                         Text(stringResource(R.string.view_on_map))
                     }
                 }

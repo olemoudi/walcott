@@ -1,8 +1,9 @@
 package es.makensi.android.walcott.ui.parent
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -108,12 +109,14 @@ fun LocationSettingsScreen(
     }
 }
 
-/** Interval chip row shared by the family defaults and the per-child override editor. */
+/** Interval chips shared by the family defaults and the per-child override editor. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrackingIntervalChips(selected: Int, onSelect: (Int) -> Unit) {
     val spacing = Tokens.spacing
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(vertical = spacing.xs),
+    // Wraps rather than scrolls: the chosen one could be the one off the edge.
+    FlowRow(
+        Modifier.padding(vertical = spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         TRACKING_INTERVALS.forEach { m ->

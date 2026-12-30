@@ -46,6 +46,7 @@ import es.makensi.android.walcott.rules.RuleReview
 import es.makensi.android.walcott.rules.SpecialDays
 import es.makensi.android.walcott.ui.DAY_TYPES
 import es.makensi.android.walcott.ui.RULE_DAY_TYPES
+import es.makensi.android.walcott.ui.components.FlushTextButtonPadding
 import es.makensi.android.walcott.ui.editableUnder
 import es.makensi.android.walcott.ui.components.ActionChip
 import es.makensi.android.walcott.ui.components.CardPosition
@@ -740,7 +741,7 @@ private fun SpecialDaysChoice(selected: SpecialDays, onSelect: (SpecialDays) -> 
 @Composable
 private fun SpecialDaysLink(onOpen: () -> Unit, enabled: Boolean) {
     val spacing = Tokens.spacing
-    TextButton(onClick = onOpen, enabled = enabled, modifier = Modifier.padding(top = spacing.sm)) {
+    TextButton(onClick = onOpen, enabled = enabled, contentPadding = FlushTextButtonPadding, modifier = Modifier.padding(top = spacing.sm)) {
         Text(stringResource(R.string.special_days_note_open))
     }
 }
@@ -903,8 +904,8 @@ internal fun DailyBudgetCard(
                     ActionChip(stringResource(R.string.no_limit), enabled = enabled) {
                         editableDays.forEach { onSetBudget(it, null) }
                     }
-                    ActionChip("1h", enabled = enabled) { editableDays.forEach { onSetBudget(it, 60) } }
-                    ActionChip("2h", enabled = enabled) { editableDays.forEach { onSetBudget(it, 120) } }
+                    ActionChip(Duration.ofHours(1).humanize(), enabled = enabled) { editableDays.forEach { onSetBudget(it, 60) } }
+                    ActionChip(Duration.ofHours(2).humanize(), enabled = enabled) { editableDays.forEach { onSetBudget(it, 120) } }
                     var customAll by remember { mutableStateOf(false) }
                     ActionChip(stringResource(R.string.custom_value), enabled = enabled) { customAll = true }
                     if (customAll) {

@@ -25,8 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Language
@@ -586,7 +586,7 @@ private fun BlocklistStep(viewModel: WalcottViewModel) {
 private fun SummaryStep(settings: es.makensi.android.walcott.data.PolicySettings, steps: List<WizardStep>) {
     val spacing = Tokens.spacing
     StepHeader(
-        Icons.Outlined.AutoFixHigh,
+        Icons.Outlined.Checklist,
         stringResource(R.string.step_summary_title),
         stringResource(R.string.step_summary_teach),
     )

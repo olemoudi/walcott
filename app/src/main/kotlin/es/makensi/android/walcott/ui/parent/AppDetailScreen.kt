@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,9 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.makensi.android.walcott.R
 import es.makensi.android.walcott.rules.DayType
 import es.makensi.android.walcott.ui.WalcottViewModel
+import es.makensi.android.walcott.ui.components.ActionChip
 import es.makensi.android.walcott.ui.components.AppIcon
 import es.makensi.android.walcott.ui.components.ChoiceChip
-import es.makensi.android.walcott.ui.components.ComfortableChipPadding
 import es.makensi.android.walcott.ui.components.CustomValueChip
 import es.makensi.android.walcott.ui.components.MinutesPickerDialog
 import es.makensi.android.walcott.ui.components.WalcottTopBar
@@ -232,7 +230,7 @@ fun AppDetailScreen(
                 WalcottCard {
                     Column(Modifier.padding(spacing.lg)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).padding(end = spacing.md)) {
                                 Text(stringResource(R.string.app_keep_available), style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     stringResource(R.string.app_keep_available_hint),
@@ -398,13 +396,13 @@ private fun PerDayBudgetCard(
                 Modifier.padding(top = spacing.xs),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
-                QuickChip(stringResource(R.string.app_limit_blocked)) { onSetAllDays(0) }
-                QuickChip(stringResource(R.string.no_limit)) { onSetAllDays(null) }
-                QuickChip("1h") { onSetAllDays(60) }
-                QuickChip("2h") { onSetAllDays(120) }
+                ActionChip(stringResource(R.string.app_limit_blocked)) { onSetAllDays(0) }
+                ActionChip(stringResource(R.string.no_limit)) { onSetAllDays(null) }
+                ActionChip(Duration.ofHours(1).humanize()) { onSetAllDays(60) }
+                ActionChip(Duration.ofHours(2).humanize()) { onSetAllDays(120) }
                 // Type any daily limit (up to 24h) applied to every day type at once.
                 var customAll by remember { mutableStateOf(false) }
-                QuickChip(stringResource(R.string.custom_value)) { customAll = true }
+                ActionChip(stringResource(R.string.custom_value)) { customAll = true }
                 if (customAll) {
                     MinutesPickerDialog(
                         title = stringResource(R.string.custom_minutes_title),
@@ -462,18 +460,6 @@ private fun PerDayBudgetCard(
                 onChange = onSetSpecialDaysOwnRules,
             ) { budgetRow(DayType.HOLIDAY) }
         }
-    }
-}
-
-@Composable
-private fun QuickChip(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(ComfortableChipPadding),
-        )
     }
 }
 

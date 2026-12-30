@@ -249,7 +249,7 @@ private fun FamilyCard(
                                     R.plurals.family_pending_count, family.pending, family.pending,
                                 ),
                             )
-                            append(" · ")
+                            append(", ")
                         }
                         append(pluralStringResource(R.plurals.family_alerts_count, family.alerts, family.alerts))
                     },

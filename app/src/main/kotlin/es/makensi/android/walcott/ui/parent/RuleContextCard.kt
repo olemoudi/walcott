@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +66,7 @@ fun RuleContextCard(context: RuleContext, now: LocalDateTime) {
             )
             if (context.specialDay) {
                 ContextRow(
-                    icon = Icons.Outlined.AutoAwesome,
+                    icon = Icons.Outlined.Celebration,
                     text = stringResource(R.string.now_special_day),
                     active = true,
                 )

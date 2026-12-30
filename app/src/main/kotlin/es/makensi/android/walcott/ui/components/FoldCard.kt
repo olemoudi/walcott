@@ -8,16 +8,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import es.makensi.android.walcott.ui.theme.SectionAccent
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,8 +90,8 @@ fun FoldCard(
  * there was nothing to say where the opened section ended and the next one began, and the only
  * way to find out was to close it again and watch what disappeared.
  *
- * Here the content is inside: indented a step, and connected to its header by a rail in the
- * section's colour that runs the whole height of it. Containment becomes something the eye can
+ * Here the content is inside: indented a step under a header whose lower corners flatten to meet
+ * it. Containment becomes something the eye can
  * follow rather than something to remember, and closing the fold takes its rows with it because
  * they were never siblings in the first place.
  */
@@ -114,8 +107,6 @@ fun FoldSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = Tokens.spacing
-    val railTint = accent?.let { Tokens.accentTint(it, strong = true) }
-        ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.groupGap)) {
         FoldCard(
             icon = icon,
@@ -133,22 +124,11 @@ fun FoldSection(
             enter = expandVertically(tween(Tokens.motion.medium, easing = Tokens.motion.emphasized)) + fadeIn(tween(Tokens.motion.fast)),
             exit = shrinkVertically(tween(Tokens.motion.fast)) + fadeOut(tween(Tokens.motion.fast)),
         ) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                Box(
-                    Modifier.width(RailWidth).fillMaxHeight()
-                        .padding(vertical = spacing.xs)
-                        .clip(RoundedCornerShape(RailWidth))
-                        .background(railTint),
-                )
-                Spacer(Modifier.width(spacing.md))
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
-                    content = content,
-                )
-            }
+            Column(
+                Modifier.fillMaxWidth().padding(start = spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                content = content,
+            )
         }
     }
 }
-
-private val RailWidth = 3.dp

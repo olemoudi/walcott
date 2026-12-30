@@ -19,7 +19,7 @@ import es.makensi.android.walcott.location.LocationSampler
 import es.makensi.android.walcott.rules.EarnGrant
 import es.makensi.android.walcott.rules.IdleEarnConfig
 import es.makensi.android.walcott.rules.IdleEarnEngine
-import es.makensi.android.walcott.ui.format.humanize
+import es.makensi.android.walcott.ui.format.humanizeSilence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -7088,7 +7088,7 @@ class SyncManager(
         }
         if (announceReturn) {
             SyncNotifications.notifyChildBack(
-                context, who, silence?.humanize(), snapshot.deviceId, snapshot.childId,
+                context, who, silence?.humanizeSilence(), snapshot.deviceId, snapshot.childId,
             )
         }
 
